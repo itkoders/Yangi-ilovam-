@@ -1641,6 +1641,57 @@ app.post('/api/center/parent-snapshot/save-admin', async (req, res) => {
   }
 });
 
+// --- OTA-ONA O'QISH (faqat o'z farzandi; kalit sarlavhada) ---
+async function studentByPortalKey(portalKey) {
+  if (!/^[a-f0-9]{64}$/.test(portalKey)) return null;
+  const st = (await pool.query('SELECT * FROM students WHERE portal_key = $1 LIMIT 1', [portalKey])).rows[0];
+  if (!st) return null;
+  const center = (await pool.query('SELECT * FROM centers WHERE id = $1 LIMIT 1', [st.center_id])).rows[0];
+  if (!center || String(center.status || 'ACTIVE').toUpperCase() === 'SUSPENDED') return null;
+  if (center.parent_portal_enabled === false) return null;
+  return { student: st, center };
+}
+
+function publicCenter(c) {
+  // Admin kodi xeshlari ota-onaga ko'rinmaydi
+  const { admin_code_hash, last_admin_key, ...rest } = c;
+  return rest;
+}
+
+app.get('/api/parent/snapshot-key', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const portalKey = String(req.get('x-portal-key') || '').trim();
+  try {
+    await ensureSchema();
+    const found = await studentByPortalKey(portalKey);
+    if (!found) return res.status(401).json({ error: "Login yoki kirish kodi noto'g'ri." });
+    const snap = (await pool.query('SELECT * FROM parent_portals WHERE portal_key = $1 LIMIT 1', [portalKey])).rows[0] || null;
+    res.json({ row: snap });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/parent/tests-key', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const portalKey = String(req.get('x-portal-key') || '').trim();
+  try {
+    await ensureSchema();
+    const found = await studentByPortalKey(portalKey);
+    if (!found) return res.status(401).json({ error: "Login yoki kirish kodi noto'g'ri." });
+    const { student, center } = found;
+    const tests = (await pool.query('SELECT * FROM assessment_tests WHERE center_id = $1 ORDER BY created_at_epoch DESC', [center.id])).rows;
+    const attempts = (await pool.query(
+      'SELECT * FROM test_attempts WHERE center_id = $1 AND student_id = $2 ORDER BY submitted_at_epoch DESC',
+      [center.id, student.id]
+    )).rows;
+    const { portal_code, portal_key, ...studentSafe } = student;
+    res.json({ student: studentSafe, center: publicCenter(center), tests, attempts });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/center/register', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const cleanAdmin = normalizeAdminCode(req.body?.code || '');
