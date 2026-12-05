@@ -1250,6 +1250,118 @@ app.post('/api/center/attendance/bulk', async (req, res) => {
   }
 });
 
+// --- ADMIN YOZISH: testlar va natijalar ---
+app.post('/api/center/tests/save-admin', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const id = String(b.id || '').trim();
+  const title = String(b.title || '').trim().slice(0, 160);
+  const questions = Array.isArray(b.questions) ? b.questions.slice(0, 300) : [];
+  if (!id || !title || !questions.length) {
+    return res.status(400).json({ error: "Test ma'lumoti to'liq emas." });
+  }
+  const mode = String(b.availabilityMode || 'DOIMIY').toUpperCase() === 'CHEGARALANGAN' ? 'CHEGARALANGAN' : 'DOIMIY';
+  const start = Math.max(0, Number(b.windowStartEpoch || 0));
+  const end = Math.max(0, Number(b.windowEndEpoch || 0));
+  if (mode === 'CHEGARALANGAN' && (start <= 0 || end <= start)) {
+    return res.status(400).json({ error: "Chegaralangan test uchun vaqtni to'g'ri belgilang." });
+  }
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const uid = center.owner_uid || `admin_${centerId}`;
+    const members = JSON.stringify(memberListFor(center, uid));
+    const now = nowEpoch();
+    const anchorCalibrated = questions.some((q) => String(q?.anchorId || '').trim() !== '');
+    await pool.query(
+      `INSERT INTO assessment_tests (
+        id, center_id, owner_uid, teacher_uid, member_uids, title, subject, group_id,
+        duration_minutes, question_count, questions_json, anchor_calibrated,
+        availability_mode, window_start_epoch, window_end_epoch,
+        version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14,$15,1,$16,$16)
+      ON CONFLICT (id) DO UPDATE SET
+        title = EXCLUDED.title, subject = EXCLUDED.subject, group_id = EXCLUDED.group_id,
+        duration_minutes = EXCLUDED.duration_minutes, question_count = EXCLUDED.question_count,
+        questions_json = EXCLUDED.questions_json, anchor_calibrated = EXCLUDED.anchor_calibrated,
+        availability_mode = EXCLUDED.availability_mode, window_start_epoch = EXCLUDED.window_start_epoch,
+        window_end_epoch = EXCLUDED.window_end_epoch, version = assessment_tests.version + 1,
+        updated_at_epoch = EXCLUDED.updated_at_epoch`,
+      [id, centerId, center.owner_uid || '', uid, members, title,
+        String(b.subject || '').trim().slice(0, 100), String(b.groupId || '').slice(0, 64),
+        Math.min(360, Math.max(1, Number(b.durationMinutes || 30))), questions.length,
+        JSON.stringify(questions), anchorCalibrated, mode, mode === 'CHEGARALANGAN' ? start : 0,
+        mode === 'CHEGARALANGAN' ? end : 0, now]
+    );
+    res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/tests/delete-admin', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const testId = String(b.testId || '').trim();
+  if (!testId) return res.status(400).json({ error: "Test ID kerak." });
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    await pool.query('DELETE FROM test_attempts WHERE test_id = $1 AND center_id = $2', [testId, centerId]);
+    await pool.query('DELETE FROM assessment_tests WHERE id = $1 AND center_id = $2', [testId, centerId]);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/attempts/save-admin', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const attemptKey = String(b.attemptKey || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  const testId = String(b.testId || '').trim();
+  const studentId = String(b.studentId || '').trim();
+  if (!attemptKey || !testId || !studentId) return res.status(400).json({ error: "Natija ma'lumoti to'liq emas." });
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const test = (await pool.query('SELECT title, group_id FROM assessment_tests WHERE id = $1 AND center_id = $2 LIMIT 1', [testId, centerId])).rows[0];
+    if (!test) return res.status(404).json({ error: 'Test topilmadi.' });
+    const student = (await pool.query('SELECT group_id FROM students WHERE id = $1 AND center_id = $2 LIMIT 1', [studentId, centerId])).rows[0];
+    if (!student) return res.status(404).json({ error: 'Talaba topilmadi.' });
+    const uid = center.owner_uid || `admin_${centerId}`;
+    const members = JSON.stringify(memberListFor(center, uid));
+    const now = nowEpoch();
+    const correct = Math.max(0, Number(b.correctCount || 0));
+    const wrong = Math.max(0, Number(b.wrongCount || 0));
+    const result = await pool.query(
+      `INSERT INTO test_attempts (
+        id, center_id, owner_uid, teacher_uid, member_uids, attempt_key, test_id, test_title,
+        student_id, group_id, mode, answers_json, correct_count, wrong_count, percentage,
+        wrong_questions_json, uncertain_questions_json, rasch_theta, rasch_se,
+        submitted_at_epoch, version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1,$2,$3,$4,$5::jsonb,$1,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14,$15::jsonb,$16::jsonb,$17,$18,$19,1,$19,$19)
+      ON CONFLICT (id) DO NOTHING`,
+      [attemptKey, centerId, center.owner_uid || '', uid, members, testId, String(test.title || '').slice(0, 160),
+        studentId, student.group_id || '', String(b.mode || 'ONLAYN').slice(0, 32),
+        JSON.stringify(Array.isArray(b.answers) ? b.answers.map(String).slice(0, 300) : []),
+        correct, wrong, Math.min(100, Math.max(0, Number(b.percentage || 0))),
+        JSON.stringify(Array.isArray(b.wrongQuestions) ? b.wrongQuestions.map(Number) : []),
+        JSON.stringify(Array.isArray(b.uncertainQuestions) ? b.uncertainQuestions.map(Number) : []),
+        Number(b.raschTheta || 0), Number(b.raschSe || 0), now]
+    );
+    res.json({ ok: true, inserted: result.rowCount === 1 });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/center/register', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const cleanAdmin = normalizeAdminCode(req.body?.code || '');

@@ -1516,38 +1516,19 @@ class CenterRepository(
             val safeDuration = durationMinutes.coerceIn(1, 360).toLong()
             val members = mergedMembers(center, uid)
 
-            neon.query(
-                """
-                INSERT INTO assessment_tests (
-                    id, center_id, owner_uid, teacher_uid, member_uids, title, subject, group_id,
-                    duration_minutes, question_count, questions_json, anchor_calibrated,
-                    availability_mode, window_start_epoch, window_end_epoch,
-                    version, created_at_epoch, updated_at_epoch
-                ) VALUES (
-                    \$1::text, \$2::text, \$3::text, \$4::text, \$5::jsonb, \$6::text, \$7::text, \$8::text,
-                    \$9::bigint, \$10::bigint, \$11::jsonb, \$12::boolean,
-                    \$13::text, \$14::bigint, \$15::bigint,
-                    1, \$16::bigint, \$16::bigint
-                )
-                """.trimIndent(),
-                listOf(
-                    id,
-                    center.id,
-                    center.ownerUid,
-                    uid,
-                    JSONArray(members).toString(),
-                    safeTitle,
-                    safeSubject,
-                    groupId,
-                    safeDuration,
-                    normalizedQuestions.size.toLong(),
-                    qJson,
-                    anchorCalibrated,
-                    resolvedMode,
-                    resolvedStart,
-                    resolvedEnd,
-                    now
-                )
+            PortalApi.postAdmin(
+                "/api/center/tests/save-admin",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("id", id)
+                    .put("title", safeTitle)
+                    .put("subject", safeSubject)
+                    .put("groupId", groupId)
+                    .put("durationMinutes", safeDuration)
+                    .put("availabilityMode", resolvedMode)
+                    .put("windowStartEpoch", resolvedStart)
+                    .put("windowEndEpoch", resolvedEnd)
+                    .put("questions", JSONArray(qJson))
             )
             notifyCenterUpdated(center.id)
             Result.success(
@@ -1581,13 +1562,9 @@ class CenterRepository(
 
     suspend fun deleteTest(center: TutoringCenter, testId: String): Result<Unit> {
         return try {
-            neon.query(
-                "DELETE FROM test_attempts WHERE test_id = \$1::text AND center_id = \$2::text",
-                listOf(testId, center.id)
-            )
-            neon.query(
-                "DELETE FROM assessment_tests WHERE id = \$1::text AND center_id = \$2::text",
-                listOf(testId, center.id)
+            PortalApi.postAdmin(
+                "/api/center/tests/delete-admin",
+                JSONObject().put("centerId", center.id).put("testId", testId)
             )
             notifyCenterUpdated(center.id)
             Result.success(Unit)
@@ -1614,12 +1591,6 @@ class CenterRepository(
             UUID.randomUUID().toString().replace("-", "").take(24)
         }
         return try {
-            val existingRes = neon.query("SELECT * FROM test_attempts WHERE id = \$1::text LIMIT 1", listOf(safeKey))
-            val existingAttempt = existingRes.rows.firstOrNull()?.toTestAttempt()
-            if (existingAttempt != null) {
-                return Result.success(existingAttempt)
-            }
-
             val sortedQuestions = test.questions.sortedBy { it.index }
             var correctCount = 0
             val wrongIndices = mutableListOf<Long>()
@@ -1637,41 +1608,22 @@ class CenterRepository(
             val nowEpoch = nowEpochSec()
             val uid = center.ownerUid.ifBlank { "admin_${center.id}" }
 
-            neon.query(
-                """
-                INSERT INTO test_attempts (
-                    id, center_id, owner_uid, teacher_uid, member_uids, attempt_key, test_id, test_title,
-                    student_id, group_id, mode, answers_json, correct_count, wrong_count, percentage,
-                    wrong_questions_json, uncertain_questions_json, rasch_theta, rasch_se,
-                    submitted_at_epoch, version, created_at_epoch, updated_at_epoch
-                ) VALUES (
-                    \$1::text, \$2::text, \$3::text, \$4::text, \$5::jsonb, \$1::text, \$6::text, \$7::text,
-                    \$8::text, \$9::text, \$10::text, \$11::jsonb, \$12::bigint, \$13::bigint, \$14::double precision,
-                    \$15::jsonb, \$16::jsonb, \$17::double precision, \$18::double precision,
-                    \$19::bigint, 1, \$19::bigint, \$19::bigint
-                )
-                """.trimIndent(),
-                listOf(
-                    safeKey,
-                    center.id,
-                    center.ownerUid,
-                    uid,
-                    JSONArray(mergedMembers(center, uid)).toString(),
-                    test.id,
-                    test.title,
-                    student.id,
-                    student.groupId,
-                    mode.name,
-                    JSONArray(answers).toString(),
-                    correctCount.toLong(),
-                    wrongCount.toLong(),
-                    pct,
-                    JSONArray(wrongIndices).toString(),
-                    JSONArray(uncertainQuestions.map { it.toLong() }).toString(),
-                    raschTheta,
-                    raschSe,
-                    nowEpoch
-                )
+            PortalApi.postAdmin(
+                "/api/center/attempts/save-admin",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("attemptKey", safeKey)
+                    .put("testId", test.id)
+                    .put("studentId", student.id)
+                    .put("mode", mode.name)
+                    .put("answers", JSONArray(answers))
+                    .put("correctCount", correctCount)
+                    .put("wrongCount", wrongCount)
+                    .put("percentage", pct)
+                    .put("wrongQuestions", JSONArray(wrongIndices))
+                    .put("uncertainQuestions", JSONArray(uncertainQuestions))
+                    .put("raschTheta", raschTheta)
+                    .put("raschSe", raschSe)
             )
             notifyCenterUpdated(center.id)
 
