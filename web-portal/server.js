@@ -1104,6 +1104,152 @@ app.post('/api/center/notifications/read', async (req, res) => {
   }
 });
 
+// --- ADMIN YOZISH: uy vazifasi va ommaviy davomat ---
+const HOMEWORK_STATUSES = new Set(['BAJARILDI', 'QISMAN', 'BAJARILMADI']);
+
+function memberListFor(center, uid) {
+  return [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, uid].filter(Boolean))].slice(0, 50);
+}
+
+async function studentsInCenter(centerId, ids) {
+  const clean = [...new Set(ids.map((x) => String(x || '').trim()).filter(Boolean))].slice(0, 500);
+  if (!clean.length) return new Map();
+  const rows = (await pool.query(
+    'SELECT id, group_id FROM students WHERE center_id = $1 AND id = ANY($2::text[])',
+    [centerId, clean]
+  )).rows;
+  return new Map(rows.map((r) => [r.id, r.group_id]));
+}
+
+app.post('/api/center/homework/save', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const studentId = String(b.studentId || '').trim();
+  const assignedDate = String(b.assignedDate || '').trim();
+  const status = String(b.status || '').trim().toUpperCase();
+  if (!studentId || !/^\d{4}-\d{2}-\d{2}$/.test(assignedDate) || !HOMEWORK_STATUSES.has(status)) {
+    return res.status(400).json({ error: "Uy vazifasi ma'lumoti noto'g'ri." });
+  }
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const groups = await studentsInCenter(centerId, [studentId]);
+    if (!groups.has(studentId)) return res.status(404).json({ error: 'Talaba topilmadi.' });
+    const id = String(b.id || '').trim() || `hw_${studentId}_${assignedDate.replace(/-/g, '')}`;
+    const uid = center.owner_uid || `admin_${centerId}`;
+    await pool.query(
+      `INSERT INTO homework_records (
+        id, center_id, owner_uid, teacher_uid, member_uids, student_id, group_id,
+        assigned_date, title, content, completion_status, readiness_score, teacher_comment,
+        version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,1,$14,$14)
+      ON CONFLICT (id) DO UPDATE SET
+        title = EXCLUDED.title, content = EXCLUDED.content,
+        completion_status = EXCLUDED.completion_status, readiness_score = EXCLUDED.readiness_score,
+        teacher_comment = EXCLUDED.teacher_comment,
+        version = homework_records.version + 1, updated_at_epoch = EXCLUDED.updated_at_epoch`,
+      [id, centerId, center.owner_uid || '', uid, JSON.stringify(memberListFor(center, uid)), studentId,
+        groups.get(studentId) || '', assignedDate, String(b.title || '').trim().slice(0, 150),
+        String(b.content || '').trim().slice(0, 1000), status,
+        Math.min(100, Math.max(0, Number(b.readinessScore || 0))), String(b.comment || '').trim().slice(0, 500),
+        nowEpoch()]
+    );
+    res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/homework/bulk', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const assignedDate = String(b.assignedDate || '').trim();
+  const status = String(b.status || '').trim().toUpperCase();
+  const ids = Array.isArray(b.studentIds) ? b.studentIds : [];
+  if (!ids.length || !/^\d{4}-\d{2}-\d{2}$/.test(assignedDate) || !HOMEWORK_STATUSES.has(status)) {
+    return res.status(400).json({ error: "Uy vazifasi ma'lumoti noto'g'ri." });
+  }
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const groups = await studentsInCenter(centerId, ids);
+    const uid = center.owner_uid || `admin_${centerId}`;
+    const members = JSON.stringify(memberListFor(center, uid));
+    const safeDate = assignedDate.replace(/-/g, '');
+    const now = nowEpoch();
+    let saved = 0;
+    for (const [studentId, groupId] of groups) {
+      await pool.query(
+        `INSERT INTO homework_records (
+          id, center_id, owner_uid, teacher_uid, member_uids, student_id, group_id,
+          assigned_date, title, content, completion_status, readiness_score, teacher_comment,
+          version, created_at_epoch, updated_at_epoch
+        ) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,'',$10,$11,$12,1,$13,$13)
+        ON CONFLICT (id) DO UPDATE SET
+          title = EXCLUDED.title, completion_status = EXCLUDED.completion_status,
+          readiness_score = EXCLUDED.readiness_score, teacher_comment = EXCLUDED.teacher_comment,
+          version = homework_records.version + 1, updated_at_epoch = EXCLUDED.updated_at_epoch`,
+        [`hw_${studentId}_${safeDate}`, centerId, center.owner_uid || '', uid, members, studentId, groupId || '',
+          assignedDate, String(b.title || '').trim().slice(0, 150), status,
+          Math.min(100, Math.max(0, Number(b.readinessScore || 0))), String(b.comment || '').trim().slice(0, 500), now]
+      );
+      saved += 1;
+    }
+    res.json({ ok: true, saved });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/attendance/bulk', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const date = String(b.date || '').trim();
+  const status = String(b.status || '').trim().toUpperCase();
+  const items = Array.isArray(b.students) ? b.students : [];
+  if (!items.length || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !ATTENDANCE_STATUSES.has(status)) {
+    return res.status(400).json({ error: "Davomat ma'lumoti noto'g'ri." });
+  }
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const groups = await studentsInCenter(centerId, items.map((i) => i && i.id));
+    const uid = center.owner_uid || `admin_${centerId}`;
+    const members = JSON.stringify(memberListFor(center, uid));
+    const monthKey = date.slice(0, 7);
+    const note = String(b.note || '').trim().slice(0, 300);
+    const now = nowEpoch();
+    let saved = 0;
+    for (const item of items) {
+      const studentId = String(item?.id || '').trim();
+      if (!groups.has(studentId)) continue;
+      const docId = String(item.docId || '').trim() || `${studentId}_${date.replace(/-/g, '')}`;
+      const version = Math.max(1, Number(item.version || 0) + 1);
+      await pool.query(
+        `INSERT INTO attendance_records (
+          id, center_id, owner_uid, teacher_uid, member_uids, student_id, group_id,
+          date, month_key, status, note, version, created_at_epoch, updated_at_epoch
+        ) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$13)
+        ON CONFLICT (id) DO UPDATE SET
+          status = EXCLUDED.status, note = EXCLUDED.note,
+          version = EXCLUDED.version, updated_at_epoch = EXCLUDED.updated_at_epoch`,
+        [docId, centerId, center.owner_uid || '', uid, members, studentId, groups.get(studentId) || '',
+          date, monthKey, status, note, version, now]
+      );
+      saved += 1;
+    }
+    res.json({ ok: true, saved });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/center/register', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const cleanAdmin = normalizeAdminCode(req.body?.code || '');

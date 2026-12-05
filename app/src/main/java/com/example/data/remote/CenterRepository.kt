@@ -1345,42 +1345,18 @@ class CenterRepository(
         return try {
             val now = nowEpochSec()
             val uid = center.ownerUid.ifBlank { "admin_${center.id}" }
-            neon.query(
-                """
-                INSERT INTO homework_records (
-                    id, center_id, owner_uid, teacher_uid, member_uids, student_id, group_id,
-                    assigned_date, title, content, completion_status, readiness_score, teacher_comment,
-                    version, created_at_epoch, updated_at_epoch
-                ) VALUES (
-                    \$1::text, \$2::text, \$3::text, \$4::text, \$5::jsonb, \$6::text, \$7::text,
-                    \$8::text, \$9::text, \$10::text, \$11::text, \$12::bigint, \$13::text,
-                    1, \$14::bigint, \$14::bigint
-                )
-                ON CONFLICT (id) DO UPDATE SET
-                    title = EXCLUDED.title,
-                    content = EXCLUDED.content,
-                    completion_status = EXCLUDED.completion_status,
-                    readiness_score = EXCLUDED.readiness_score,
-                    teacher_comment = EXCLUDED.teacher_comment,
-                    version = homework_records.version + 1,
-                    updated_at_epoch = EXCLUDED.updated_at_epoch
-                """.trimIndent(),
-                listOf(
-                    id,
-                    center.id,
-                    center.ownerUid,
-                    uid,
-                    JSONArray(mergedMembers(center, uid)).toString(),
-                    student.id,
-                    student.groupId,
-                    assignedDate,
-                    title.trim().take(150),
-                    content.trim().take(1000),
-                    status.name,
-                    readinessScore.coerceIn(0, 100).toLong(),
-                    comment.trim().take(500),
-                    now
-                )
+            PortalApi.postAdmin(
+                "/api/center/homework/save",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("id", id)
+                    .put("studentId", student.id)
+                    .put("assignedDate", assignedDate)
+                    .put("title", title.trim().take(150))
+                    .put("content", content.trim().take(1000))
+                    .put("status", status.name)
+                    .put("readinessScore", readinessScore.coerceIn(0, 100))
+                    .put("comment", comment.trim().take(500))
             )
             notifyCenterUpdated(center.id)
             Result.success(Unit)
@@ -1406,49 +1382,25 @@ class CenterRepository(
             val now = nowEpochSec()
             val uid = center.ownerUid.ifBlank { "admin_${center.id}" }
             val membersJson = JSONArray(mergedMembers(center, uid)).toString()
-            coroutineScope {
-                students.chunked(8).forEach { batch ->
-                    batch.map { stu ->
-                        async {
-                            val existing = existingByStudent[stu.id]
-                            val docId = existing?.id?.takeIf { it.isNotBlank() }
-                                ?: "${stu.id}_${date.replace("-", "")}"
-                            val nextVer = (existing?.version ?: 0L) + 1L
-                            neon.query(
-                                """
-                                INSERT INTO attendance_records (
-                                    id, center_id, owner_uid, teacher_uid, member_uids, student_id, group_id,
-                                    date, month_key, status, note, version, created_at_epoch, updated_at_epoch
-                                ) VALUES (
-                                    \$1::text, \$2::text, \$3::text, \$4::text, \$5::jsonb, \$6::text, \$7::text,
-                                    \$8::text, \$9::text, \$10::text, \$11::text, \$12::bigint, \$13::bigint, \$13::bigint
-                                )
-                                ON CONFLICT (id) DO UPDATE SET
-                                    status = EXCLUDED.status,
-                                    note = EXCLUDED.note,
-                                    version = EXCLUDED.version,
-                                    updated_at_epoch = EXCLUDED.updated_at_epoch
-                                """.trimIndent(),
-                                listOf(
-                                    docId,
-                                    center.id,
-                                    center.ownerUid,
-                                    uid,
-                                    membersJson,
-                                    stu.id,
-                                    stu.groupId,
-                                    date,
-                                    monthKey,
-                                    status.name,
-                                    note.trim().take(300),
-                                    nextVer,
-                                    now
-                                )
-                            )
-                        }
-                    }.awaitAll()
-                }
+            val items = JSONArray()
+            students.forEach { stu ->
+                val existing = existingByStudent[stu.id]
+                items.put(
+                    JSONObject()
+                        .put("id", stu.id)
+                        .put("docId", existing?.id?.takeIf { it.isNotBlank() } ?: "${stu.id}_${date.replace("-", "")}")
+                        .put("version", existing?.version ?: 0L)
+                )
             }
+            PortalApi.postAdmin(
+                "/api/center/attendance/bulk",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("date", date)
+                    .put("status", status.name)
+                    .put("note", note.trim().take(300))
+                    .put("students", items)
+            )
             notifyCenterUpdated(center.id)
             Result.success(students.size)
         } catch (e: CancellationException) {
@@ -1474,50 +1426,19 @@ class CenterRepository(
             val uid = center.ownerUid.ifBlank { "admin_${center.id}" }
             val membersJson = JSONArray(mergedMembers(center, uid)).toString()
             val safeDate = assignedDate.replace("-", "")
-            coroutineScope {
-                students.chunked(8).forEach { batch ->
-                    batch.map { stu ->
-                        async {
-                            val docId = "hw_${stu.id}_$safeDate"
-                            neon.query(
-                                """
-                                INSERT INTO homework_records (
-                                    id, center_id, owner_uid, teacher_uid, member_uids, student_id, group_id,
-                                    assigned_date, title, content, completion_status, readiness_score, teacher_comment,
-                                    version, created_at_epoch, updated_at_epoch
-                                ) VALUES (
-                                    \$1::text, \$2::text, \$3::text, \$4::text, \$5::jsonb, \$6::text, \$7::text,
-                                    \$8::text, \$9::text, '', \$10::text, \$11::bigint, \$12::text,
-                                    1, \$13::bigint, \$13::bigint
-                                )
-                                ON CONFLICT (id) DO UPDATE SET
-                                    title = EXCLUDED.title,
-                                    completion_status = EXCLUDED.completion_status,
-                                    readiness_score = EXCLUDED.readiness_score,
-                                    teacher_comment = EXCLUDED.teacher_comment,
-                                    version = homework_records.version + 1,
-                                    updated_at_epoch = EXCLUDED.updated_at_epoch
-                                """.trimIndent(),
-                                listOf(
-                                    docId,
-                                    center.id,
-                                    center.ownerUid,
-                                    uid,
-                                    membersJson,
-                                    stu.id,
-                                    stu.groupId,
-                                    assignedDate,
-                                    title.trim().take(150),
-                                    status.name,
-                                    readinessScore.coerceIn(0, 100).toLong(),
-                                    comment.trim().take(500),
-                                    now
-                                )
-                            )
-                        }
-                    }.awaitAll()
-                }
-            }
+            val idArray = JSONArray()
+            students.forEach { idArray.put(it.id) }
+            PortalApi.postAdmin(
+                "/api/center/homework/bulk",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("assignedDate", assignedDate)
+                    .put("title", title.trim().take(150))
+                    .put("status", status.name)
+                    .put("readinessScore", readinessScore.coerceIn(0, 100))
+                    .put("comment", comment.trim().take(500))
+                    .put("studentIds", idArray)
+            )
             notifyCenterUpdated(center.id)
             Result.success(students.size)
         } catch (e: CancellationException) {
