@@ -71,6 +71,32 @@ object PortalApi {
         }
     }
 
+    /** Admin sessiyasi bilan yozish so'rovi (X-Access-Key sarlavhasi). */
+    suspend fun postAdmin(path: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
+        val key = adminKey?.takeIf { it.isNotBlank() }
+            ?: throw IOException("Sessiya tugagan. Kirish sahifasidan qayta kiring.")
+        val request = Request.Builder()
+            .url(baseUrl() + path)
+            .header("X-Access-Key", key)
+            .post(body.toString().toRequestBody(jsonType))
+            .build()
+        client.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            val json = try {
+                JSONObject(text)
+            } catch (_: Exception) {
+                JSONObject()
+            }
+            if (!response.isSuccessful) {
+                throw PortalHttpException(
+                    response.code,
+                    json.optString("error").ifBlank { "Portal xatosi: HTTP ${response.code}" }
+                )
+            }
+            json
+        }
+    }
+
     suspend fun post(path: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(baseUrl() + path)

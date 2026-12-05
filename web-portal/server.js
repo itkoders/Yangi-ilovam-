@@ -796,6 +796,64 @@ app.get('/api/center/read/:table', async (req, res) => {
   }
 });
 
+// --- ADMIN YOZISH: davomat ---
+const ATTENDANCE_STATUSES = new Set(['KELDI', 'KELMADI', 'KECHIKDI', 'SABABLI']);
+
+async function requireAdminCenter(req, centerId) {
+  const adminKey = String(req.get('x-access-key') || '').trim();
+  if (!centerId || !/^[a-f0-9]{64}$/.test(adminKey)) return null;
+  const row = (await pool.query(
+    `SELECT id, owner_uid, member_uids FROM centers WHERE id = $1 AND (
+       admin_code_hash = $2 OR EXISTS (
+         SELECT 1 FROM admin_portals WHERE admin_key = $2 AND center_id = $1 AND active = TRUE
+       )) LIMIT 1`,
+    [centerId, adminKey]
+  )).rows[0];
+  return row || null;
+}
+
+app.post('/api/center/attendance/save', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const studentId = String(b.studentId || '').trim();
+  const groupId = String(b.groupId || '').trim();
+  const date = String(b.date || '').trim();
+  const status = String(b.status || '').trim().toUpperCase();
+  const note = String(b.note || '').trim().slice(0, 300);
+  const version = Math.max(1, Number(b.version || 1));
+  if (!studentId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !ATTENDANCE_STATUSES.has(status)) {
+    return res.status(400).json({ error: "Davomat ma'lumoti noto'g'ri." });
+  }
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const student = (await pool.query('SELECT id FROM students WHERE id = $1 AND center_id = $2 LIMIT 1', [studentId, centerId])).rows[0];
+    if (!student) return res.status(404).json({ error: "Talaba topilmadi." });
+
+    const docId = `${studentId}_${date.replace(/-/g, '')}`;
+    const monthKey = date.slice(0, 7);
+    const now = nowEpoch();
+    const uid = center.owner_uid || `admin_${centerId}`;
+    const members = [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, uid].filter(Boolean))].slice(0, 50);
+    await pool.query(
+      `INSERT INTO attendance_records (
+        id, center_id, owner_uid, teacher_uid, member_uids, student_id, group_id,
+        date, month_key, status, note, version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$13)
+      ON CONFLICT (id) DO UPDATE SET
+        status = EXCLUDED.status, note = EXCLUDED.note,
+        version = EXCLUDED.version, updated_at_epoch = EXCLUDED.updated_at_epoch`,
+      [docId, centerId, center.owner_uid || '', uid, JSON.stringify(members), studentId, groupId,
+        date, monthKey, status, note, version, now]
+    );
+    res.json({ ok: true, id: docId });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/center/register', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const cleanAdmin = normalizeAdminCode(req.body?.code || '');

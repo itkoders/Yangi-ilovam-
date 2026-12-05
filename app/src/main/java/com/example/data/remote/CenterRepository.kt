@@ -1387,47 +1387,23 @@ class CenterRepository(
         val docId = existingRecord?.id?.takeIf { it.isNotBlank() }
             ?: "${student.id}_${date.replace("-", "")}"
         return try {
-            val monthKey = date.take(7)
-            val now = nowEpochSec()
-            val nextVersion = if (existingRecord == null) 1L else existingRecord.version + 1L
-            val uid = center.ownerUid.ifBlank { "admin_${center.id}" }
-            neon.query(
-                """
-                INSERT INTO attendance_records (
-                    id, center_id, owner_uid, teacher_uid, member_uids, student_id, group_id,
-                    date, month_key, status, note, version, created_at_epoch, updated_at_epoch
-                ) VALUES (
-                    \$1::text, \$2::text, \$3::text, \$4::text, \$5::jsonb, \$6::text, \$7::text,
-                    \$8::text, \$9::text, \$10::text, \$11::text, \$12::bigint, \$13::bigint, \$13::bigint
-                )
-                ON CONFLICT (id) DO UPDATE SET
-                    status = EXCLUDED.status,
-                    note = EXCLUDED.note,
-                    version = EXCLUDED.version,
-                    updated_at_epoch = EXCLUDED.updated_at_epoch
-                """.trimIndent(),
-                listOf(
-                    docId,
-                    center.id,
-                    center.ownerUid,
-                    uid,
-                    JSONArray(mergedMembers(center, uid)).toString(),
-                    student.id,
-                    student.groupId,
-                    date,
-                    monthKey,
-                    status.name,
-                    note.trim().take(300),
-                    nextVersion,
-                    now
-                )
+            // Davomat serverda saqlanadi: /api/center/attendance/save (admin kaliti bilan)
+            PortalApi.postAdmin(
+                "/api/center/attendance/save",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("studentId", student.id)
+                    .put("groupId", student.groupId)
+                    .put("date", date)
+                    .put("status", status.name)
+                    .put("note", note.trim().take(300))
+                    .put("version", (existingRecord?.version ?: 0L) + 1L)
             )
             notifyCenterUpdated(center.id)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logNeonError(e, NeonOperationType.WRITE, "attendance_records/$docId")
             Result.failure(e)
         }
     }
