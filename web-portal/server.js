@@ -1362,6 +1362,141 @@ app.post('/api/center/attempts/save-admin', async (req, res) => {
   }
 });
 
+// --- ADMIN YOZISH: ustozlar ---
+function cleanIdList(list, max = 50) {
+  return (Array.isArray(list) ? list : []).map((x) => String(x || '').trim()).filter(Boolean).slice(0, max);
+}
+
+app.post('/api/center/teachers/save-admin', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const id = String(b.id || '').trim();
+  const fullName = String(b.fullName || '').trim().slice(0, 120);
+  const login = normalizeLogin(b.portalLogin).slice(0, 64);
+  const code = normalizeCode(b.portalCode).slice(0, 32);
+  if (!id || !fullName || !login || !code) return res.status(400).json({ error: "Ustoz ma'lumoti to'liq emas." });
+  const groupIds = cleanIdList(b.assignedGroupIds);
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const teacherUid = String(b.teacherUid || '').trim() || `claimed_${id}`;
+    const members = JSON.stringify(memberListFor(center, teacherUid));
+    const inviteKey = computePortalKey(login, code);
+    const now = nowEpoch();
+    const active = b.active !== false;
+    const version = Math.max(1, Number(b.version || 1));
+    await pool.query(
+      `INSERT INTO teachers (
+        id, center_id, owner_uid, teacher_uid, member_uids, full_name, email, phone, subject,
+        active, portal_login, portal_code, invite_key, last_invite_key, assigned_group_ids,
+        can_manage_students, can_manage_tests, can_manage_payments, salary_percent,
+        version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,'',$14::jsonb,$15,$16,$17,$18,$19,$20,$20)
+      ON CONFLICT (id) DO UPDATE SET
+        member_uids = EXCLUDED.member_uids, full_name = EXCLUDED.full_name, phone = EXCLUDED.phone,
+        subject = EXCLUDED.subject, portal_login = EXCLUDED.portal_login, portal_code = EXCLUDED.portal_code,
+        invite_key = EXCLUDED.invite_key, assigned_group_ids = EXCLUDED.assigned_group_ids,
+        can_manage_students = EXCLUDED.can_manage_students, can_manage_tests = EXCLUDED.can_manage_tests,
+        can_manage_payments = EXCLUDED.can_manage_payments, salary_percent = EXCLUDED.salary_percent,
+        version = EXCLUDED.version, updated_at_epoch = EXCLUDED.updated_at_epoch`,
+      [id, centerId, center.owner_uid || '', teacherUid, members, fullName,
+        String(b.email || '').trim().slice(0, 200), String(b.phone || '').trim().slice(0, 40),
+        String(b.subject || 'Umumiy').trim().slice(0, 100), active, login, code, inviteKey,
+        JSON.stringify(groupIds), b.canManageStudents !== false, b.canManageTests !== false,
+        b.canManagePayments === true, Math.min(100, Math.max(0, Number(b.salaryPercent ?? 40))), version, now]
+    );
+    // Guruhlarga biriktirish: tanlanganlar yangilanadi, olib tashlanganlardan ustoz chiqariladi
+    await pool.query(
+      `UPDATE study_groups SET assigned_teacher_id = $1, teacher_name = $2, teacher_uid = $3,
+         version = version + 1, updated_at_epoch = $4
+       WHERE center_id = $5 AND id = ANY($6::text[])
+         AND (assigned_teacher_id <> $1 OR teacher_name <> $2 OR teacher_uid <> $3)`,
+      [id, fullName, teacherUid, now, centerId, groupIds]
+    );
+    await pool.query(
+      `UPDATE students SET teacher_uid = $1, version = version + 1, updated_at_epoch = $2
+       WHERE center_id = $3 AND group_id = ANY($4::text[]) AND teacher_uid <> $1`,
+      [teacherUid, now, centerId, groupIds]
+    );
+    await pool.query(
+      `UPDATE study_groups SET assigned_teacher_id = '', version = version + 1, updated_at_epoch = $1
+       WHERE center_id = $2 AND assigned_teacher_id = $3 AND NOT (id = ANY($4::text[]))`,
+      [now, centerId, id, groupIds]
+    );
+    res.json({ ok: true, id, teacherUid });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/teachers/toggle-admin', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const teacherId = String(b.teacherId || '').trim();
+  if (!teacherId) return res.status(400).json({ error: "Ustoz ID kerak." });
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    await pool.query(
+      'UPDATE teachers SET active = $1, version = version + 1, updated_at_epoch = $2 WHERE id = $3 AND center_id = $4',
+      [b.active === true, nowEpoch(), teacherId, centerId]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/teachers/delete-admin', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const teacherId = String(b.teacherId || '').trim();
+  if (!teacherId) return res.status(400).json({ error: "Ustoz ID kerak." });
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    await pool.query('DELETE FROM teachers WHERE id = $1 AND center_id = $2', [teacherId, centerId]);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/teachers/sync-admin', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const teacherId = String(b.teacherId || '').trim();
+  const teacherUid = String(b.teacherUid || '').trim();
+  const groupIds = cleanIdList(b.groupIds, 200);
+  if (!teacherId || !teacherUid) return res.status(400).json({ error: "Ustoz ma'lumoti to'liq emas." });
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const now = nowEpoch();
+    await pool.query(
+      `UPDATE study_groups SET teacher_uid = $1, updated_at_epoch = $2
+       WHERE center_id = $3 AND (assigned_teacher_id = $4 OR id = ANY($5::text[])) AND teacher_uid <> $1`,
+      [teacherUid, now, centerId, teacherId, groupIds]
+    );
+    await pool.query(
+      `UPDATE students SET teacher_uid = $1, updated_at_epoch = $2
+       WHERE center_id = $3 AND group_id = ANY($4::text[]) AND teacher_uid <> $1`,
+      [teacherUid, now, centerId, groupIds]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/center/register', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const cleanAdmin = normalizeAdminCode(req.body?.code || '');

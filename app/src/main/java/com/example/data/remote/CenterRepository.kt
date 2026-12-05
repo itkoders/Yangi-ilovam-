@@ -612,112 +612,26 @@ class CenterRepository(
             val nextVersion = if (existingTeacher == null) 1L else existingTeacher.version + 1L
             val now = nowEpochSec()
 
-            neon.query(
-                """
-                INSERT INTO teachers (
-                    id, center_id, owner_uid, teacher_uid, member_uids, full_name, email, phone, subject,
-                    active, portal_login, portal_code, invite_key, last_invite_key, assigned_group_ids,
-                    can_manage_students, can_manage_tests, can_manage_payments, salary_percent,
-                    version, created_at_epoch, updated_at_epoch
-                ) VALUES (
-                    \$1::text, \$2::text, \$3::text, \$4::text, \$5::jsonb, \$6::text, \$7::text, \$8::text, \$9::text,
-                    \$10::boolean, \$11::text, \$12::text, \$13::text, '', \$14::jsonb,
-                    \$15::boolean, \$16::boolean, \$17::boolean, \$18::double precision,
-                    \$19::bigint, \$20::bigint, \$20::bigint
-                )
-                ON CONFLICT (id) DO UPDATE SET
-                    member_uids = EXCLUDED.member_uids,
-                    full_name = EXCLUDED.full_name,
-                    phone = EXCLUDED.phone,
-                    subject = EXCLUDED.subject,
-                    portal_login = EXCLUDED.portal_login,
-                    portal_code = EXCLUDED.portal_code,
-                    invite_key = EXCLUDED.invite_key,
-                    assigned_group_ids = EXCLUDED.assigned_group_ids,
-                    can_manage_students = EXCLUDED.can_manage_students,
-                    can_manage_tests = EXCLUDED.can_manage_tests,
-                    can_manage_payments = EXCLUDED.can_manage_payments,
-                    salary_percent = EXCLUDED.salary_percent,
-                    version = EXCLUDED.version,
-                    updated_at_epoch = EXCLUDED.updated_at_epoch
-                """.trimIndent(),
-                listOf(
-                    id,
-                    center.id,
-                    center.ownerUid,
-                    resolvedTeacherUid,
-                    JSONArray(resolvedMembers).toString(),
-                    cleanName,
-                    resolvedEmail,
-                    cleanPhone,
-                    cleanSubject,
-                    isActive,
-                    finalLogin,
-                    finalCode,
-                    finalInviteKey,
-                    JSONArray(cleanGroupIds).toString(),
-                    canManageStudents,
-                    canManageTests,
-                    canManagePayments,
-                    cleanSalary,
-                    nextVersion,
-                    now
-                )
+            PortalApi.postAdmin(
+                "/api/center/teachers/save-admin",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("id", id)
+                    .put("teacherUid", resolvedTeacherUid)
+                    .put("fullName", cleanName)
+                    .put("email", resolvedEmail)
+                    .put("phone", cleanPhone)
+                    .put("subject", cleanSubject)
+                    .put("active", isActive)
+                    .put("portalLogin", finalLogin)
+                    .put("portalCode", finalCode)
+                    .put("assignedGroupIds", JSONArray(cleanGroupIds))
+                    .put("canManageStudents", canManageStudents)
+                    .put("canManageTests", canManageTests)
+                    .put("canManagePayments", canManagePayments)
+                    .put("salaryPercent", cleanSalary)
+                    .put("version", nextVersion)
             )
-
-            allGroups.forEach { grp ->
-                if (grp.id in cleanGroupIds) {
-                    if (grp.assignedTeacherId != id || grp.teacherName != cleanName || grp.teacherUid != resolvedTeacherUid) {
-                        try {
-                            neon.query(
-                                """
-                                UPDATE study_groups
-                                SET assigned_teacher_id = \$1::text,
-                                    teacher_name = \$2::text,
-                                    teacher_uid = \$3::text,
-                                    version = version + 1,
-                                    updated_at_epoch = \$4::bigint
-                                WHERE id = \$5::text
-                                """.trimIndent(),
-                                listOf(id, cleanName, resolvedTeacherUid, now, grp.id)
-                            )
-                        } catch (_: Exception) {
-                        }
-                    }
-                    allStudents.filter { it.groupId == grp.id }.forEach { st ->
-                        if (st.teacherUid != resolvedTeacherUid) {
-                            try {
-                                neon.query(
-                                    """
-                                    UPDATE students
-                                    SET teacher_uid = \$1::text,
-                                        version = version + 1,
-                                        updated_at_epoch = \$2::bigint
-                                    WHERE id = \$3::text
-                                    """.trimIndent(),
-                                    listOf(resolvedTeacherUid, now, st.id)
-                                )
-                            } catch (_: Exception) {
-                            }
-                        }
-                    }
-                } else if (grp.assignedTeacherId == id) {
-                    try {
-                        neon.query(
-                            """
-                            UPDATE study_groups
-                            SET assigned_teacher_id = '',
-                                version = version + 1,
-                                updated_at_epoch = \$1::bigint
-                            WHERE id = \$2::text
-                            """.trimIndent(),
-                            listOf(now, grp.id)
-                        )
-                    } catch (_: Exception) {
-                    }
-                }
-            }
-
             notifyCenterUpdated(center.id)
             Result.success(
                 TeacherRecord(
@@ -757,15 +671,9 @@ class CenterRepository(
         allStudents: List<StudentRecord>
     ): Result<Unit> {
         return try {
-            neon.query(
-                """
-                UPDATE teachers
-                SET active = \$1::boolean,
-                    version = version + 1,
-                    updated_at_epoch = \$2::bigint
-                WHERE id = \$3::text
-                """.trimIndent(),
-                listOf(active, nowEpochSec(), teacher.id)
+            PortalApi.postAdmin(
+                "/api/center/teachers/toggle-admin",
+                JSONObject().put("centerId", center.id).put("teacherId", teacher.id).put("active", active)
             )
             notifyCenterUpdated(center.id)
             Result.success(Unit)
@@ -782,7 +690,10 @@ class CenterRepository(
         teacher: TeacherRecord
     ): Result<Unit> {
         return try {
-            neon.query("DELETE FROM teachers WHERE id = \$1::text", listOf(teacher.id))
+            PortalApi.postAdmin(
+                "/api/center/teachers/delete-admin",
+                JSONObject().put("centerId", center.id).put("teacherId", teacher.id)
+            )
             notifyCenterUpdated(center.id)
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -800,32 +711,19 @@ class CenterRepository(
         students: List<StudentRecord>
     ) {
         if (!teacher.isClaimedByTeacher() || !teacher.active) return
-        val uid = teacher.teacherUid
-        val now = nowEpochSec()
-        val assignedGroups = groups.filter {
-            it.assignedTeacherId == teacher.id || it.id in teacher.assignedGroupIds
-        }
-        assignedGroups.forEach { grp ->
-            if (grp.teacherUid != uid) {
-                try {
-                    neon.query(
-                        "UPDATE study_groups SET teacher_uid = \$1::text, updated_at_epoch = \$2::bigint WHERE id = \$3::text",
-                        listOf(uid, now, grp.id)
-                    )
-                } catch (_: Exception) {
-                }
-            }
-            students.filter { it.groupId == grp.id }.forEach { st ->
-                if (st.teacherUid != uid) {
-                    try {
-                        neon.query(
-                            "UPDATE students SET teacher_uid = \$1::text, updated_at_epoch = \$2::bigint WHERE id = \$3::text",
-                            listOf(uid, now, st.id)
-                        )
-                    } catch (_: Exception) {
-                    }
-                }
-            }
+        val groupIds = JSONArray(
+            groups.filter { it.assignedTeacherId == teacher.id || it.id in teacher.assignedGroupIds }.map { it.id }
+        )
+        try {
+            PortalApi.postAdmin(
+                "/api/center/teachers/sync-admin",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("teacherId", teacher.id)
+                    .put("teacherUid", teacher.teacherUid)
+                    .put("groupIds", groupIds)
+            )
+        } catch (_: Exception) {
         }
     }
 
