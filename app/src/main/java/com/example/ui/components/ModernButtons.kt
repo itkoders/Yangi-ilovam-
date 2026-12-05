@@ -57,6 +57,9 @@ import com.example.ui.theme.PrimaryBlueDark
 import com.example.ui.theme.SecondarySky
 import com.example.ui.theme.isAppDarkTheme
 
+/** Asosiy tugma rangi (ko'k o'rniga yumshoqroq indigo). */
+private val PrimaryButtonColor = Color(0xFF4F46E5)
+
 /**
  * Standardized primary CTA button across the entire app (52dp height, 16dp squircle corners,
  * spring micro-press animation, loading state, and clean 1-line ellipsis).
@@ -84,10 +87,9 @@ fun ModernPrimaryButton(
     val shape = RoundedCornerShape(16.dp)
     val effectiveEnabled = enabled && !isLoading
 
-    val useVibrantGradient = useGradient && effectiveEnabled && containerColor == PrimaryBlue
-    val bgBrush = if (useVibrantGradient) {
-        Brush.horizontalGradient(listOf(PrimaryBlueDark, PrimaryBlue, SecondarySky))
-    } else null
+    // Asosiy rang: yaxlit indigo (gradient va qatlamli fon olib tashlandi — matn orqasida dog' chiqarardi)
+    val useBrandColor = effectiveEnabled && containerColor == PrimaryBlue
+    val fillColor = if (useBrandColor) PrimaryButtonColor else containerColor
 
     Button(
         onClick = onClick,
@@ -95,15 +97,15 @@ fun ModernPrimaryButton(
         interactionSource = interactionSource,
         shape = shape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (useVibrantGradient) Color.Transparent else containerColor,
+            containerColor = fillColor,
             contentColor = contentColor,
             disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
             disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
         ),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
         elevation = ButtonDefaults.buttonElevation(
-            defaultElevation = if (effectiveEnabled) 3.dp else 0.dp,
-            pressedElevation = 1.dp,
+            defaultElevation = if (effectiveEnabled) 2.dp else 0.dp,
+            pressedElevation = 0.dp,
             disabledElevation = 0.dp
         ),
         modifier = modifier
@@ -112,18 +114,6 @@ fun ModernPrimaryButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .then(
-                if (bgBrush != null) {
-                    Modifier
-                        .shadow(
-                            elevation = 8.dp,
-                            shape = shape,
-                            ambientColor = PrimaryBlue.copy(alpha = 0.35f),
-                            spotColor = PrimaryBlue.copy(alpha = 0.35f)
-                        )
-                        .background(bgBrush, shape)
-                } else Modifier
-            )
     ) {
         if (isLoading) {
             CircularProgressIndicator(
