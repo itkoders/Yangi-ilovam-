@@ -931,6 +931,69 @@ app.post('/api/center/students/delete', async (req, res) => {
   }
 });
 
+// --- ADMIN YOZISH: guruhlar ---
+app.post('/api/center/groups/save', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const id = String(b.id || '').trim();
+  const name = String(b.name || '').trim().slice(0, 100);
+  if (!id || !name) return res.status(400).json({ error: "Guruh nomini kiriting." });
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const teacherUid = String(b.teacherUid || '').trim() || center.owner_uid || `admin_${centerId}`;
+    const members = [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, teacherUid].filter(Boolean))].slice(0, 50);
+    const version = Math.max(1, Number(b.version || 1));
+    const now = nowEpoch();
+    await pool.query(
+      `INSERT INTO study_groups (
+        id, center_id, owner_uid, teacher_uid, member_uids, name, subject,
+        teacher_name, schedule_days, lesson_time, assigned_teacher_id,
+        version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$13)
+      ON CONFLICT (id) DO UPDATE SET
+        teacher_uid = EXCLUDED.teacher_uid, member_uids = EXCLUDED.member_uids,
+        name = EXCLUDED.name, subject = EXCLUDED.subject, teacher_name = EXCLUDED.teacher_name,
+        schedule_days = EXCLUDED.schedule_days, lesson_time = EXCLUDED.lesson_time,
+        assigned_teacher_id = EXCLUDED.assigned_teacher_id,
+        version = EXCLUDED.version, updated_at_epoch = EXCLUDED.updated_at_epoch`,
+      [
+        id, centerId, center.owner_uid || '', teacherUid, JSON.stringify(members), name,
+        String(b.subject || '').trim().slice(0, 100), String(b.teacherName || '').trim().slice(0, 120),
+        String(b.scheduleDays || '').trim().slice(0, 100), String(b.lessonTime || '').trim().slice(0, 50),
+        String(b.assignedTeacherId || '').slice(0, 64), version, now
+      ]
+    );
+    res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/groups/delete', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const groupId = String(b.groupId || '').trim();
+  if (!groupId) return res.status(400).json({ error: "Guruh ID kerak." });
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const now = nowEpoch();
+    await pool.query(
+      "UPDATE students SET group_id = '', group_name = 'Guruhsiz', updated_at_epoch = $1 WHERE center_id = $2 AND group_id = $3",
+      [now, centerId, groupId]
+    );
+    await pool.query('DELETE FROM study_groups WHERE id = $1 AND center_id = $2', [groupId, centerId]);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/center/register', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const cleanAdmin = normalizeAdminCode(req.body?.code || '');

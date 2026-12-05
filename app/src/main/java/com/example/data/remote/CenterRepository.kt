@@ -854,44 +854,19 @@ class CenterRepository(
             val now = nowEpochSec()
             val nextVersion = if (existingGroup == null) 1L else existingGroup.version + 1L
 
-            neon.query(
-                """
-                INSERT INTO study_groups (
-                    id, center_id, owner_uid, teacher_uid, member_uids, name, subject,
-                    teacher_name, schedule_days, lesson_time, assigned_teacher_id,
-                    version, created_at_epoch, updated_at_epoch
-                ) VALUES (
-                    \$1::text, \$2::text, \$3::text, \$4::text, \$5::jsonb, \$6::text, \$7::text,
-                    \$8::text, \$9::text, \$10::text, \$11::text,
-                    \$12::bigint, \$13::bigint, \$13::bigint
-                )
-                ON CONFLICT (id) DO UPDATE SET
-                    teacher_uid = EXCLUDED.teacher_uid,
-                    member_uids = EXCLUDED.member_uids,
-                    name = EXCLUDED.name,
-                    subject = EXCLUDED.subject,
-                    teacher_name = EXCLUDED.teacher_name,
-                    schedule_days = EXCLUDED.schedule_days,
-                    lesson_time = EXCLUDED.lesson_time,
-                    assigned_teacher_id = EXCLUDED.assigned_teacher_id,
-                    version = EXCLUDED.version,
-                    updated_at_epoch = EXCLUDED.updated_at_epoch
-                """.trimIndent(),
-                listOf(
-                    id,
-                    center.id,
-                    center.ownerUid,
-                    resolvedTeacherUid,
-                    JSONArray(resolvedMembers).toString(),
-                    name.trim().take(100),
-                    subject.trim().take(100),
-                    resolvedTeacherName,
-                    scheduleDays.trim().take(100),
-                    lessonTime.trim().take(50),
-                    resolvedTeacherId,
-                    nextVersion,
-                    now
-                )
+            PortalApi.postAdmin(
+                "/api/center/groups/save",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("id", id)
+                    .put("teacherUid", resolvedTeacherUid)
+                    .put("name", name)
+                    .put("subject", subject)
+                    .put("teacherName", resolvedTeacherName)
+                    .put("scheduleDays", scheduleDays)
+                    .put("lessonTime", lessonTime)
+                    .put("assignedTeacherId", resolvedTeacherId)
+                    .put("version", nextVersion)
             )
             notifyCenterUpdated(center.id)
             Result.success(Unit)
@@ -905,14 +880,9 @@ class CenterRepository(
 
     suspend fun deleteGroup(center: TutoringCenter, groupId: String): Result<Unit> {
         return try {
-            val now = nowEpochSec()
-            neon.query(
-                "UPDATE students SET group_id = '', group_name = 'Guruhsiz', updated_at_epoch = \$1::bigint WHERE center_id = \$2::text AND group_id = \$3::text",
-                listOf(now, center.id, groupId)
-            )
-            neon.query(
-                "DELETE FROM study_groups WHERE id = \$1::text AND center_id = \$2::text",
-                listOf(groupId, center.id)
+            PortalApi.postAdmin(
+                "/api/center/groups/delete",
+                JSONObject().put("centerId", center.id).put("groupId", groupId)
             )
             notifyCenterUpdated(center.id)
             Result.success(Unit)
