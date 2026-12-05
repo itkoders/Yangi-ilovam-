@@ -983,99 +983,44 @@ class CenterRepository(
             ).toString().take(14800)
 
             val now = nowEpochSec()
-            neon.query(
-                """
-                INSERT INTO parent_portals (
-                    portal_key, center_id, center_name, student_id, student_name, group_name, subject,
-                    teacher_name, enrolled_date, portal_login, parent_portal_enabled,
-                    overall_rating_score, average_test_percent, attendance_percent, homework_completion_percent,
-                    average_readiness_score, rasch_theta, has_rasch_theta, rasch_level_uz,
-                    present_count, absent_count, late_count, excused_count,
-                    current_month_due, current_month_paid, current_month_debt,
-                    test_scores_history_json, recent_tests_json, recent_attendance_json,
-                    recent_homework_json, recent_payments_json, recent_alerts_json,
-                    version, created_at_epoch, updated_at_epoch
-                ) VALUES (
-                    \$1::text, \$2::text, \$3::text, \$4::text, \$5::text, \$6::text, \$7::text,
-                    \$8::text, \$9::text, \$10::text, \$11::boolean,
-                    \$12::double precision, \$13::double precision, \$14::double precision, \$15::double precision,
-                    \$16::double precision, \$17::double precision, \$18::boolean, \$19::text,
-                    \$20::bigint, \$21::bigint, \$22::bigint, \$23::bigint,
-                    \$24::double precision, \$25::double precision, \$26::double precision,
-                    \$27::jsonb, \$28::text, \$29::text,
-                    \$30::text, \$31::text, \$32::text,
-                    1, \$33::bigint, \$33::bigint
-                )
-                ON CONFLICT (portal_key) DO UPDATE SET
-                    center_id = EXCLUDED.center_id,
-                    center_name = EXCLUDED.center_name,
-                    student_id = EXCLUDED.student_id,
-                    student_name = EXCLUDED.student_name,
-                    group_name = EXCLUDED.group_name,
-                    subject = EXCLUDED.subject,
-                    teacher_name = EXCLUDED.teacher_name,
-                    enrolled_date = EXCLUDED.enrolled_date,
-                    portal_login = EXCLUDED.portal_login,
-                    parent_portal_enabled = EXCLUDED.parent_portal_enabled,
-                    overall_rating_score = EXCLUDED.overall_rating_score,
-                    average_test_percent = EXCLUDED.average_test_percent,
-                    attendance_percent = EXCLUDED.attendance_percent,
-                    homework_completion_percent = EXCLUDED.homework_completion_percent,
-                    average_readiness_score = EXCLUDED.average_readiness_score,
-                    rasch_theta = EXCLUDED.rasch_theta,
-                    has_rasch_theta = EXCLUDED.has_rasch_theta,
-                    rasch_level_uz = EXCLUDED.rasch_level_uz,
-                    present_count = EXCLUDED.present_count,
-                    absent_count = EXCLUDED.absent_count,
-                    late_count = EXCLUDED.late_count,
-                    excused_count = EXCLUDED.excused_count,
-                    current_month_due = EXCLUDED.current_month_due,
-                    current_month_paid = EXCLUDED.current_month_paid,
-                    current_month_debt = EXCLUDED.current_month_debt,
-                    test_scores_history_json = EXCLUDED.test_scores_history_json,
-                    recent_tests_json = EXCLUDED.recent_tests_json,
-                    recent_attendance_json = EXCLUDED.recent_attendance_json,
-                    recent_homework_json = EXCLUDED.recent_homework_json,
-                    recent_payments_json = EXCLUDED.recent_payments_json,
-                    recent_alerts_json = EXCLUDED.recent_alerts_json,
-                    version = parent_portals.version + 1,
-                    updated_at_epoch = EXCLUDED.updated_at_epoch
-                """.trimIndent(),
-                listOf(
-                    portalKey,
-                    center.id,
-                    center.name.trim().ifBlank { "Ta'lim Nazorati Markazi" }.take(120),
-                    student.id,
-                    student.fullName.trim().ifBlank { "O'quvchi" }.take(120),
-                    student.groupName.trim().ifBlank { "Guruhsiz" }.take(100),
-                    student.subject.trim().ifBlank { "Umumiy" }.take(100),
-                    teacherName.trim().take(120),
-                    student.enrolledDate.trim().take(32),
-                    student.portalLogin.trim().ifBlank { "oquvchi" }.take(64),
-                    center.parentPortalEnabled,
-                    analytics.overallRatingScore.coerceIn(0.0, 100.0),
-                    analytics.averageTestPercent.coerceIn(0.0, 100.0),
-                    analytics.attendancePercent.coerceIn(0.0, 100.0),
-                    analytics.homeworkCompletionPercent.coerceIn(0.0, 100.0),
-                    analytics.averageReadinessScore.coerceIn(0.0, 100.0),
-                    analytics.raschTheta ?: 0.0,
-                    analytics.raschTheta != null,
-                    analytics.raschLevelUz.take(80),
-                    analytics.presentCount.toLong().coerceAtLeast(0L),
-                    analytics.absentCount.toLong().coerceAtLeast(0L),
-                    analytics.lateCount.toLong().coerceAtLeast(0L),
-                    analytics.excusedCount.toLong().coerceAtLeast(0L),
-                    analytics.currentMonthDue.coerceAtLeast(0.0),
-                    analytics.currentMonthPaid.coerceAtLeast(0.0),
-                    analytics.currentMonthDebt.coerceAtLeast(0.0),
-                    JSONArray(scoresHistory).toString(),
-                    testsJson,
-                    attJson,
-                    hwJson,
-                    payJson,
-                    alertJson,
-                    now
-                )
+            val rowJson = JSONObject()
+                .put("center_id", center.id)
+                .put("center_name", center.name.trim().ifBlank { "Ta'lim Nazorati Markazi" }.take(120))
+                .put("student_id", student.id)
+                .put("student_name", student.fullName.trim().ifBlank { "O'quvchi" }.take(120))
+                .put("group_name", student.groupName.trim().ifBlank { "Guruhsiz" }.take(100))
+                .put("subject", student.subject.trim().ifBlank { "Umumiy" }.take(100))
+                .put("teacher_name", teacherName.trim().take(120))
+                .put("enrolled_date", student.enrolledDate.trim().take(32))
+                .put("portal_login", student.portalLogin.trim().ifBlank { "oquvchi" }.take(64))
+                .put("parent_portal_enabled", center.parentPortalEnabled)
+                .put("overall_rating_score", analytics.overallRatingScore.coerceIn(0.0, 100.0))
+                .put("average_test_percent", analytics.averageTestPercent.coerceIn(0.0, 100.0))
+                .put("attendance_percent", analytics.attendancePercent.coerceIn(0.0, 100.0))
+                .put("homework_completion_percent", analytics.homeworkCompletionPercent.coerceIn(0.0, 100.0))
+                .put("average_readiness_score", analytics.averageReadinessScore.coerceIn(0.0, 100.0))
+                .put("rasch_theta", analytics.raschTheta ?: 0.0)
+                .put("has_rasch_theta", analytics.raschTheta != null)
+                .put("rasch_level_uz", analytics.raschLevelUz.take(80))
+                .put("present_count", analytics.presentCount.toLong().coerceAtLeast(0L))
+                .put("absent_count", analytics.absentCount.toLong().coerceAtLeast(0L))
+                .put("late_count", analytics.lateCount.toLong().coerceAtLeast(0L))
+                .put("excused_count", analytics.excusedCount.toLong().coerceAtLeast(0L))
+                .put("current_month_due", analytics.currentMonthDue.coerceAtLeast(0.0))
+                .put("current_month_paid", analytics.currentMonthPaid.coerceAtLeast(0.0))
+                .put("current_month_debt", analytics.currentMonthDebt.coerceAtLeast(0.0))
+                .put("test_scores_history_json", JSONArray(scoresHistory).toString())
+                .put("recent_tests_json", testsJson)
+                .put("recent_attendance_json", attJson)
+                .put("recent_homework_json", hwJson)
+                .put("recent_payments_json", payJson)
+                .put("recent_alerts_json", alertJson)
+            PortalApi.postAdmin(
+                "/api/center/parent-snapshot/save-admin",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("portalKey", portalKey)
+                    .put("row", rowJson)
             )
             Result.success(Unit)
         } catch (e: CancellationException) {

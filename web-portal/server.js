@@ -1588,6 +1588,59 @@ app.post('/api/center/settings/admin-code', async (req, res) => {
   }
 });
 
+// --- ADMIN YOZISH: ota-ona kabineti snapshot ---
+const PARENT_SNAPSHOT_COLUMNS = new Set([
+  'center_id', 'center_name', 'student_id', 'student_name', 'group_name', 'subject', 'teacher_name',
+  'enrolled_date', 'portal_login', 'parent_portal_enabled', 'overall_rating_score', 'average_test_percent',
+  'attendance_percent', 'homework_completion_percent', 'average_readiness_score', 'rasch_theta',
+  'has_rasch_theta', 'rasch_level_uz', 'present_count', 'absent_count', 'late_count', 'excused_count',
+  'current_month_due', 'current_month_paid', 'current_month_debt', 'test_scores_history_json',
+  'recent_tests_json', 'recent_attendance_json', 'recent_homework_json', 'recent_payments_json',
+  'recent_alerts_json'
+]);
+const PARENT_SNAPSHOT_JSON_COLUMNS = new Set([
+  'test_scores_history_json', 'recent_tests_json', 'recent_attendance_json', 'recent_homework_json',
+  'recent_payments_json', 'recent_alerts_json'
+]);
+
+app.post('/api/center/parent-snapshot/save-admin', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const portalKey = String(b.portalKey || '').trim();
+  const row = b.row && typeof b.row === 'object' ? b.row : {};
+  if (!/^[a-f0-9]{64}$/.test(portalKey)) return res.status(400).json({ error: "Kabinet kaliti noto'g'ri." });
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const owns = (await pool.query(
+      'SELECT id FROM students WHERE center_id = $1 AND portal_key = $2 LIMIT 1', [centerId, portalKey]
+    )).rows[0];
+    if (!owns) return res.status(404).json({ error: "Bu kabinet markazga tegishli emas." });
+
+    const cols = Object.keys(row).filter((c) => PARENT_SNAPSHOT_COLUMNS.has(c));
+    const values = cols.map((c) => {
+      const v = row[c];
+      if (PARENT_SNAPSHOT_JSON_COLUMNS.has(c)) return typeof v === 'string' ? v : JSON.stringify(v ?? []);
+      return v;
+    });
+    const now = nowEpoch();
+    const allCols = ['portal_key', ...cols, 'version', 'created_at_epoch', 'updated_at_epoch'];
+    const params = [portalKey, ...values, 1, now, now];
+    const placeholders = params.map((_, i) => `$${i + 1}`).join(',');
+    const updates = [...cols, 'updated_at_epoch'].map((c) => `${c} = EXCLUDED.${c}`).join(', ');
+    await pool.query(
+      `INSERT INTO parent_portals (${allCols.join(', ')}) VALUES (${placeholders})
+       ON CONFLICT (portal_key) DO UPDATE SET ${updates}, version = parent_portals.version + 1`,
+      params
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/center/register', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const cleanAdmin = normalizeAdminCode(req.body?.code || '');
