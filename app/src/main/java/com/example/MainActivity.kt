@@ -463,8 +463,7 @@ fun AppContent(
                     isLoadingPortalTests = true
                     portalTestError = null
                     val res = repository.fetchParentPortalTests(
-                        centerId = snap.centerId,
-                        studentId = snap.studentId
+                        portalKey = portalSession.portalKey
                     )
                     res.onSuccess { bundle ->
                         portalTestsBundle = bundle

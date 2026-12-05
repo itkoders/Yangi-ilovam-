@@ -97,6 +97,33 @@ object PortalApi {
         }
     }
 
+    /**
+     * Ota-ona kabineti uchun GET: kalit (portal key) sarlavhada yuboriladi.
+     * Faqat o'quvchining o'z ma'lumotini qaytaradigan endpointlar uchun ishlatiladi.
+     */
+    suspend fun getWithKey(path: String, headerName: String, key: String): JSONObject = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(baseUrl() + path)
+            .header(headerName, key)
+            .get()
+            .build()
+        client.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            val json = try {
+                JSONObject(text)
+            } catch (_: Exception) {
+                JSONObject()
+            }
+            if (!response.isSuccessful) {
+                throw PortalHttpException(
+                    response.code,
+                    json.optString("error").ifBlank { "Portal xatosi: HTTP ${response.code}" }
+                )
+            }
+            json
+        }
+    }
+
     suspend fun post(path: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(baseUrl() + path)

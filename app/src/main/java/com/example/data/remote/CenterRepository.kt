@@ -206,10 +206,8 @@ class CenterRepository(
     suspend fun fetchParentPortalOnce(portalKey: String): ParentPortalSnapshot? {
         if (!portalKey.matches(Regex("^[a-f0-9]{64}$"))) return null
         return runCatching {
-            neon.query(
-                "SELECT * FROM parent_portals WHERE portal_key = \$1::text LIMIT 1",
-                listOf(portalKey)
-            ).rows.firstOrNull()?.toParentPortalSnapshot()
+            PortalApi.getWithKey("/api/parent/snapshot-key", "x-portal-key", portalKey)
+                .optJSONObject("row")?.toParentPortalSnapshot()
         }.getOrNull()
     }
 
@@ -1038,11 +1036,8 @@ class CenterRepository(
         }
         while (true) {
             try {
-                val res = neon.query(
-                    "SELECT * FROM parent_portals WHERE portal_key = \$1::text LIMIT 1",
-                    listOf(portalKey)
-                )
-                emit(res.rows.firstOrNull()?.toParentPortalSnapshot())
+                val res = PortalApi.getWithKey("/api/parent/snapshot-key", "x-portal-key", portalKey)
+                emit(res.optJSONObject("row")?.toParentPortalSnapshot())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1540,41 +1535,33 @@ class CenterRepository(
         }
     }
 
-    suspend fun fetchParentPortalTests(
-        centerId: String,
-        studentId: String
-    ): Result<PortalTestsBundle> {
-        if (centerId.isBlank() || studentId.isBlank()) {
+    /**
+     * Ota-ona testlari: server o'quvchi kalitini tekshirib, faqat shu o'quvchiga tegishli
+     * ma'lumotni qaytaradi (markaz ID va o'quvchi ID ilovadan yuborilmaydi).
+     */
+    suspend fun fetchParentPortalTests(portalKey: String): Result<PortalTestsBundle> {
+        if (!portalKey.matches(Regex("^[a-f0-9]{64}$"))) {
             return Result.success(PortalTestsBundle())
         }
         return try {
-            coroutineScope {
-                val studentDef = async {
-                    neon.query("SELECT * FROM students WHERE id = \$1::text LIMIT 1", listOf(studentId))
-                        .rows.firstOrNull()?.toStudentRecord()
-                }
-                val testsDef = async { fetchTests(centerId) }
-                val attemptsDef = async {
-                    neon.query(
-                        "SELECT * FROM test_attempts WHERE center_id = \$1::text AND student_id = \$2::text ORDER BY submitted_at_epoch DESC",
-                        listOf(centerId, studentId)
-                    ).rows.map { it.toTestAttempt() }
-                }
-
-                val student = studentDef.await()
-                val allTests = testsDef.await()
-                val stuAttempts = attemptsDef.await()
-                val eligible = filterPortalEligibleTests(allTests, student)
-                val items = eligible.map { test ->
-                    val latest = stuAttempts.firstOrNull { it.testId == test.id }
-                    PortalAvailableTest(test = test, latestAttempt = latest)
-                }
-                Result.success(PortalTestsBundle(student = student, items = items))
+            val res = PortalApi.getWithKey("/api/parent/tests-key", "x-portal-key", portalKey)
+            val student = res.optJSONObject("student")?.toStudentRecord()
+            val allTests = (res.optJSONArray("tests") ?: org.json.JSONArray()).let { arr ->
+                List(arr.length()) { i -> arr.getJSONObject(i).toAssessmentTest() }
             }
+            val stuAttempts = (res.optJSONArray("attempts") ?: org.json.JSONArray()).let { arr ->
+                List(arr.length()) { i -> arr.getJSONObject(i).toTestAttempt() }
+            }
+            val eligible = filterPortalEligibleTests(allTests, student)
+            val items = eligible.map { test ->
+                val latest = stuAttempts.firstOrNull { it.testId == test.id }
+                PortalAvailableTest(test = test, latestAttempt = latest)
+            }
+            Result.success(PortalTestsBundle(student = student, items = items))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logNeonError(e, NeonOperationType.LIST, "portal_tests/$centerId/$studentId")
+            logNeonError(e, NeonOperationType.LIST, "portal_tests")
             Result.failure(e)
         }
     }
