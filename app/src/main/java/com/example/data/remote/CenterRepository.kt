@@ -452,82 +452,18 @@ class CenterRepository(
         if (cleanLogin.isBlank() || cleanCode.isBlank()) {
             return Result.failure(IllegalArgumentException("Login va kirish kodini to'liq kiriting."))
         }
-        val inviteKey = PortalCredentialsGenerator.computePortalKey(cleanLogin, cleanCode)
         return try {
-            val res = neon.query("SELECT * FROM teachers WHERE invite_key = \$1::text LIMIT 1", listOf(inviteKey))
-            val row = res.rows.firstOrNull()
-                ?: return Result.failure(IllegalArgumentException("Login yoki kirish kodi noto'g'ri. Markaz administratoridan tekshiring."))
-            val teacher = row.toTeacherRecord()
-            val centerId = row.colStr("center_id")
-            if (!teacher.active) {
-                return Result.failure(IllegalStateException("Ushbu kirish kodi administrator tomonidan bloklangan."))
-            }
-            val claimedUid = teacher.teacherUid.takeIf { teacher.isClaimedByTeacher() } ?: "claimed_${teacher.id}"
-            val now = nowEpochSec()
-            if (teacher.teacherUid != claimedUid) {
-                val members = (teacher.memberUids + claimedUid).distinct()
-                neon.query(
-                    """
-                    UPDATE teachers
-                    SET teacher_uid = \$1::text,
-                        member_uids = \$2::jsonb,
-                        version = version + 1,
-                        updated_at_epoch = \$3::bigint
-                    WHERE id = \$4::text
-                    """.trimIndent(),
-                    listOf(claimedUid, JSONArray(members).toString(), now, teacher.id)
-                )
-            }
-
-            if (teacher.assignedGroupIds.isNotEmpty()) {
-                val idsJson = JSONArray(teacher.assignedGroupIds).toString()
-                try {
-                    neon.query(
-                        """
-                        UPDATE study_groups
-                        SET teacher_uid = \$1::text,
-                            updated_at_epoch = \$2::bigint
-                        WHERE center_id = \$3::text
-                          AND (assigned_teacher_id = \$4::text OR id = ANY(SELECT jsonb_array_elements_text(\$5::jsonb)))
-                        """.trimIndent(),
-                        listOf(claimedUid, now, centerId, teacher.id, idsJson)
-                    )
-                } catch (_: Exception) {
-                }
-            }
-
-            val center = fetchCenterById(centerId)
-            if (center != null && center.status.equals("SUSPENDED", ignoreCase = true)) {
-                return Result.failure(IllegalStateException("Ushbu markaz Super Admin tomonidan vaqtincha to'xtatilgan."))
-            }
-            notifyCenterUpdated(centerId)
-            Result.success(
-                TeacherInvite(
-                    id = inviteKey,
-                    ownerUid = teacher.ownerUid,
-                    teacherUid = claimedUid,
-                    memberUids = teacher.memberUids,
-                    centerId = centerId,
-                    centerName = center?.name.orEmpty(),
-                    teacherRecordId = teacher.id,
-                    fullName = teacher.fullName,
-                    phone = teacher.phone,
-                    subject = teacher.subject,
-                    portalLogin = teacher.portalLogin,
-                    active = teacher.active,
-                    claimedUid = claimedUid,
-                    claimedEmail = teacher.email,
-                    canManageStudents = teacher.canManageStudents,
-                    canManageTests = teacher.canManageTests,
-                    canManagePayments = teacher.canManagePayments,
-                    salaryPercent = teacher.salaryPercent,
-                    version = teacher.version
-                )
+            // Ustoz kirishi serverda tekshiriladi va UID'i saqlanadi: /api/center/login (mode=TEACHER)
+            val reply = PortalApi.post(
+                "/api/center/login",
+                JSONObject().put("mode", "TEACHER").put("login", cleanLogin).put("code", cleanCode)
             )
+            val inv = reply.optJSONObject("invite")
+                ?: return Result.failure(IllegalArgumentException("Login yoki kirish kodi noto'g'ri. Markaz administratoridan tekshiring."))
+            Result.success(inv.toTeacherInviteFromPortal())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logNeonError(e, NeonOperationType.GET, "teachers/invite")
             Result.failure(e)
         }
     }
@@ -3025,6 +2961,35 @@ private fun JSONObject.toNotificationRecord() = NotificationRecord(
     version = colLong("version", 1L),
     updatedAtEpoch = colLong("updated_at_epoch", 0L)
 )
+
+private fun JSONObject.toTeacherInviteFromPortal(): TeacherInvite {
+    val members = optJSONArray("memberUids")?.let { arr ->
+        List(arr.length()) { i -> arr.optString(i) }
+    } ?: emptyList()
+    return TeacherInvite(
+        id = optString("id"),
+        ownerUid = optString("ownerUid"),
+        teacherUid = optString("teacherUid"),
+        memberUids = members,
+        centerId = optString("centerId"),
+        centerName = optString("centerName"),
+        teacherRecordId = optString("teacherRecordId"),
+        fullName = optString("fullName"),
+        phone = optString("phone"),
+        subject = optString("subject"),
+        portalLogin = optString("portalLogin"),
+        active = optBoolean("active", true),
+        claimedUid = optString("claimedUid"),
+        claimedEmail = optString("claimedEmail"),
+        canManageStudents = optBoolean("canManageStudents", true),
+        canManageTests = optBoolean("canManageTests", true),
+        canManagePayments = optBoolean("canManagePayments", false),
+        salaryPercent = optDouble("salaryPercent", 40.0),
+        version = optLong("version", 1L),
+        createdAtEpoch = optLong("createdAtEpoch", 0L),
+        updatedAtEpoch = optLong("updatedAtEpoch", 0L)
+    )
+}
 
 private fun JSONObject.toParentPortalSnapshot() = ParentPortalSnapshot(
     id = colStr("portal_key"),

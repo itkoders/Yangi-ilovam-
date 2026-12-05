@@ -854,6 +854,30 @@ app.post('/api/center/login', async (req, res) => {
       const teacherUid = tRow.teacher_uid && !String(tRow.teacher_uid).startsWith('pending_')
         ? tRow.teacher_uid
         : `claimed_${tRow.id}`;
+      // Birinchi kirishda ustozning UID'i saqlanadi (eski ilova shunday qilardi)
+      const priorMembers = Array.isArray(tRow.member_uids) ? tRow.member_uids : [];
+      const members = [...new Set([...priorMembers, teacherUid])];
+      const nowSec = Math.floor(Date.now() / 1000);
+      let saved = tRow;
+      if (tRow.teacher_uid !== teacherUid) {
+        saved = (await pool.query(
+          `UPDATE teachers SET teacher_uid = $1, member_uids = $2::jsonb,
+             version = version + 1, updated_at_epoch = $3
+           WHERE id = $4 RETURNING *`,
+          [teacherUid, JSON.stringify(members), nowSec, tRow.id]
+        )).rows[0] || tRow;
+        const groupIds = Array.isArray(tRow.assigned_group_ids) ? tRow.assigned_group_ids : [];
+        try {
+          await pool.query(
+            `UPDATE study_groups SET teacher_uid = $1, updated_at_epoch = $2
+             WHERE center_id = $3 AND (assigned_teacher_id = $4 OR id = ANY($5::text[]))`,
+            [teacherUid, nowSec, cRow.id, tRow.id, groupIds.map(String)]
+          );
+        } catch (_e) {
+          // Guruhlar yangilanmasa ham kirish davom etadi
+        }
+      }
+
       const token = signToken({
         role: 'TEACHER',
         centerId: cRow.id,
@@ -861,7 +885,31 @@ app.post('/api/center/login', async (req, res) => {
         teacherUid,
         displayName: tRow.full_name
       });
-      return res.json({ token, role: 'TEACHER', centerName: cRow.name, displayName: tRow.full_name });
+      // Ilova uchun to'liq ustoz yozuvi (portal_code va boshqa maxfiy ustunlarsiz)
+      const invite = {
+        id: inviteKey,
+        ownerUid: saved.owner_uid || '',
+        teacherUid,
+        memberUids: members,
+        centerId: cRow.id,
+        centerName: cRow.name || '',
+        teacherRecordId: saved.id,
+        fullName: saved.full_name || '',
+        phone: saved.phone || '',
+        subject: saved.subject || '',
+        portalLogin: saved.portal_login || '',
+        active: saved.active !== false,
+        claimedUid: teacherUid,
+        claimedEmail: saved.email || '',
+        canManageStudents: saved.can_manage_students !== false,
+        canManageTests: saved.can_manage_tests !== false,
+        canManagePayments: saved.can_manage_payments === true,
+        salaryPercent: Number(saved.salary_percent ?? 40),
+        version: Number(saved.version || 1),
+        createdAtEpoch: Number(saved.created_at_epoch || 0),
+        updatedAtEpoch: Number(saved.updated_at_epoch || 0)
+      };
+      return res.json({ token, role: 'TEACHER', centerName: cRow.name, displayName: tRow.full_name, invite });
     }
 
     const cleanAdmin = normalizeAdminCode(code);
