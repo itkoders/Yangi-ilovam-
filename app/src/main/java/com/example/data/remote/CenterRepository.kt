@@ -364,41 +364,11 @@ class CenterRepository(
         val newKey = PortalCredentialsGenerator.computeAdminKey(cleanCode)
         val now = nowEpochSec()
         return try {
-            neon.query(
-                """
-                INSERT INTO admin_portals (
-                    admin_key, center_id, center_name, owner_uid, active, version, created_at_epoch, updated_at_epoch
-                ) VALUES (
-                    \$1::text, \$2::text, \$3::text, \$4::text, TRUE, 1, \$5::bigint, \$5::bigint
-                )
-                ON CONFLICT (admin_key) DO UPDATE SET
-                    center_id = EXCLUDED.center_id,
-                    center_name = EXCLUDED.center_name,
-                    active = TRUE,
-                    version = admin_portals.version + 1,
-                    updated_at_epoch = EXCLUDED.updated_at_epoch
-                """.trimIndent(),
-                listOf(newKey, center.id, center.name.take(120), center.ownerUid, now)
+            PortalApi.postAdmin(
+                "/api/center/settings/admin-code",
+                JSONObject().put("centerId", center.id).put("code", cleanCode)
             )
-
-            neon.query(
-                """
-                UPDATE centers
-                SET admin_code_hash = \$1::text,
-                    last_admin_key = \$1::text,
-                    version = version + 1,
-                    updated_at_epoch = \$2::bigint
-                WHERE id = \$3::text
-                """.trimIndent(),
-                listOf(newKey, now, center.id)
-            )
-
-            if (center.adminCodeHash.matches(Regex("^[a-f0-9]{64}$")) && center.adminCodeHash != newKey) {
-                try {
-                    neon.query("DELETE FROM admin_portals WHERE admin_key = \$1::text", listOf(center.adminCodeHash))
-                } catch (_: Exception) {
-                }
-            }
+            PortalApi.adminKey = newKey
             notifyCenterUpdated(center.id)
             Result.success(newKey)
         } catch (e: CancellationException) {
@@ -445,27 +415,15 @@ class CenterRepository(
             require(testWeight + attendanceWeight + homeworkWeight == 100) {
                 "Baholash foizlari yig'indisi 100% bo'lishi shart."
             }
-            neon.query(
-                """
-                UPDATE centers
-                SET name = \$1::text,
-                    test_weight = \$2::bigint,
-                    attendance_weight = \$3::bigint,
-                    homework_weight = \$4::bigint,
-                    parent_portal_enabled = \$5::boolean,
-                    version = version + 1,
-                    updated_at_epoch = \$6::bigint
-                WHERE id = \$7::text
-                """.trimIndent(),
-                listOf(
-                    name.trim().take(120),
-                    testWeight.toLong(),
-                    attendanceWeight.toLong(),
-                    homeworkWeight.toLong(),
-                    parentPortalEnabled,
-                    nowEpochSec(),
-                    center.id
-                )
+            PortalApi.postAdmin(
+                "/api/center/settings/weights",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("name", name.trim().take(120))
+                    .put("testWeight", testWeight)
+                    .put("attendanceWeight", attendanceWeight)
+                    .put("homeworkWeight", homeworkWeight)
+                    .put("parentPortalEnabled", parentPortalEnabled)
             )
             notifyCenterUpdated(center.id)
             Result.success(Unit)
@@ -500,27 +458,15 @@ class CenterRepository(
                 }
             }
             val safeCode = latestVersionCode.coerceIn(0L, 1_000_000L)
-            neon.query(
-                """
-                UPDATE centers
-                SET latest_app_version_code = \$1::bigint,
-                    latest_app_version_name = \$2::text,
-                    update_download_url = \$3::text,
-                    update_notes = \$4::text,
-                    github_update_repo = \$5::text,
-                    version = version + 1,
-                    updated_at_epoch = \$6::bigint
-                WHERE id = \$7::text
-                """.trimIndent(),
-                listOf(
-                    safeCode,
-                    latestVersionName.trim().take(32),
-                    cleanUrl,
-                    updateNotes.trim().take(500),
-                    normalizedRepo.take(120),
-                    nowEpochSec(),
-                    center.id
-                )
+            PortalApi.postAdmin(
+                "/api/center/settings/update-config",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("latestVersionCode", safeCode)
+                    .put("latestVersionName", latestVersionName.trim().take(32))
+                    .put("downloadUrl", cleanUrl)
+                    .put("updateNotes", updateNotes.trim().take(500))
+                    .put("githubRepo", normalizedRepo.take(120))
             )
             notifyCenterUpdated(center.id)
             Result.success(Unit)

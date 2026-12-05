@@ -803,7 +803,7 @@ async function requireAdminCenter(req, centerId) {
   const adminKey = String(req.get('x-access-key') || '').trim();
   if (!centerId || !/^[a-f0-9]{64}$/.test(adminKey)) return null;
   const row = (await pool.query(
-    `SELECT id, owner_uid, member_uids FROM centers WHERE id = $1 AND (
+    `SELECT id, name, owner_uid, member_uids FROM centers WHERE id = $1 AND (
        admin_code_hash = $2 OR EXISTS (
          SELECT 1 FROM admin_portals WHERE admin_key = $2 AND center_id = $1 AND active = TRUE
        )) LIMIT 1`,
@@ -1492,6 +1492,97 @@ app.post('/api/center/teachers/sync-admin', async (req, res) => {
       [teacherUid, now, centerId, groupIds]
     );
     res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- ADMIN YOZISH: markaz sozlamalari ---
+app.post('/api/center/settings/weights', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const t = Math.round(Number(b.testWeight)), a = Math.round(Number(b.attendanceWeight)), h = Math.round(Number(b.homeworkWeight));
+  if (t + a + h !== 100 || [t, a, h].some((x) => x < 0 || x > 100)) {
+    return res.status(400).json({ error: "Baholash foizlari yig'indisi 100% bo'lishi shart." });
+  }
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    await pool.query(
+      `UPDATE centers SET name = $1, test_weight = $2, attendance_weight = $3, homework_weight = $4,
+         parent_portal_enabled = $5, version = version + 1, updated_at_epoch = $6
+       WHERE id = $7`,
+      [String(b.name || '').trim().slice(0, 120), t, a, h, b.parentPortalEnabled !== false, nowEpoch(), centerId]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/settings/update-config', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const url = String(b.downloadUrl || '').trim().slice(0, 300);
+  if (url && !/^https:\/\/[^\s]+$/i.test(url)) {
+    return res.status(400).json({ error: "Yuklab olish havolasi https:// bilan boshlanishi shart." });
+  }
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    await pool.query(
+      `UPDATE centers SET latest_app_version_code = $1, latest_app_version_name = $2,
+         update_download_url = $3, update_notes = $4, github_update_repo = $5,
+         version = version + 1, updated_at_epoch = $6
+       WHERE id = $7`,
+      [Math.min(1000000, Math.max(0, Number(b.latestVersionCode || 0))),
+        String(b.latestVersionName || '').trim().slice(0, 32), url,
+        String(b.updateNotes || '').trim().slice(0, 500), String(b.githubRepo || '').trim().slice(0, 120),
+        nowEpoch(), centerId]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/settings/admin-code', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const code = normalizeAdminCode(b.code || '');
+  if (code.length < 4) return res.status(400).json({ error: "Yangi Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak." });
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const newKey = computeAdminKey(code);
+    const oldKey = String(req.get('x-access-key') || '').trim();
+    const now = nowEpoch();
+    const clash = (await pool.query(
+      'SELECT center_id FROM admin_portals WHERE admin_key = $1 AND center_id <> $2 LIMIT 1', [newKey, centerId]
+    )).rows[0];
+    if (clash) return res.status(409).json({ error: "Bu Admin kodi boshqa markazda ishlatilgan." });
+    await pool.query(
+      `INSERT INTO admin_portals (admin_key, center_id, center_name, owner_uid, active, version, created_at_epoch, updated_at_epoch)
+       VALUES ($1, $2, $3, $4, TRUE, 1, $5, $5)
+       ON CONFLICT (admin_key) DO UPDATE SET center_id = EXCLUDED.center_id, center_name = EXCLUDED.center_name,
+         active = TRUE, version = admin_portals.version + 1, updated_at_epoch = EXCLUDED.updated_at_epoch`,
+      [newKey, centerId, String(center.name || '').slice(0, 120), center.owner_uid || '', now]
+    );
+    await pool.query(
+      `UPDATE centers SET admin_code_hash = $1, last_admin_key = $1, version = version + 1, updated_at_epoch = $2
+       WHERE id = $3`,
+      [newKey, now, centerId]
+    );
+    if (oldKey && oldKey !== newKey && /^[a-f0-9]{64}$/.test(oldKey)) {
+      await pool.query('DELETE FROM admin_portals WHERE admin_key = $1 AND center_id = $2', [oldKey, centerId]).catch(() => {});
+    }
+    res.json({ ok: true, adminKey: newKey });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
