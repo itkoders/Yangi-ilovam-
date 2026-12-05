@@ -1158,7 +1158,20 @@ app.post('/api/parent/login', async (req, res) => {
       }));
 
     const token = signToken({ role: 'PARENT', portalKey, centerId, studentId });
-    res.json({ token, snapshot: snap || null, student: stu || null, tests: eligibleTests });
+    // Ilova uchun to'liq snapshot: parent_portals qatori bo'lmasa, talaba va markaz ma'lumotidan yasaladi.
+    const snapshotOut = snap || {
+      portal_key: portalKey,
+      center_id: centerId,
+      center_name: cRow?.name || "Ta'lim Nazorati Markazi",
+      student_id: studentId,
+      student_name: stu?.full_name || '',
+      group_name: stu?.group_name || '',
+      subject: stu?.subject || '',
+      enrolled_date: stu?.enrolled_date || '',
+      portal_login: stu?.portal_login || '',
+      parent_portal_enabled: cRow ? cRow.parent_portal_enabled !== false : true
+    };
+    res.json({ token, snapshot: snapshotOut, student: stu || null, tests: eligibleTests });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

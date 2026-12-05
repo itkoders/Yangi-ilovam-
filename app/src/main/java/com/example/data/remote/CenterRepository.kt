@@ -1457,48 +1457,21 @@ class CenterRepository(
         }
         val portalKey = PortalCredentialsGenerator.computePortalKey(cleanLogin, cleanCode)
         return try {
-            val res = neon.query(
-                "SELECT * FROM parent_portals WHERE portal_key = \$1::text LIMIT 1",
-                listOf(portalKey)
+            // Parol tekshiruvi serverda: /api/parent/login (Neon ulanishi ilovada emas)
+            val reply = PortalApi.post(
+                "/api/parent/login",
+                JSONObject().put("login", cleanLogin).put("code", cleanCode)
             )
-            val existing = res.rows.firstOrNull()?.toParentPortalSnapshot()
-            if (existing != null) {
-                if (!existing.parentPortalEnabled) {
-                    return Result.failure(IllegalStateException("Ushbu o'quv markazida ota-ona kabineti vaqtincha o'chirilgan."))
-                }
-                return Result.success(portalKey to existing)
-            }
-
-            // Fallback: check students table directly if portal snapshot hasn't synced yet
-            val stRes = neon.query("SELECT * FROM students WHERE portal_key = \$1::text LIMIT 1", listOf(portalKey))
-            val stRow = stRes.rows.firstOrNull()
+            val snapshotJson = reply.optJSONObject("snapshot")
                 ?: return Result.failure(IllegalArgumentException("Login yoki kirish kodi noto'g'ri. O'qituvchingizdan tekshiring."))
-            val student = stRow.toStudentRecord()
-            val centerId = stRow.colStr("center_id")
-            val center = fetchCenterById(centerId)
-            if (center != null && center.status.equals("SUSPENDED", ignoreCase = true)) {
-                return Result.failure(IllegalStateException("Ushbu o'quv markazi Super Admin tomonidan vaqtincha to'xtatilgan."))
-            }
-            if (center != null && !center.parentPortalEnabled) {
+            val snapshot = snapshotJson.toParentPortalSnapshot()
+            if (!snapshot.parentPortalEnabled) {
                 return Result.failure(IllegalStateException("Ushbu o'quv markazida ota-ona kabineti vaqtincha o'chirilgan."))
             }
-            val initialSnapshot = ParentPortalSnapshot(
-                id = portalKey,
-                centerId = centerId,
-                centerName = center?.name ?: "Ta'lim Nazorati Markazi",
-                studentId = student.id,
-                studentName = student.fullName,
-                groupName = student.groupName,
-                subject = student.subject,
-                enrolledDate = student.enrolledDate,
-                portalLogin = student.portalLogin,
-                parentPortalEnabled = center?.parentPortalEnabled ?: true
-            )
-            Result.success(portalKey to initialSnapshot)
+            Result.success(portalKey to snapshot)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logNeonError(e, NeonOperationType.GET, "parent_portals/$portalKey")
             Result.failure(e)
         }
     }

@@ -51,7 +51,7 @@ jobs:
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
           SUPER_ADMIN_CODE: ${{ secrets.SUPER_ADMIN_CODE }}
-          RENDER_PORTAL_URL: ${{ vars.RENDER_PORTAL_URL || secrets.RENDER_PORTAL_URL }}
+          RENDER_PORTAL_URL: ${{ vars.RENDER_PORTAL_URL || secrets.RENDER_PORTAL_URL || 'https://talim-nazorati-portal-oavd.onrender.com' }}
         run: |
           if [ -n "$NEON_DATABASE_URL" ] || [ -n "$SUPER_ADMIN_CODE" ] || [ -n "$RENDER_PORTAL_URL" ]; then
             {
