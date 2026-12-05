@@ -908,29 +908,16 @@ class CenterRepository(
             val resolvedSubject = targetGroup.subject.trim().ifBlank { student.subject.ifBlank { "Umumiy" } }
             val nextVersion = student.version + 1L
 
-            neon.query(
-                """
-                UPDATE students SET
-                    group_id = \$1::text,
-                    group_name = \$2::text,
-                    subject = \$3::text,
-                    teacher_uid = \$4::text,
-                    member_uids = \$5::jsonb,
-                    version = \$6::bigint,
-                    updated_at_epoch = \$7::bigint
-                WHERE id = \$8::text AND center_id = \$9::text
-                """.trimIndent(),
-                listOf(
-                    targetGroup.id,
-                    targetGroup.name,
-                    resolvedSubject,
-                    resolvedTeacherUid,
-                    JSONArray(resolvedMembers).toString(),
-                    nextVersion,
-                    now,
-                    student.id,
-                    center.id
-                )
+            PortalApi.postAdmin(
+                "/api/center/students/transfer",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("studentId", student.id)
+                    .put("groupId", targetGroup.id)
+                    .put("groupName", targetGroup.name)
+                    .put("subject", resolvedSubject)
+                    .put("teacherUid", resolvedTeacherUid)
+                    .put("version", nextVersion)
             )
             notifyCenterUpdated(center.id)
             Result.success(
@@ -1816,36 +1803,20 @@ class CenterRepository(
             val now = nowEpochSec()
             val uid = center.ownerUid.ifBlank { "admin_${center.id}" }
 
-            neon.query(
-                """
-                INSERT INTO payment_records (
-                    id, center_id, owner_uid, teacher_uid, member_uids, student_id, student_name,
-                    month_key, monthly_fee, discount_amount, paid_amount, debt_amount,
-                    payment_date, payment_type, note, version, created_at_epoch, updated_at_epoch
-                ) VALUES (
-                    \$1::text, \$2::text, \$3::text, \$4::text, \$5::jsonb, \$6::text, \$7::text,
-                    \$8::text, \$9::double precision, \$10::double precision, \$11::double precision, \$12::double precision,
-                    \$13::text, \$14::text, \$15::text, 1, \$16::bigint, \$16::bigint
-                )
-                """.trimIndent(),
-                listOf(
-                    id,
-                    center.id,
-                    center.ownerUid,
-                    uid,
-                    JSONArray(mergedMembers(center, uid)).toString(),
-                    student.id,
-                    student.fullName,
-                    monthKey,
-                    student.monthlyFee,
-                    discountAmount,
-                    paidAmount.coerceAtLeast(0.0),
-                    newDebt,
-                    paymentDate,
-                    paymentType.name,
-                    note.trim().take(300),
-                    now
-                )
+            PortalApi.postAdmin(
+                "/api/center/payments/record-admin",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("studentId", student.id)
+                    .put("studentName", student.fullName)
+                    .put("monthKey", monthKey)
+                    .put("monthlyFee", student.monthlyFee)
+                    .put("discountAmount", discountAmount)
+                    .put("paidAmount", paidAmount.coerceAtLeast(0.0))
+                    .put("debtAmount", newDebt)
+                    .put("paymentDate", paymentDate)
+                    .put("paymentType", paymentType.name)
+                    .put("note", note.trim().take(300))
             )
             notifyCenterUpdated(center.id)
             Result.success(Unit)
@@ -1870,30 +1841,16 @@ class CenterRepository(
         return try {
             val now = nowEpochSec()
             val uid = center.ownerUid.ifBlank { "admin_${center.id}" }
-            neon.query(
-                """
-                INSERT INTO notification_records (
-                    id, center_id, owner_uid, teacher_uid, member_uids, student_id, student_name,
-                    type, title, message, read, sent_telegram, created_at_epoch, version, updated_at_epoch
-                ) VALUES (
-                    \$1::text, \$2::text, \$3::text, \$4::text, \$5::jsonb, \$6::text, \$7::text,
-                    \$8::text, \$9::text, \$10::text, FALSE, \$11::boolean, \$12::bigint, 1, \$12::bigint
-                )
-                """.trimIndent(),
-                listOf(
-                    id,
-                    center.id,
-                    center.ownerUid,
-                    uid,
-                    JSONArray(mergedMembers(center, uid)).toString(),
-                    studentId,
-                    studentName.take(120),
-                    type.name,
-                    title.trim().take(160),
-                    message.trim().take(800),
-                    sentTelegram,
-                    now
-                )
+            PortalApi.postAdmin(
+                "/api/center/notifications/create",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("studentId", studentId)
+                    .put("studentName", studentName.take(120))
+                    .put("type", type.name)
+                    .put("title", title.trim().take(160))
+                    .put("message", message.trim().take(800))
+                    .put("sentTelegram", sentTelegram)
             )
             notifyCenterUpdated(center.id)
             Result.success(Unit)
@@ -1907,15 +1864,9 @@ class CenterRepository(
 
     suspend fun markNotificationRead(center: TutoringCenter, notification: NotificationRecord): Result<Unit> {
         return try {
-            neon.query(
-                """
-                UPDATE notification_records
-                SET read = TRUE,
-                    version = version + 1,
-                    updated_at_epoch = \$1::bigint
-                WHERE id = \$2::text
-                """.trimIndent(),
-                listOf(nowEpochSec(), notification.id)
+            PortalApi.postAdmin(
+                "/api/center/notifications/read",
+                JSONObject().put("centerId", center.id).put("notificationId", notification.id)
             )
             notifyCenterUpdated(center.id)
             Result.success(Unit)

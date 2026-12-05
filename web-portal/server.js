@@ -994,6 +994,116 @@ app.post('/api/center/groups/delete', async (req, res) => {
   }
 });
 
+// --- ADMIN YOZISH: o'tkazish, to'lov, bildirishnoma ---
+app.post('/api/center/students/transfer', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const studentId = String(b.studentId || '').trim();
+  if (!studentId) return res.status(400).json({ error: "Talaba ID kerak." });
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const teacherUid = String(b.teacherUid || '').trim() || center.owner_uid || `admin_${centerId}`;
+    const members = [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, teacherUid].filter(Boolean))].slice(0, 50);
+    await pool.query(
+      `UPDATE students SET group_id = $1, group_name = $2, subject = $3, teacher_uid = $4,
+         member_uids = $5::jsonb, version = $6, updated_at_epoch = $7
+       WHERE id = $8 AND center_id = $9`,
+      [String(b.groupId || '').slice(0, 64), String(b.groupName || '').slice(0, 120),
+        String(b.subject || 'Umumiy').slice(0, 100), teacherUid, JSON.stringify(members),
+        Math.max(1, Number(b.version || 1)), nowEpoch(), studentId, centerId]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/payments/record-admin', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const studentId = String(b.studentId || '').trim();
+  const monthKey = String(b.monthKey || '').trim();
+  if (!studentId || !/^\d{4}-\d{2}$/.test(monthKey)) {
+    return res.status(400).json({ error: "To'lov ma'lumoti noto'g'ri." });
+  }
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
+    const uid = center.owner_uid || `admin_${centerId}`;
+    const members = [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, uid].filter(Boolean))].slice(0, 50);
+    await pool.query(
+      `INSERT INTO payment_records (
+        id, center_id, owner_uid, teacher_uid, member_uids, student_id, student_name,
+        month_key, monthly_fee, discount_amount, paid_amount, debt_amount,
+        payment_date, payment_type, note, version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,1,$16,$16)`,
+      [id, centerId, center.owner_uid || '', uid, JSON.stringify(members), studentId,
+        String(b.studentName || '').slice(0, 120), monthKey,
+        Math.max(0, Number(b.monthlyFee || 0)), Math.max(0, Number(b.discountAmount || 0)),
+        Math.max(0, Number(b.paidAmount || 0)), Math.max(0, Number(b.debtAmount || 0)),
+        String(b.paymentDate || '').slice(0, 32), String(b.paymentType || 'CASH').slice(0, 32),
+        String(b.note || '').trim().slice(0, 300), nowEpoch()]
+    );
+    res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/notifications/create', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
+    const uid = center.owner_uid || `admin_${centerId}`;
+    const members = [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, uid].filter(Boolean))].slice(0, 50);
+    await pool.query(
+      `INSERT INTO notification_records (
+        id, center_id, owner_uid, teacher_uid, member_uids, student_id, student_name,
+        type, title, message, read, sent_telegram, created_at_epoch, version, updated_at_epoch
+      ) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,FALSE,$11,$12,1,$12)`,
+      [id, centerId, center.owner_uid || '', uid, JSON.stringify(members),
+        String(b.studentId || '').slice(0, 64), String(b.studentName || '').slice(0, 120),
+        String(b.type || 'INFO').slice(0, 32), String(b.title || '').trim().slice(0, 160),
+        String(b.message || '').trim().slice(0, 800), b.sentTelegram === true, nowEpoch()]
+    );
+    res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/notifications/read', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const notificationId = String(b.notificationId || '').trim();
+  if (!notificationId) return res.status(400).json({ error: "Bildirishnoma ID kerak." });
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    await pool.query(
+      `UPDATE notification_records SET read = TRUE, version = version + 1, updated_at_epoch = $1
+       WHERE id = $2 AND center_id = $3`,
+      [nowEpoch(), notificationId, centerId]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/center/register', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const cleanAdmin = normalizeAdminCode(req.body?.code || '');
