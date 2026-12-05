@@ -748,6 +748,80 @@ app.post('/api/super-admin/broadcast', requireRole('SUPER_ADMIN'), async (req, r
 
 // --- CENTER ADMIN / TEACHER ENDPOINTS ---
 
+app.post('/api/center/register', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const cleanAdmin = normalizeAdminCode(req.body?.code || '');
+  const centerName = sanitizeShort(req.body?.centerName, 120);
+  if (cleanAdmin.length < 4) {
+    return res.status(400).json({ error: "Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak." });
+  }
+  if (!centerName) {
+    return res.status(400).json({ error: "Markaz nomini kiriting." });
+  }
+
+  let client;
+  try {
+    await ensureSchema();
+    const adminKey = computeAdminKey(cleanAdmin);
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const existing = (await client.query(
+      'SELECT center_id FROM admin_portals WHERE admin_key = $1 LIMIT 1',
+      [adminKey]
+    )).rows[0];
+    if (existing) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: "Bu Admin kodi avval ro'yxatdan o'tgan. Kirish bo'limidan foydalaning." });
+    }
+
+    const centerId = `ctr_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    const ownerUid = `admin_${centerId}`;
+    const now = nowEpoch();
+    const members = JSON.stringify([ownerUid]);
+    await client.query(
+      `INSERT INTO centers (
+        id, owner_uid, name, member_uids, admin_uids, admin_code_hash, last_admin_key,
+        test_weight, attendance_weight, homework_weight, parent_portal_enabled,
+        version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, 50, 25, 25, TRUE, 1, $8, $8)`,
+      [centerId, ownerUid, centerName, members, members, adminKey, adminKey, now]
+    );
+    await client.query(
+      `INSERT INTO admin_portals (
+        admin_key, center_id, center_name, owner_uid, active, version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1, $2, $3, $4, TRUE, 1, $5, $5)`,
+      [adminKey, centerId, centerName, ownerUid, now]
+    );
+    await client.query('COMMIT');
+
+    const token = signToken({
+      role: 'ADMIN',
+      centerId,
+      teacherUid: ownerUid,
+      displayName: `${centerName} (Admin)`
+    });
+    return res.status(201).json({
+      ok: true,
+      centerId,
+      centerName,
+      role: 'ADMIN',
+      displayName: 'Administrator',
+      token
+    });
+  } catch (err) {
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+    }
+    if (err.code === '23505') {
+      return res.status(409).json({ error: "Bu Admin kodi allaqachon ishlatilgan." });
+    }
+    console.error('Center registration failed:', err);
+    return res.status(500).json({ error: "Markazni ro'yxatdan o'tkazishda server xatoligi." });
+  } finally {
+    client?.release();
+  }
+});
+
 app.post('/api/center/login', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   try {
