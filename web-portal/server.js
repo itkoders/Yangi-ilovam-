@@ -748,6 +748,54 @@ app.post('/api/super-admin/broadcast', requireRole('SUPER_ADMIN'), async (req, r
 
 // --- CENTER ADMIN / TEACHER ENDPOINTS ---
 
+// --- ADMIN O'QISH (markaz ma'lumotlari) ---
+// Faqat ruxsat etilgan jadvallar; har doim markaz bo'yicha filtrlanadi.
+const READ_TABLES = {
+  centers: 'name ASC',
+  teachers: 'full_name ASC',
+  study_groups: 'name ASC',
+  students: 'full_name ASC',
+  attendance_records: 'date DESC',
+  homework_records: 'assigned_date DESC',
+  assessment_tests: 'created_at_epoch DESC',
+  test_attempts: 'submitted_at_epoch DESC',
+  payment_records: 'payment_date DESC',
+  notification_records: 'created_at_epoch DESC'
+};
+
+app.get('/api/center/read/:table', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const table = String(req.params.table || '');
+  if (!Object.prototype.hasOwnProperty.call(READ_TABLES, table)) {
+    return res.status(404).json({ error: "Noma'lum jadval." });
+  }
+  const centerId = String(req.query.centerId || '').trim();
+  const adminKey = String(req.get('x-access-key') || '').trim();
+  if (!centerId || !/^[a-f0-9]{64}$/.test(adminKey)) {
+    return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+  }
+  try {
+    await ensureSchema();
+    const allowed = (await pool.query(
+      `SELECT id FROM centers WHERE id = $1 AND (
+         admin_code_hash = $2 OR EXISTS (
+           SELECT 1 FROM admin_portals WHERE admin_key = $2 AND center_id = $1 AND active = TRUE
+         ))
+       LIMIT 1`,
+      [centerId, adminKey]
+    )).rows[0];
+    if (!allowed) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+
+    const sql = table === 'centers'
+      ? `SELECT * FROM centers WHERE id = $1 ORDER BY ${READ_TABLES[table]}`
+      : `SELECT * FROM ${table} WHERE center_id = $1 ORDER BY ${READ_TABLES[table]}`;
+    const rows = (await pool.query(sql, [centerId])).rows;
+    res.json({ rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/center/register', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const cleanAdmin = normalizeAdminCode(req.body?.code || '');

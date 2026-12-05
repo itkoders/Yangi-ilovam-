@@ -7,8 +7,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 /**
@@ -34,6 +36,39 @@ object PortalApi {
             throw IOException("Portal manzili sozlanmagan (RENDER_PORTAL_URL).")
         }
         return raw
+    }
+
+    /** Faol admin sessiyasining kaliti (saqlangan sessiyadan yoki kirishdan keyin o'rnatiladi). */
+    @Volatile
+    var adminKey: String? = null
+
+    /** Markaz jadvalidagi qatorlarni serverdan o'qiydi (faqat admin sessiyasi uchun). */
+    suspend fun getCenterRows(table: String, centerId: String): List<JSONObject> = withContext(Dispatchers.IO) {
+        val key = adminKey?.takeIf { it.isNotBlank() }
+            ?: throw IOException("Sessiya tugagan. Kirish sahifasidan qayta kiring.")
+        val url = baseUrl() + "/api/center/read/" + table +
+            "?centerId=" + URLEncoder.encode(centerId, "UTF-8")
+        val request = Request.Builder()
+            .url(url)
+            .header("X-Access-Key", key)
+            .get()
+            .build()
+        client.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            val json = try {
+                JSONObject(text)
+            } catch (_: Exception) {
+                JSONObject()
+            }
+            if (!response.isSuccessful) {
+                throw PortalHttpException(
+                    response.code,
+                    json.optString("error").ifBlank { "Portal xatosi: HTTP ${response.code}" }
+                )
+            }
+            val arr = json.optJSONArray("rows") ?: JSONArray()
+            List(arr.length()) { i -> arr.getJSONObject(i) }
+        }
     }
 
     suspend fun post(path: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {

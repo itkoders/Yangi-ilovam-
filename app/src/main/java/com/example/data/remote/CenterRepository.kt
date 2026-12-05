@@ -150,53 +150,53 @@ class CenterRepository(
     }
 
     private suspend fun fetchCenterById(centerId: String): TutoringCenter? {
-        val res = neon.query("SELECT * FROM centers WHERE id = \$1::text LIMIT 1", listOf(centerId))
-        return res.rows.firstOrNull()?.toTutoringCenter()
+        val res = PortalApi.getCenterRows("centers", centerId)
+        return res.firstOrNull()?.toTutoringCenter()
     }
 
     private suspend fun fetchTeachers(centerId: String): List<TeacherRecord> {
-        val res = neon.query("SELECT * FROM teachers WHERE center_id = \$1::text ORDER BY full_name ASC", listOf(centerId))
-        return res.rows.map { it.toTeacherRecord() }
+        val res = PortalApi.getCenterRows("teachers", centerId)
+        return res.map { it.toTeacherRecord() }
     }
 
     private suspend fun fetchGroups(centerId: String): List<StudyGroup> {
-        val res = neon.query("SELECT * FROM study_groups WHERE center_id = \$1::text ORDER BY name ASC", listOf(centerId))
-        return res.rows.map { it.toStudyGroup() }
+        val res = PortalApi.getCenterRows("study_groups", centerId)
+        return res.map { it.toStudyGroup() }
     }
 
     private suspend fun fetchStudents(centerId: String): List<StudentRecord> {
-        val res = neon.query("SELECT * FROM students WHERE center_id = \$1::text ORDER BY full_name ASC", listOf(centerId))
-        return res.rows.map { it.toStudentRecord() }
+        val res = PortalApi.getCenterRows("students", centerId)
+        return res.map { it.toStudentRecord() }
     }
 
     private suspend fun fetchAttendance(centerId: String): List<AttendanceRecord> {
-        val res = neon.query("SELECT * FROM attendance_records WHERE center_id = \$1::text ORDER BY date DESC", listOf(centerId))
-        return res.rows.map { it.toAttendanceRecord() }
+        val res = PortalApi.getCenterRows("attendance_records", centerId)
+        return res.map { it.toAttendanceRecord() }
     }
 
     private suspend fun fetchHomework(centerId: String): List<HomeworkRecord> {
-        val res = neon.query("SELECT * FROM homework_records WHERE center_id = \$1::text ORDER BY assigned_date DESC", listOf(centerId))
-        return res.rows.map { it.toHomeworkRecord() }
+        val res = PortalApi.getCenterRows("homework_records", centerId)
+        return res.map { it.toHomeworkRecord() }
     }
 
     private suspend fun fetchTests(centerId: String): List<AssessmentTest> {
-        val res = neon.query("SELECT * FROM assessment_tests WHERE center_id = \$1::text ORDER BY created_at_epoch DESC", listOf(centerId))
-        return res.rows.map { it.toAssessmentTest() }
+        val res = PortalApi.getCenterRows("assessment_tests", centerId)
+        return res.map { it.toAssessmentTest() }
     }
 
     private suspend fun fetchTestAttempts(centerId: String): List<TestAttempt> {
-        val res = neon.query("SELECT * FROM test_attempts WHERE center_id = \$1::text ORDER BY submitted_at_epoch DESC", listOf(centerId))
-        return res.rows.map { it.toTestAttempt() }
+        val res = PortalApi.getCenterRows("test_attempts", centerId)
+        return res.map { it.toTestAttempt() }
     }
 
     private suspend fun fetchPayments(centerId: String): List<PaymentRecord> {
-        val res = neon.query("SELECT * FROM payment_records WHERE center_id = \$1::text ORDER BY payment_date DESC", listOf(centerId))
-        return res.rows.map { it.toPaymentRecord() }
+        val res = PortalApi.getCenterRows("payment_records", centerId)
+        return res.map { it.toPaymentRecord() }
     }
 
     private suspend fun fetchNotifications(centerId: String): List<NotificationRecord> {
-        val res = neon.query("SELECT * FROM notification_records WHERE center_id = \$1::text ORDER BY created_at_epoch DESC", listOf(centerId))
-        return res.rows.map { it.toNotificationRecord() }
+        val res = PortalApi.getCenterRows("notification_records", centerId)
+        return res.map { it.toNotificationRecord() }
     }
 
     suspend fun fetchNotificationsOnce(centerId: String): List<NotificationRecord> {
@@ -225,6 +225,9 @@ class CenterRepository(
         val cleanCenterId = preferredCenterId?.trim().orEmpty()
         if (cleanCenterId.isBlank()) {
             return Result.failure(IllegalStateException("Sessiya topilmadi. Qaytadan kirish kodini kiriting."))
+        }
+        if (role.equals(UserRole.ADMIN.name, ignoreCase = true) && accessKey.isNotBlank()) {
+            PortalApi.adminKey = accessKey.trim()
         }
         return try {
             val center = fetchCenterById(cleanCenterId)
@@ -321,6 +324,7 @@ class CenterRepository(
             return Result.failure(IllegalArgumentException("Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak."))
         }
         val adminKey = PortalCredentialsGenerator.computeAdminKey(cleanCode)
+        PortalApi.adminKey = adminKey
         return try {
             val requestedName = createNewCenterName?.trim()?.take(120).orEmpty()
             val centerId: String = if (requestedName.isBlank()) {
