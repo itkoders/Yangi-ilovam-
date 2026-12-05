@@ -15,6 +15,9 @@ import java.util.concurrent.TimeUnit
  * Render'dagi veb-portal API'siga so'rov yuboruvchi klient.
  * Maxfiy ma'lumotlar (Neon paroli) ilovaga kirmaydi: login va parol tekshiruvi serverda bajariladi.
  */
+/** Portal HTTP xatosi: server qaytargan status kodi bilan birga. */
+class PortalHttpException(val code: Int, message: String) : IOException(message)
+
 object PortalApi {
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
@@ -46,7 +49,10 @@ object PortalApi {
                 JSONObject()
             }
             if (!response.isSuccessful) {
-                throw IOException(json.optString("error").ifBlank { "Portal xatosi: HTTP ${response.code}" })
+                throw PortalHttpException(
+                    response.code,
+                    json.optString("error").ifBlank { "Portal xatosi: HTTP ${response.code}" }
+                )
             }
             json
         }

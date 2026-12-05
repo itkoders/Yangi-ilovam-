@@ -932,7 +932,7 @@ app.post('/api/center/login', async (req, res) => {
       teacherUid: cRow.owner_uid || `admin_${cRow.id}`,
       displayName: `${cRow.name} (Admin)`
     });
-    res.json({ token, role: 'ADMIN', centerName: cRow.name, displayName: 'Administrator' });
+    res.json({ token, role: 'ADMIN', centerId: cRow.id, centerName: cRow.name, displayName: 'Administrator' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

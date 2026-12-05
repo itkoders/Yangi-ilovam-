@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -321,76 +322,35 @@ class CenterRepository(
         }
         val adminKey = PortalCredentialsGenerator.computeAdminKey(cleanCode)
         return try {
-            val portalRes = neon.query(
-                "SELECT * FROM admin_portals WHERE admin_key = \$1::text LIMIT 1",
-                listOf(adminKey)
-            )
-            val portalRow = portalRes.rows.firstOrNull()
-            if (portalRow != null) {
-                if (!portalRow.colBool("active", true)) {
-                    return Result.failure(IllegalStateException("Bu Admin kodi o'chirib qo'yilgan."))
-                }
-                val centerId = portalRow.colStr("center_id")
-                val center = fetchCenterById(centerId)
-                if (center == null) {
-                    return Result.failure(IllegalStateException("Ushbu kodga biriktirilgan markaz topilmadi."))
-                }
-                if (center.status.equals("SUSPENDED", ignoreCase = true)) {
-                    return Result.failure(IllegalStateException("Ushbu markaz Super Admin tomonidan vaqtincha to'xtatilgan."))
-                }
-                return Result.success(center.id to adminKey)
-            }
-
             val requestedName = createNewCenterName?.trim()?.take(120).orEmpty()
-            if (requestedName.isBlank()) {
-                return Result.failure(
-                    IllegalArgumentException("Bunday Admin kodi topilmadi. Agar birinchi marta markaz ochayotgan bo'lsangiz, 'Yangi markaz ochish' bo'limidan markaz nomini yozing.")
-                )
+            val centerId: String = if (requestedName.isBlank()) {
+                loginAdminPortal(cleanCode)
+            } else {
+                try {
+                    // Yangi markaz: serverda ro'yxatdan o'tkaziladi (/api/center/register)
+                    PortalApi.post(
+                        "/api/center/register",
+                        JSONObject().put("code", cleanCode).put("centerName", requestedName)
+                    ).optString("centerId").ifBlank { throw IOException("Markaz yaratilmadi.") }
+                } catch (e: PortalHttpException) {
+                    // Kod allaqachon bor bo'lsa, oddiy kirish
+                    if (e.code == 409) loginAdminPortal(cleanCode) else throw e
+                }
             }
-
-            val centerId = "ctr_${UUID.randomUUID().toString().replace("-", "").take(16)}"
-            val ownerUid = "admin_$centerId"
-            val now = nowEpochSec()
-            val membersJson = JSONArray(listOf(ownerUid)).toString()
-
-            neon.query(
-                """
-                INSERT INTO centers (
-                    id, owner_uid, name, member_uids, admin_uids, admin_code_hash, last_admin_key,
-                    test_weight, attendance_weight, homework_weight, parent_portal_enabled,
-                    version, created_at_epoch, updated_at_epoch
-                ) VALUES (
-                    \$1::text, \$2::text, \$3::text, \$4::jsonb, \$5::jsonb, \$6::text, \$7::text,
-                    50, 25, 25, TRUE, 1, \$8::bigint, \$8::bigint
-                )
-                """.trimIndent(),
-                listOf(centerId, ownerUid, requestedName, membersJson, membersJson, adminKey, adminKey, now)
-            )
-
-            neon.query(
-                """
-                INSERT INTO admin_portals (
-                    admin_key, center_id, center_name, owner_uid, active, version, created_at_epoch, updated_at_epoch
-                ) VALUES (
-                    \$1::text, \$2::text, \$3::text, \$4::text, TRUE, 1, \$5::bigint, \$5::bigint
-                )
-                ON CONFLICT (admin_key) DO UPDATE SET
-                    center_id = EXCLUDED.center_id,
-                    center_name = EXCLUDED.center_name,
-                    owner_uid = EXCLUDED.owner_uid,
-                    active = TRUE,
-                    updated_at_epoch = EXCLUDED.updated_at_epoch
-                """.trimIndent(),
-                listOf(adminKey, centerId, requestedName, ownerUid, now)
-            )
-
             Result.success(centerId to adminKey)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logNeonError(e, NeonOperationType.WRITE, "admin_portals/$adminKey")
             Result.failure(e)
         }
+    }
+
+    private suspend fun loginAdminPortal(code: String): String {
+        val reply = PortalApi.post(
+            "/api/center/login",
+            JSONObject().put("mode", "ADMIN").put("code", code)
+        )
+        return reply.optString("centerId").ifBlank { throw IOException("Markaz topilmadi.") }
     }
 
     suspend fun updateAdminAccessCode(center: TutoringCenter, newCodeInput: String): Result<String> {
