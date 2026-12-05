@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TA'LIM NAZORATI — Veb Portal & Super Admin</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="theme-dark">
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+
+  <header class="topbar no-print">
+    <div class="brand">
+      <div class="brand-badge">TN</div>
+      <div>
+        <h1>TA'LIM NAZORATI</h1>
+        <p>Neon Bulut + Kompyuter Veb Portali</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="healthBadge" class="pill pill-info">Ulanmoqda...</span>
+      <button id="themeToggleBtn" class="btn btn-outline btn-sm" type="button">Yorug' / Qorong'i</button>
+      <button id="signOutBtn" class="btn btn-danger btn-sm hidden" type="button">Chiqish</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Auth Card -->
+    <section id="authView" class="auth-wrapper no-print">
+      <div class="glass-card auth-card">
+        <div class="role-tabs" id="authRoleTabs">
+          <button type="button" class="role-tab active" data-role="SUPER_ADMIN">Asosiy Super Admin</button>
+          <button type="button" class="role-tab" data-role="ADMIN">Markaz Admini</button>
+          <button type="button" class="role-tab" data-role="TEACHER">O'qituvchi</button>
+          <button type="button" class="role-tab" data-role="PARENT">Ota-ona / O'quvchi</button>
+        </div>
+
+        <form id="authForm" class="stack-md">
+          <div id="authDescription" class="info-banner"></div>
+
+          <div id="loginFieldWrap" class="hidden">
+            <label for="authLogin">Shaxsiy login</label>
+            <input id="authLogin" type="text" autocomplete="username" placeholder="Masalan: ustoz.karim.482" />
+          </div>
+
+          <div>
+            <label id="codeFieldLabel" for="authCode">Maxfiy kalit / Kod</label>
+            <input id="authCode" type="password" autocomplete="current-password" placeholder="Maxfiy kodingizni kiriting" />
+          </div>
+
+          <div id="authError" class="error-banner hidden"></div>
+
+          <button id="authSubmitBtn" class="btn btn-primary btn-lg" type="submit">Kirish</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Super Admin View -->
+    <section id="superAdminView" class="hidden stack-lg">
+      <div class="hero-card">
+        <div>
+          <h2>Asosiy Super Admin Kabineti</h2>
+          <p class="muted-light">Barcha o'quv markazlari, tariflar, bloklash/faollashtirish, global OTA va Render boshqaruvi</p>
+        </div>
+        <div class="kpi-grid" id="saKpiGrid"></div>
+        <div class="row-wrap">
+          <button id="saRefreshBtn" class="btn btn-glass" type="button">Yangilash</button>
+          <button id="saNewCenterToggle" class="btn btn-white" type="button">+ Yangi markaz ochish</button>
+        </div>
+      </div>
+
+      <div id="saCreateCenterCard" class="glass-card hidden">
+        <h3>Yangi o'quv markazi qo'shish</h3>
+        <form id="saCreateCenterForm" class="grid-2">
+          <input id="saCenterName" type="text" placeholder="Markaz nomi *" required />
+          <input id="saCenterCode" type="text" placeholder="Boshlang'ich Admin kodi (kam. 4 belgi) *" required />
+          <select id="saCenterPlan">
+            <option value="PRO">Tarif: PRO</option>
+            <option value="STARTER">Tarif: STARTER</option>
+            <option value="ENTERPRISE">Tarif: ENTERPRISE</option>
+          </select>
+          <input id="saCenterQuota" type="number" min="10" value="500" placeholder="O'quvchi limiti" />
+          <input id="saCenterPortalUrl" type="url" placeholder="Render Portal URL (https://...)" />
+          <div class="row-wrap">
+            <button type="submit" class="btn btn-primary">Yaratish</button>
+            <button type="button" id="saCancelCreateBtn" class="btn btn-outline">Bekor</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="grid-2">
+        <div class="glass-card stack-md">
+          <div class="row-between">
+            <h3>Markazlar ro'yxati</h3>
+            <input id="saSearchInput" class="search-input" type="search" placeholder="Qidirish..." />
+          </div>
+          <div id="saCentersList" class="stack-sm"></div>
+        </div>
+
+        <div class="stack-md">
+          <div class="glass-card stack-sm">
+            <h3>Global APK va E'lon tarqatish</h3>
+            <form id="saBroadcastForm" class="stack-sm">
+              <input id="saAnnTitle" type="text" placeholder="Global e'lon sarlavhasi *" required />
+              <textarea id="saAnnMessage" rows="3" placeholder="Barcha faol markazlarga xabar *" required></textarea>
+              <select id="saAnnPlan">
+                <option value="ALL">Barcha tariflar</option>
+                <option value="PRO">PRO</option>
+                <option value="STARTER">STARTER</option>
+                <option value="ENTERPRISE">ENTERPRISE</option>
+              </select>
+              <button type="submit" class="btn btn-primary">Barchaga e'lon yuborish</button>
+            </form>
+          </div>
+          <div class="glass-card stack-sm">
+            <h3>So'nggi global e'lonlar</h3>
+            <div id="saAnnouncementsList" class="stack-xs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Center Admin / Teacher View -->
+    <section id="centerView" class="hidden stack-lg">
+      <div class="hero-card no-print">
+        <div class="row-between">
+          <div>
+            <h2 id="centerHeaderName">Markaz Kabineti</h2>
+            <p id="centerHeaderSub" class="muted-light"></p>
+          </div>
+          <button id="centerRefreshBtn" class="btn btn-glass" type="button">Sinxronlash</button>
+        </div>
+        <div class="kpi-grid" id="centerKpiGrid"></div>
+      </div>
+
+      <nav class="subnav no-print" id="centerSubnav">
+        <button type="button" class="subnav-btn active" data-tab="journal">Elektron jurnal</button>
+        <button type="button" class="subnav-btn" data-tab="students">O'quvchilar</button>
+        <button type="button" class="subnav-btn" data-tab="tests">Test &amp; 2-Betli OMR Blanka</button>
+        <button type="button" class="subnav-btn" data-tab="payments">To'lovlar</button>
+      </nav>
+
+      <div id="centerTabJournal" class="glass-card stack-md no-print">
+        <div class="row-between">
+          <h3>Tezkor Excel uslubidagi Jurnal</h3>
+          <select id="journalGroupFilter"></select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>O'quvchi</th>
+                <th>Guruh</th>
+                <th>Sana</th>
+                <th>Holat</th>
+                <th>Baho (0-100)</th>
+                <th>Saqlash</th>
+              </tr>
+            </thead>
+            <tbody id="journalTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="centerTabStudents" class="glass-card stack-md hidden no-print">
+        <h3>O'quvchilar va Ota-ona kirish kodlari</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>F.I.O.</th>
+                <th>Guruh</th>
+                <th>Telefon</th>
+                <th>Oylik to'lov</th>
+                <th>Ota-ona login / kodi</th>
+              </tr>
+            </thead>
+            <tbody id="studentsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="centerTabTests" class="stack-md hidden">
+        <div class="grid-2 no-print">
+          <div class="glass-card stack-sm">
+            <h3>Yangi Test Yaratish (Yopiq + Ochiq)</h3>
+            <form id="centerCreateTestForm" class="stack-sm">
+              <input id="testTitleInput" type="text" placeholder="Test nomi *" required />
+              <div class="grid-2">
+                <input id="testSubjectInput" type="text" placeholder="Fan" value="Matematika" />
+                <select id="testGroupInput"></select>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="muted" for="testDurationInput">Har bir ishlovchiga vaqt (daq)</label>
+                  <input id="testDurationInput" type="number" min="1" max="360" value="30" placeholder="30 daq" />
+                </div>
+                <div>
+                  <label class="muted" for="testAvailabilityMode">Test rejimi</label>
+                  <select id="testAvailabilityMode">
+                    <option value="DOIMIY">Doimiy (har doim ochiq)</option>
+                    <option value="CHEGARALANGAN">Chegaralangan (vaqtli oyna)</option>
+                  </select>
+                </div>
+              </div>
+              <div id="testWindowFields" class="grid-2 hidden">
+                <input id="testWindowDate" type="date" />
+                <div class="grid-2">
+                  <input id="testWindowStart" type="time" value="19:00" />
+                  <input id="testWindowEnd" type="time" value="20:00" />
+                </div>
+              </div>
+              <div class="grid-2">
+                <input id="testClosedCountInput" type="number" min="1" max="60" value="30" placeholder="Yopiq savollar (1-60)" />
+                <input id="testOpenCountInput" type="number" min="0" max="15" value="5" placeholder="Ochiq savollar (0-15)" />
+              </div>
+              <input id="testClosedKeysInput" type="text" placeholder="Yopiq kalitlar (masalan: ABCDABCD...)" />
+              <input id="testOpenKeysInput" type="text" placeholder="Ochiq kalitlar vergul bilan (masalan: 12.5, Toshkent)" />
+              <div>
+                <label class="muted" for="testImportFileInput">Yoki CSV/TXT savollar faylini yuklash (ixtiyoriy)</label>
+                <input id="testImportFileInput" type="file" accept=".csv,.tsv,.txt" />
+                <small id="testImportStatus" class="muted"></small>
+              </div>
+              <button type="submit" class="btn btn-primary">Testni Neon bazasiga saqlash</button>
+            </form>
+          </div>
+
+          <div class="glass-card stack-sm">
+            <h3>2-Betli A4 OMR Blanka Chop Etish</h3>
+            <p class="muted">1-betda Yopiq (A–D/A–E) doirachalar, 2-betda (orqa taraf) Ochiq yozma savollar chiziladi.</p>
+            <div class="grid-2">
+              <input id="blankClosedCount" type="number" min="5" max="60" value="30" placeholder="Yopiq soni" />
+              <select id="blankOptionCount">
+                <option value="4">4 variant (A–D)</option>
+                <option value="5">5 variant (A–E)</option>
+              </select>
+            </div>
+            <div class="grid-2">
+              <input id="blankOpenCount" type="number" min="0" max="15" value="5" placeholder="Orqa bet Ochiq soni" />
+              <input id="blankTitle" type="text" value="A4 Nazorat Varaqasi" placeholder="Blanka sarlavhasi" />
+            </div>
+            <div class="row-wrap">
+              <button id="renderBlankBtn" type="button" class="btn btn-outline">Ko'rib chiqish</button>
+              <button id="printBlankBtn" type="button" class="btn btn-primary">A4 Chop etish / PDF</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card stack-sm no-print">
+          <h3>Mavjud testlar</h3>
+          <div id="centerTestsList" class="stack-xs"></div>
+        </div>
+
+        <div id="omrPrintableContainer" class="printable-omr"></div>
+      </div>
+
+      <div id="centerTabPayments" class="glass-card stack-md hidden no-print">
+        <h3>To'lov qayd etish</h3>
+        <form id="centerPaymentForm" class="grid-2">
+          <select id="paymentStudentSelect"></select>
+          <input id="paymentAmountInput" type="number" min="0" step="1000" placeholder="To'langan summa (so'm) *" required />
+          <input id="paymentNoteInput" type="text" placeholder="Izoh (Naqd / Karta)" />
+          <button type="submit" class="btn btn-primary">To'lovni saqlash</button>
+        </form>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>O'quvchi</th>
+                <th>Oy</th>
+                <th>To'langan</th>
+                <th>Qarz</th>
+                <th>Sana</th>
+              </tr>
+            </thead>
+            <tbody id="paymentsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Parent / Student View -->
+    <section id="parentView" class="hidden stack-lg">
+      <div class="hero-card">
+        <div>
+          <h2 id="parentStudentName">Ota-ona kabineti</h2>
+          <p id="parentMeta" class="muted-light"></p>
+        </div>
+        <div class="kpi-grid" id="parentKpiGrid"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="glass-card stack-sm">
+          <h3>Onlayn Testlar</h3>
+          <div id="parentTestsList" class="stack-sm"></div>
+        </div>
+        <div class="glass-card stack-sm">
+          <h3>So'nggi Natijalar va To'lovlar</h3>
+          <div id="parentHistoryList" class="stack-xs"></div>
+        </div>
+      </div>
+
+      <div id="parentTestRunnerCard" class="glass-card hidden stack-md">
+        <div class="row-between">
+          <h3 id="runnerTitle">Onlayn Test</h3>
+          <div class="row-wrap">
+            <span id="runnerTimerBadge" class="pill pill-success">30:00</span>
+            <button id="runnerCloseBtn" type="button" class="btn btn-outline btn-sm">Yopish</button>
+          </div>
+        </div>
+        <div id="runnerQuestionsWrap" class="stack-sm"></div>
+        <button id="runnerSubmitBtn" type="button" class="btn btn-primary">Testni yakunlash va baholash</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

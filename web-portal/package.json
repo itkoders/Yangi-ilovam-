@@ -1,0 +1,19 @@
+{
+  "name": "talim-nazorati-web-portal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ta'lim Nazorati Render Web Portal & Asosiy Super Admin Kabineti",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}

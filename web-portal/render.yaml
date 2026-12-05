@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: talim-nazorati-portal
+    env: node
+    plan: free
+    rootDir: web-portal
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEON_DATABASE_URL
+        sync: false
+      - key: SUPER_ADMIN_CODE
+        sync: false

@@ -1,0 +1,1192 @@
+'use strict';
+
+const crypto = require('crypto');
+const path = require('path');
+const express = require('express');
+const cors = require('cors');
+const { Pool } = require('pg');
+
+const PORT = Number(process.env.PORT || 3000);
+const NODE_ENV = process.env.NODE_ENV || 'development';
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
+function normalizeConnectionString(raw) {
+  let value = String(raw || '').trim();
+  if (value.toLowerCase().startsWith('psql ')) {
+    value = value.slice(5).trim();
+  }
+  if (
+    (value.startsWith("'") && value.endsWith("'")) ||
+    (value.startsWith('"') && value.endsWith('"'))
+  ) {
+    value = value.slice(1, -1).trim();
+  }
+  return value;
+}
+
+const rawDbUrl = normalizeConnectionString(process.env.NEON_DATABASE_URL || process.env.DATABASE_URL || '');
+const pool = rawDbUrl && rawDbUrl !== 'NEON_DATABASE_URL_DEFAULT_VALUE'
+  ? new Pool({
+      connectionString: rawDbUrl,
+      ssl: { rejectUnauthorized: NODE_ENV === 'production' && process.env.PG_STRICT_SSL === 'true' ? true : false },
+      max: 12,
+      idleTimeoutMillis: 25000,
+      connectionTimeoutMillis: 10000
+    })
+  : null;
+
+const SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS centers (
+    id TEXT PRIMARY KEY,
+    owner_uid TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL DEFAULT 'Ta''lim Nazorati Markazi',
+    member_uids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    admin_uids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    admin_code_hash TEXT NOT NULL DEFAULT '',
+    last_admin_key TEXT NOT NULL DEFAULT '',
+    test_weight BIGINT NOT NULL DEFAULT 50,
+    attendance_weight BIGINT NOT NULL DEFAULT 25,
+    homework_weight BIGINT NOT NULL DEFAULT 25,
+    parent_portal_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    last_invite_key TEXT NOT NULL DEFAULT '',
+    latest_app_version_code BIGINT NOT NULL DEFAULT 0,
+    latest_app_version_name TEXT NOT NULL DEFAULT '',
+    update_download_url TEXT NOT NULL DEFAULT '',
+    update_notes TEXT NOT NULL DEFAULT '',
+    github_update_repo TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'ACTIVE',
+    plan TEXT NOT NULL DEFAULT 'PRO',
+    max_students BIGINT NOT NULL DEFAULT 500,
+    render_portal_url TEXT NOT NULL DEFAULT '',
+    version BIGINT NOT NULL DEFAULT 1,
+    created_at_epoch BIGINT NOT NULL DEFAULT 0,
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `ALTER TABLE centers ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'ACTIVE'`,
+  `ALTER TABLE centers ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'PRO'`,
+  `ALTER TABLE centers ADD COLUMN IF NOT EXISTS max_students BIGINT NOT NULL DEFAULT 500`,
+  `ALTER TABLE centers ADD COLUMN IF NOT EXISTS render_portal_url TEXT NOT NULL DEFAULT ''`,
+  `CREATE TABLE IF NOT EXISTS admin_portals (
+    admin_key TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    center_name TEXT NOT NULL DEFAULT '',
+    owner_uid TEXT NOT NULL DEFAULT '',
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    version BIGINT NOT NULL DEFAULT 1,
+    created_at_epoch BIGINT NOT NULL DEFAULT 0,
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS teachers (
+    id TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    owner_uid TEXT NOT NULL DEFAULT '',
+    teacher_uid TEXT NOT NULL DEFAULT '',
+    member_uids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    full_name TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    portal_login TEXT NOT NULL DEFAULT '',
+    portal_code TEXT NOT NULL DEFAULT '',
+    invite_key TEXT NOT NULL DEFAULT '',
+    last_invite_key TEXT NOT NULL DEFAULT '',
+    assigned_group_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    can_manage_students BOOLEAN NOT NULL DEFAULT TRUE,
+    can_manage_tests BOOLEAN NOT NULL DEFAULT TRUE,
+    can_manage_payments BOOLEAN NOT NULL DEFAULT FALSE,
+    salary_percent DOUBLE PRECISION NOT NULL DEFAULT 40.0,
+    version BIGINT NOT NULL DEFAULT 1,
+    created_at_epoch BIGINT NOT NULL DEFAULT 0,
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS study_groups (
+    id TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    owner_uid TEXT NOT NULL DEFAULT '',
+    teacher_uid TEXT NOT NULL DEFAULT '',
+    member_uids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    name TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    teacher_name TEXT NOT NULL DEFAULT '',
+    schedule_days TEXT NOT NULL DEFAULT '',
+    lesson_time TEXT NOT NULL DEFAULT '',
+    assigned_teacher_id TEXT NOT NULL DEFAULT '',
+    version BIGINT NOT NULL DEFAULT 1,
+    created_at_epoch BIGINT NOT NULL DEFAULT 0,
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS students (
+    id TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    owner_uid TEXT NOT NULL DEFAULT '',
+    teacher_uid TEXT NOT NULL DEFAULT '',
+    member_uids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    full_name TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    parent_phone TEXT NOT NULL DEFAULT '',
+    group_id TEXT NOT NULL DEFAULT '',
+    group_name TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    enrolled_date TEXT NOT NULL DEFAULT '',
+    monthly_fee DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    discount_percent DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    portal_login TEXT NOT NULL DEFAULT '',
+    portal_code TEXT NOT NULL DEFAULT '',
+    portal_key TEXT NOT NULL DEFAULT '',
+    version BIGINT NOT NULL DEFAULT 1,
+    created_at_epoch BIGINT NOT NULL DEFAULT 0,
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS attendance_records (
+    id TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    owner_uid TEXT NOT NULL DEFAULT '',
+    teacher_uid TEXT NOT NULL DEFAULT '',
+    member_uids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    student_id TEXT NOT NULL DEFAULT '',
+    group_id TEXT NOT NULL DEFAULT '',
+    date TEXT NOT NULL DEFAULT '',
+    month_key TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'KELDI',
+    note TEXT NOT NULL DEFAULT '',
+    version BIGINT NOT NULL DEFAULT 1,
+    created_at_epoch BIGINT NOT NULL DEFAULT 0,
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS homework_records (
+    id TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    owner_uid TEXT NOT NULL DEFAULT '',
+    teacher_uid TEXT NOT NULL DEFAULT '',
+    member_uids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    student_id TEXT NOT NULL DEFAULT '',
+    group_id TEXT NOT NULL DEFAULT '',
+    assigned_date TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL DEFAULT '',
+    completion_status TEXT NOT NULL DEFAULT 'BAJARILDI',
+    readiness_score BIGINT NOT NULL DEFAULT 100,
+    teacher_comment TEXT NOT NULL DEFAULT '',
+    version BIGINT NOT NULL DEFAULT 1,
+    created_at_epoch BIGINT NOT NULL DEFAULT 0,
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS assessment_tests (
+    id TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    owner_uid TEXT NOT NULL DEFAULT '',
+    teacher_uid TEXT NOT NULL DEFAULT '',
+    member_uids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    title TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    group_id TEXT NOT NULL DEFAULT '',
+    duration_minutes BIGINT NOT NULL DEFAULT 30,
+    question_count BIGINT NOT NULL DEFAULT 0,
+    questions_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+    anchor_calibrated BOOLEAN NOT NULL DEFAULT FALSE,
+    availability_mode TEXT NOT NULL DEFAULT 'DOIMIY',
+    window_start_epoch BIGINT NOT NULL DEFAULT 0,
+    window_end_epoch BIGINT NOT NULL DEFAULT 0,
+    version BIGINT NOT NULL DEFAULT 1,
+    created_at_epoch BIGINT NOT NULL DEFAULT 0,
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS test_attempts (
+    id TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    owner_uid TEXT NOT NULL DEFAULT '',
+    teacher_uid TEXT NOT NULL DEFAULT '',
+    member_uids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    attempt_key TEXT NOT NULL DEFAULT '',
+    test_id TEXT NOT NULL DEFAULT '',
+    test_title TEXT NOT NULL DEFAULT '',
+    student_id TEXT NOT NULL DEFAULT '',
+    group_id TEXT NOT NULL DEFAULT '',
+    mode TEXT NOT NULL DEFAULT 'ONLAYN',
+    answers_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+    correct_count BIGINT NOT NULL DEFAULT 0,
+    wrong_count BIGINT NOT NULL DEFAULT 0,
+    percentage DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    wrong_questions_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+    uncertain_questions_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+    rasch_theta DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    rasch_se DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    submitted_at_epoch BIGINT NOT NULL DEFAULT 0,
+    version BIGINT NOT NULL DEFAULT 1,
+    created_at_epoch BIGINT NOT NULL DEFAULT 0,
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS payment_records (
+    id TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    owner_uid TEXT NOT NULL DEFAULT '',
+    teacher_uid TEXT NOT NULL DEFAULT '',
+    member_uids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    student_id TEXT NOT NULL DEFAULT '',
+    student_name TEXT NOT NULL DEFAULT '',
+    month_key TEXT NOT NULL DEFAULT '',
+    monthly_fee DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    discount_amount DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    paid_amount DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    debt_amount DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    payment_date TEXT NOT NULL DEFAULT '',
+    payment_type TEXT NOT NULL DEFAULT 'TOLIQ',
+    note TEXT NOT NULL DEFAULT '',
+    version BIGINT NOT NULL DEFAULT 1,
+    created_at_epoch BIGINT NOT NULL DEFAULT 0,
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS notification_records (
+    id TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    owner_uid TEXT NOT NULL DEFAULT '',
+    teacher_uid TEXT NOT NULL DEFAULT '',
+    member_uids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    student_id TEXT NOT NULL DEFAULT '',
+    student_name TEXT NOT NULL DEFAULT '',
+    type TEXT NOT NULL DEFAULT 'TEST',
+    title TEXT NOT NULL DEFAULT '',
+    message TEXT NOT NULL DEFAULT '',
+    read BOOLEAN NOT NULL DEFAULT FALSE,
+    sent_telegram BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at_epoch BIGINT NOT NULL DEFAULT 0,
+    version BIGINT NOT NULL DEFAULT 1,
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS parent_portals (
+    portal_key TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL DEFAULT '',
+    center_name TEXT NOT NULL DEFAULT '',
+    student_id TEXT NOT NULL DEFAULT '',
+    student_name TEXT NOT NULL DEFAULT '',
+    group_name TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    teacher_name TEXT NOT NULL DEFAULT '',
+    enrolled_date TEXT NOT NULL DEFAULT '',
+    portal_login TEXT NOT NULL DEFAULT '',
+    parent_portal_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    overall_rating_score DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    average_test_percent DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    attendance_percent DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    homework_completion_percent DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    average_readiness_score DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    rasch_theta DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    has_rasch_theta BOOLEAN NOT NULL DEFAULT FALSE,
+    rasch_level_uz TEXT NOT NULL DEFAULT '',
+    present_count BIGINT NOT NULL DEFAULT 0,
+    absent_count BIGINT NOT NULL DEFAULT 0,
+    late_count BIGINT NOT NULL DEFAULT 0,
+    excused_count BIGINT NOT NULL DEFAULT 0,
+    current_month_due DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    current_month_paid DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    current_month_debt DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    test_scores_history_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+    recent_tests_json TEXT NOT NULL DEFAULT '[]',
+    recent_attendance_json TEXT NOT NULL DEFAULT '[]',
+    recent_homework_json TEXT NOT NULL DEFAULT '[]',
+    recent_payments_json TEXT NOT NULL DEFAULT '[]',
+    recent_alerts_json TEXT NOT NULL DEFAULT '[]',
+    version BIGINT NOT NULL DEFAULT 1,
+    created_at_epoch BIGINT NOT NULL DEFAULT 0,
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS global_announcements (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL DEFAULT '',
+    message TEXT NOT NULL DEFAULT '',
+    target_plan TEXT NOT NULL DEFAULT 'ALL',
+    created_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS super_admin_config (
+    id TEXT PRIMARY KEY,
+    code_hash TEXT NOT NULL DEFAULT '',
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `ALTER TABLE assessment_tests ADD COLUMN IF NOT EXISTS availability_mode TEXT NOT NULL DEFAULT 'DOIMIY'`,
+  `ALTER TABLE assessment_tests ADD COLUMN IF NOT EXISTS window_start_epoch BIGINT NOT NULL DEFAULT 0`,
+  `ALTER TABLE assessment_tests ADD COLUMN IF NOT EXISTS window_end_epoch BIGINT NOT NULL DEFAULT 0`
+];
+
+let schemaReady = false;
+async function ensureSchema() {
+  if (!pool) throw new Error('NEON_DATABASE_URL sozlanmagan.');
+  if (schemaReady) return;
+  for (const ddl of SCHEMA_STATEMENTS) {
+    await pool.query(ddl);
+  }
+  schemaReady = true;
+}
+
+function nowEpoch() {
+  return Math.floor(Date.now() / 1000);
+}
+
+function sha256Hex(str) {
+  return crypto.createHash('sha256').update(String(str), 'utf8').digest('hex');
+}
+
+function normalizeLogin(login) {
+  return String(login || '').trim().toLowerCase().replace(/\s+/g, '');
+}
+
+function normalizeCode(code) {
+  return String(code || '').trim().toUpperCase().replace(/\s+/g, '');
+}
+
+function normalizeAdminCode(code) {
+  return String(code || '').trim().replace(/\s+/g, '');
+}
+
+function computePortalKey(login, code) {
+  return sha256Hex(`${normalizeLogin(login)}:${normalizeCode(code)}`);
+}
+
+function computeAdminKey(code) {
+  return sha256Hex(`admin_access:${normalizeAdminCode(code)}`);
+}
+
+function computeSuperAdminKey(code) {
+  return sha256Hex(`super_admin:${normalizeAdminCode(code)}`);
+}
+
+function timingSafeHexEquals(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+}
+
+function signToken(payloadObj) {
+  const payload = {
+    ...payloadObj,
+    exp: nowEpoch() + 12 * 3600
+  };
+  const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('hex');
+  return `${body}.${sig}`;
+}
+
+function verifyToken(token) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const [body, sig] = token.split('.');
+  if (!body || !sig) return null;
+  const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('hex');
+  if (!timingSafeHexEquals(sig, expectedSig)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!parsed || typeof parsed.exp !== 'number' || parsed.exp < nowEpoch()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function requireRole(...allowedRoles) {
+  return (req, res, next) => {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const payload = verifyToken(token);
+    if (!payload || !allowedRoles.includes(payload.role)) {
+      return res.status(401).json({ error: "Kirish ruxsati eskirgan yoki yaroqsiz." });
+    }
+    req.auth = payload;
+    next();
+  };
+}
+
+function isSafeHttpsUrl(raw) {
+  const value = String(raw || '').trim();
+  if (!value) return true;
+  return /^https:\/\/[^\s]+$/i.test(value);
+}
+
+function sanitizeShort(str, maxLen = 120) {
+  return String(str || '').trim().slice(0, maxLen);
+}
+
+function sanitizeJsonList(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    try {
+      const p = JSON.parse(raw);
+      return Array.isArray(p) ? p : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function isAnswerCorrectServer(question, givenRaw) {
+  const type = String(question?.type || 'YOPIQ').trim().toUpperCase();
+  const given = String(givenRaw || '').trim();
+  if (!given) return false;
+  if (type === 'OCHIQ') {
+    const normalizeNumeric = (v) => {
+      const cleaned = v.replace(/\s+/g, '').replace(/,/g, '.');
+      const num = Number(cleaned);
+      return Number.isFinite(num) ? num : null;
+    };
+    const normalizeText = (v) => v.toLowerCase().replace(/\s+/g, ' ').trim();
+    const expectedRaw = String(question?.correctOption || '');
+    const variants = expectedRaw
+      .split(/[;|/]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const candidates = variants.length ? variants : [expectedRaw.trim()];
+    return candidates.some((expected) => {
+      const expNum = normalizeNumeric(expected);
+      const givNum = normalizeNumeric(given);
+      if (expNum !== null && givNum !== null) {
+        return Math.abs(expNum - givNum) <= 0.001;
+      }
+      return normalizeText(given) === normalizeText(expected);
+    });
+  }
+  const expectedOpt = String(question?.correctOption || 'A').trim().toUpperCase().slice(0, 1);
+  return given.toUpperCase().slice(0, 1) === expectedOpt;
+}
+
+function estimateSingleAttemptTheta(correctCount, totalCount) {
+  const total = Math.max(1, Number(totalCount || 1));
+  const rawProp = Math.min(0.97, Math.max(0.03, Number(correctCount || 0) / total));
+  const theta = Math.log(rawProp / (1.0 - rawProp));
+  const se = 1.0 / Math.sqrt(Math.max(0.25, total * rawProp * (1.0 - rawProp)));
+  return {
+    theta: Number(theta.toFixed(3)),
+    se: Number(se.toFixed(3))
+  };
+}
+
+function raschLevelFromTheta(theta) {
+  if (theta >= 1.5) return 'Oliy daraja (C1/A+)';
+  if (theta >= 0.5) return 'Yuqori (B2/A)';
+  if (theta >= -0.4) return "O'rta (B1/B)";
+  return "Boshlang'ich (A2/C)";
+}
+
+function envSuperAdminCode() {
+  const raw = String(process.env.SUPER_ADMIN_CODE || '').trim();
+  if (!raw || raw === 'SUPER_ADMIN_CODE_DEFAULT_VALUE') return '';
+  return raw;
+}
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '1mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/api/health', async (_req, res) => {
+  if (!pool) {
+    return res.status(503).json({ ok: false, neonConnected: false, message: 'NEON_DATABASE_URL kiritilmagan' });
+  }
+  try {
+    await ensureSchema();
+    await pool.query('SELECT 1');
+    res.json({ ok: true, neonConnected: true, timestamp: nowEpoch() });
+  } catch (err) {
+    res.status(500).json({ ok: false, neonConnected: false, message: err.message });
+  }
+});
+
+// --- SUPER ADMIN ENDPOINTS ---
+
+app.get('/api/super-admin/status', async (_req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  try {
+    await ensureSchema();
+    if (envSuperAdminCode()) {
+      return res.json({ configured: true, source: 'env' });
+    }
+    const r = await pool.query("SELECT code_hash FROM super_admin_config WHERE id = 'master' LIMIT 1");
+    const hasHash = Boolean(r.rows[0]?.code_hash);
+    res.json({ configured: hasHash, source: hasHash ? 'cloud' : 'unconfigured' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/super-admin/login', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  try {
+    await ensureSchema();
+    const code = normalizeAdminCode(req.body?.code);
+    const setupFirstTime = Boolean(req.body?.setupFirstTime);
+    if (code.length < 6) {
+      return res.status(400).json({ error: "Super Admin kaliti kamida 6 ta belgidan iborat bo'lishi kerak." });
+    }
+    const candidateHash = computeSuperAdminKey(code);
+    const envCode = envSuperAdminCode();
+    if (envCode) {
+      const expected = computeSuperAdminKey(envCode);
+      if (!timingSafeHexEquals(candidateHash, expected)) {
+        return res.status(401).json({ error: "Super Admin maxfiy kaliti noto'g'ri." });
+      }
+      return res.json({ token: signToken({ role: 'SUPER_ADMIN' }) });
+    }
+
+    const r = await pool.query("SELECT code_hash FROM super_admin_config WHERE id = 'master' LIMIT 1");
+    const existing = r.rows[0]?.code_hash || '';
+    if (existing) {
+      if (!timingSafeHexEquals(candidateHash, existing)) {
+        return res.status(401).json({ error: "Super Admin maxfiy kaliti noto'g'ri." });
+      }
+      return res.json({ token: signToken({ role: 'SUPER_ADMIN' }) });
+    }
+
+    if (!setupFirstTime) {
+      return res.status(409).json({
+        error: "Super Admin kaliti hali o'rnatilmagan. Birinchi kirishda yangi master kalit yarating."
+      });
+    }
+
+    await pool.query(
+      "INSERT INTO super_admin_config (id, code_hash, updated_at_epoch) VALUES ('master', $1, $2) ON CONFLICT (id) DO NOTHING",
+      [candidateHash, nowEpoch()]
+    );
+    const check = await pool.query("SELECT code_hash FROM super_admin_config WHERE id = 'master' LIMIT 1");
+    if (!timingSafeHexEquals(candidateHash, check.rows[0]?.code_hash || '')) {
+      return res.status(409).json({ error: "Super Admin kaliti allaqachon o'rnatilgan." });
+    }
+    res.json({ token: signToken({ role: 'SUPER_ADMIN' }) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/super-admin/overview', requireRole('SUPER_ADMIN'), async (_req, res) => {
+  try {
+    await ensureSchema();
+    const [centersRes, stuRes, teachRes, grpRes, attRes, payRes, annRes] = await Promise.all([
+      pool.query('SELECT * FROM centers ORDER BY created_at_epoch DESC'),
+      pool.query('SELECT center_id, COUNT(*)::int AS cnt FROM students GROUP BY center_id'),
+      pool.query('SELECT center_id, COUNT(*)::int AS cnt FROM teachers GROUP BY center_id'),
+      pool.query('SELECT center_id, COUNT(*)::int AS cnt FROM study_groups GROUP BY center_id'),
+      pool.query('SELECT center_id, COUNT(*)::int AS cnt FROM test_attempts GROUP BY center_id'),
+      pool.query('SELECT center_id, COALESCE(SUM(paid_amount), 0)::float8 AS paid_sum FROM payment_records GROUP BY center_id'),
+      pool.query('SELECT * FROM global_announcements ORDER BY created_at_epoch DESC LIMIT 20')
+    ]);
+
+    const toMap = (rows, key = 'cnt') => Object.fromEntries(rows.map((r) => [r.center_id, Number(r[key] || 0)]));
+    const stuMap = toMap(stuRes.rows);
+    const teachMap = toMap(teachRes.rows);
+    const grpMap = toMap(grpRes.rows);
+    const attMap = toMap(attRes.rows);
+    const revMap = toMap(payRes.rows, 'paid_sum');
+
+    const centers = centersRes.rows.map((c) => ({
+      center: {
+        id: c.id,
+        name: c.name,
+        ownerUid: c.owner_uid,
+        status: c.status || 'ACTIVE',
+        plan: c.plan || 'PRO',
+        maxStudents: Number(c.max_students || 500),
+        renderPortalUrl: c.render_portal_url || '',
+        latestAppVersionCode: Number(c.latest_app_version_code || 0),
+        latestAppVersionName: c.latest_app_version_name || '',
+        updateDownloadUrl: c.update_download_url || '',
+        githubUpdateRepo: c.github_update_repo || '',
+        createdAtEpoch: Number(c.created_at_epoch || 0)
+      },
+      studentCount: stuMap[c.id] || 0,
+      teacherCount: teachMap[c.id] || 0,
+      groupCount: grpMap[c.id] || 0,
+      attemptCount: attMap[c.id] || 0,
+      collectedRevenue: revMap[c.id] || 0
+    }));
+
+    const stats = {
+      totalCenters: centers.length,
+      activeCenters: centers.filter((x) => x.center.status.toUpperCase() !== 'SUSPENDED').length,
+      suspendedCenters: centers.filter((x) => x.center.status.toUpperCase() === 'SUSPENDED').length,
+      totalStudents: centers.reduce((s, x) => s + x.studentCount, 0),
+      totalTeachers: centers.reduce((s, x) => s + x.teacherCount, 0),
+      totalAttempts: centers.reduce((s, x) => s + x.attemptCount, 0),
+      totalRevenue: centers.reduce((s, x) => s + x.collectedRevenue, 0)
+    };
+
+    res.json({ stats, centers, announcements: annRes.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/super-admin/centers', requireRole('SUPER_ADMIN'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const name = sanitizeShort(req.body?.name, 120);
+    const adminCode = normalizeAdminCode(req.body?.adminCode);
+    const plan = sanitizeShort(req.body?.plan || 'PRO', 24).toUpperCase() || 'PRO';
+    const maxStudents = Math.min(100000, Math.max(10, Number(req.body?.maxStudents || 500)));
+    const renderPortalUrl = sanitizeShort(req.body?.renderPortalUrl, 300);
+
+    if (!name) return res.status(400).json({ error: 'Markaz nomini kiriting.' });
+    if (adminCode.length < 4) return res.status(400).json({ error: "Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak." });
+    if (!isSafeHttpsUrl(renderPortalUrl)) return res.status(400).json({ error: "Render URL https:// bilan boshlanishi kerak." });
+
+    const centerId = `ctr_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    const ownerUid = `admin_${centerId}`;
+    const adminKey = computeAdminKey(adminCode);
+    const now = nowEpoch();
+    const membersJson = JSON.stringify([ownerUid]);
+
+    await pool.query(
+      `INSERT INTO centers (
+        id, owner_uid, name, member_uids, admin_uids, admin_code_hash, last_admin_key,
+        test_weight, attendance_weight, homework_weight, parent_portal_enabled,
+        status, plan, max_students, render_portal_url, version, created_at_epoch, updated_at_epoch
+      ) VALUES (
+        $1, $2, $3, $4::jsonb, $5::jsonb, $6, $7,
+        50, 25, 25, TRUE, 'ACTIVE', $8, $9, $10, 1, $11, $11
+      )`,
+      [centerId, ownerUid, name, membersJson, membersJson, adminKey, adminKey, plan, maxStudents, renderPortalUrl, now]
+    );
+    await pool.query(
+      `INSERT INTO admin_portals (
+        admin_key, center_id, center_name, owner_uid, active, version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1, $2, $3, $4, TRUE, 1, $5, $5)`,
+      [adminKey, centerId, name, ownerUid, now]
+    );
+    res.json({ id: centerId, name });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.patch('/api/super-admin/centers/:id', requireRole('SUPER_ADMIN'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const centerId = sanitizeShort(req.params.id, 64);
+    const status = String(req.body?.status || 'ACTIVE').toUpperCase() === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE';
+    const plan = sanitizeShort(req.body?.plan || 'PRO', 24).toUpperCase() || 'PRO';
+    const maxStudents = Math.min(100000, Math.max(10, Number(req.body?.maxStudents || 500)));
+    const renderPortalUrl = sanitizeShort(req.body?.renderPortalUrl, 300);
+    const latestVerCode = Math.min(1000000, Math.max(0, Number(req.body?.latestVersionCode || 0)));
+    const latestVerName = sanitizeShort(req.body?.latestVersionName, 32);
+    const updateDownloadUrl = sanitizeShort(req.body?.updateDownloadUrl, 300);
+    const githubRepo = sanitizeShort(req.body?.githubRepo, 120);
+
+    if (!isSafeHttpsUrl(renderPortalUrl) || !isSafeHttpsUrl(updateDownloadUrl)) {
+      return res.status(400).json({ error: "URL lar https:// bilan boshlanishi shart." });
+    }
+
+    await pool.query(
+      `UPDATE centers SET
+        status = $1, plan = $2, max_students = $3, render_portal_url = $4,
+        latest_app_version_code = $5, latest_app_version_name = $6,
+        update_download_url = $7, github_update_repo = $8,
+        version = version + 1, updated_at_epoch = $9
+      WHERE id = $10`,
+      [status, plan, maxStudents, renderPortalUrl, latestVerCode, latestVerName, updateDownloadUrl, githubRepo, nowEpoch(), centerId]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/super-admin/centers/:id/reset-key', requireRole('SUPER_ADMIN'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const centerId = sanitizeShort(req.params.id, 64);
+    const nextCode = normalizeAdminCode(req.body?.newAdminCode);
+    if (nextCode.length < 4) {
+      return res.status(400).json({ error: "Yangi Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak." });
+    }
+    const centerRow = (await pool.query('SELECT name, owner_uid FROM centers WHERE id = $1 LIMIT 1', [centerId])).rows[0];
+    if (!centerRow) return res.status(404).json({ error: 'Markaz topilmadi.' });
+
+    const newKey = computeAdminKey(nextCode);
+    const now = nowEpoch();
+    await pool.query('DELETE FROM admin_portals WHERE center_id = $1', [centerId]);
+    await pool.query(
+      `INSERT INTO admin_portals (admin_key, center_id, center_name, owner_uid, active, version, created_at_epoch, updated_at_epoch)
+       VALUES ($1, $2, $3, $4, TRUE, 1, $5, $5)`,
+      [newKey, centerId, centerRow.name, centerRow.owner_uid || `admin_${centerId}`, now]
+    );
+    await pool.query(
+      'UPDATE centers SET admin_code_hash = $1, last_admin_key = $1, version = version + 1, updated_at_epoch = $2 WHERE id = $3',
+      [newKey, now, centerId]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/super-admin/broadcast', requireRole('SUPER_ADMIN'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const title = sanitizeShort(req.body?.title, 160);
+    const message = sanitizeShort(req.body?.message, 800);
+    const targetPlan = sanitizeShort(req.body?.targetPlan || 'ALL', 24).toUpperCase() || 'ALL';
+    if (!title || !message) return res.status(400).json({ error: "Sarlavha va matnni kiriting." });
+
+    const now = nowEpoch();
+    const id = `gann_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    await pool.query(
+      'INSERT INTO global_announcements (id, title, message, target_plan, created_at_epoch) VALUES ($1, $2, $3, $4, $5)',
+      [id, title, message, targetPlan, now]
+    );
+
+    const activeCenters = (await pool.query("SELECT id, owner_uid, member_uids FROM centers WHERE status <> 'SUSPENDED'")).rows;
+    for (const c of activeCenters.slice(0, 50)) {
+      const nid = `ntf_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+      await pool.query(
+        `INSERT INTO notification_records (
+          id, center_id, owner_uid, teacher_uid, member_uids, student_id, student_name,
+          type, title, message, read, sent_telegram, created_at_epoch, version, updated_at_epoch
+        ) VALUES ($1, $2, $3, $3, $4::jsonb, '', 'TA''LIM NAZORATI Boshqaruvi', 'DAVOMAT', $5, $6, FALSE, FALSE, $7, 1, $7)`,
+        [nid, c.id, c.owner_uid || `admin_${c.id}`, JSON.stringify(sanitizeJsonList(c.member_uids)), `🌐 Global e'lon: ${title}`, message, now]
+      );
+    }
+    res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- CENTER ADMIN / TEACHER ENDPOINTS ---
+
+app.post('/api/center/login', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  try {
+    await ensureSchema();
+    const mode = String(req.body?.mode || 'ADMIN').toUpperCase();
+    const code = req.body?.code || '';
+    const login = req.body?.login || '';
+
+    if (mode === 'TEACHER') {
+      const cleanLogin = normalizeLogin(login);
+      const cleanCode = normalizeCode(code);
+      if (!cleanLogin || !cleanCode) {
+        return res.status(400).json({ error: "Login va kirish kodini kiriting." });
+      }
+      const inviteKey = computePortalKey(cleanLogin, cleanCode);
+      const tRow = (
+        await pool.query(
+          'SELECT * FROM teachers WHERE invite_key = $1 OR last_invite_key = $1 LIMIT 1',
+          [inviteKey]
+        )
+      ).rows[0];
+      if (!tRow) return res.status(401).json({ error: "O'qituvchi login yoki kodi noto'g'ri." });
+      if (tRow.active === false) return res.status(403).json({ error: "Ushbu o'qituvchi kirishi bloklangan." });
+
+      const cRow = (await pool.query('SELECT * FROM centers WHERE id = $1 LIMIT 1', [tRow.center_id])).rows[0];
+      if (!cRow) return res.status(404).json({ error: 'Markaz topilmadi.' });
+      if (String(cRow.status || 'ACTIVE').toUpperCase() === 'SUSPENDED') {
+        return res.status(403).json({ error: "Markaz Super Admin tomonidan vaqtincha to'xtatilgan." });
+      }
+      const teacherUid = tRow.teacher_uid && !String(tRow.teacher_uid).startsWith('pending_')
+        ? tRow.teacher_uid
+        : `claimed_${tRow.id}`;
+      const token = signToken({
+        role: 'TEACHER',
+        centerId: cRow.id,
+        teacherId: tRow.id,
+        teacherUid,
+        displayName: tRow.full_name
+      });
+      return res.json({ token, role: 'TEACHER', centerName: cRow.name, displayName: tRow.full_name });
+    }
+
+    const cleanAdmin = normalizeAdminCode(code);
+    if (cleanAdmin.length < 4) {
+      return res.status(400).json({ error: "Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak." });
+    }
+    const adminKey = computeAdminKey(cleanAdmin);
+    const portalRow = (await pool.query('SELECT center_id FROM admin_portals WHERE admin_key = $1 LIMIT 1', [adminKey])).rows[0];
+    const cRow = portalRow
+      ? (await pool.query('SELECT * FROM centers WHERE id = $1 LIMIT 1', [portalRow.center_id])).rows[0]
+      : (await pool.query('SELECT * FROM centers WHERE admin_code_hash = $1 LIMIT 1', [adminKey])).rows[0];
+
+    if (!cRow) return res.status(401).json({ error: "Bunday Admin kodi topilmadi." });
+    if (String(cRow.status || 'ACTIVE').toUpperCase() === 'SUSPENDED') {
+      return res.status(403).json({ error: "Markaz faoliyati Super Admin tomonidan vaqtincha to'xtatilgan." });
+    }
+    const token = signToken({
+      role: 'ADMIN',
+      centerId: cRow.id,
+      teacherUid: cRow.owner_uid || `admin_${cRow.id}`,
+      displayName: `${cRow.name} (Admin)`
+    });
+    res.json({ token, role: 'ADMIN', centerName: cRow.name, displayName: 'Administrator' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/center/dashboard', requireRole('ADMIN', 'TEACHER'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const { role, centerId, teacherId, teacherUid } = req.auth;
+    const isAdmin = role === 'ADMIN';
+
+    const centerRow = (await pool.query('SELECT * FROM centers WHERE id = $1 LIMIT 1', [centerId])).rows[0];
+    if (!centerRow) return res.status(404).json({ error: 'Markaz topilmadi.' });
+    if (String(centerRow.status || 'ACTIVE').toUpperCase() === 'SUSPENDED') {
+      return res.status(403).json({ error: "Markaz faoliyati to'xtatilgan." });
+    }
+
+    const [teachersRes, groupsRes, studentsRes, attRes, hwRes, testsRes, attemptsRes, payRes, notifRes, annRes] = await Promise.all([
+      isAdmin ? pool.query('SELECT * FROM teachers WHERE center_id = $1 ORDER BY full_name ASC', [centerId]) : Promise.resolve({ rows: [] }),
+      pool.query('SELECT * FROM study_groups WHERE center_id = $1 ORDER BY name ASC', [centerId]),
+      pool.query('SELECT * FROM students WHERE center_id = $1 ORDER BY full_name ASC', [centerId]),
+      pool.query('SELECT * FROM attendance_records WHERE center_id = $1 ORDER BY date DESC LIMIT 1000', [centerId]),
+      pool.query('SELECT * FROM homework_records WHERE center_id = $1 ORDER BY assigned_date DESC LIMIT 1000', [centerId]),
+      pool.query('SELECT * FROM assessment_tests WHERE center_id = $1 ORDER BY created_at_epoch DESC', [centerId]),
+      pool.query('SELECT * FROM test_attempts WHERE center_id = $1 ORDER BY submitted_at_epoch DESC LIMIT 500', [centerId]),
+      pool.query('SELECT * FROM payment_records WHERE center_id = $1 ORDER BY payment_date DESC LIMIT 500', [centerId]),
+      pool.query('SELECT * FROM notification_records WHERE center_id = $1 ORDER BY created_at_epoch DESC LIMIT 60', [centerId]),
+      pool.query('SELECT * FROM global_announcements ORDER BY created_at_epoch DESC LIMIT 5')
+    ]);
+
+    let myTeacher = null;
+    if (!isAdmin && teacherId) {
+      myTeacher = (await pool.query('SELECT * FROM teachers WHERE id = $1 LIMIT 1', [teacherId])).rows[0] || null;
+    }
+    const allowedGroupIds = myTeacher
+      ? new Set([
+          ...sanitizeJsonList(myTeacher.assigned_group_ids),
+          ...groupsRes.rows.filter((g) => g.assigned_teacher_id === teacherId || g.teacher_uid === teacherUid).map((g) => g.id)
+        ])
+      : null;
+
+    const groups = isAdmin ? groupsRes.rows : groupsRes.rows.filter((g) => allowedGroupIds.has(g.id));
+    const groupSet = new Set(groups.map((g) => g.id));
+    const students = isAdmin ? studentsRes.rows : studentsRes.rows.filter((s) => groupSet.has(s.group_id) || s.teacher_uid === teacherUid);
+    const studentSet = new Set(students.map((s) => s.id));
+
+    res.json({
+      role,
+      center: {
+        id: centerRow.id,
+        name: centerRow.name,
+        plan: centerRow.plan || 'PRO',
+        status: centerRow.status || 'ACTIVE',
+        renderPortalUrl: centerRow.render_portal_url || ''
+      },
+      myTeacher,
+      teachers: teachersRes.rows,
+      groups,
+      students,
+      attendance: attRes.rows.filter((a) => isAdmin || studentSet.has(a.student_id)),
+      homework: hwRes.rows.filter((h) => isAdmin || studentSet.has(h.student_id)),
+      tests: testsRes.rows.filter((t) => isAdmin || !t.group_id || groupSet.has(t.group_id) || t.teacher_uid === teacherUid),
+      attempts: attemptsRes.rows.filter((a) => isAdmin || studentSet.has(a.student_id)),
+      payments: payRes.rows.filter((p) => (isAdmin || myTeacher?.can_manage_payments) && (isAdmin || studentSet.has(p.student_id))),
+      notifications: notifRes.rows,
+      globalAnnouncements: annRes.rows
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/journal/save', requireRole('ADMIN', 'TEACHER'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const { centerId, teacherUid } = req.auth;
+    const studentId = sanitizeShort(req.body?.studentId, 64);
+    const date = sanitizeShort(req.body?.date, 20);
+    const status = sanitizeShort(req.body?.status || 'KELDI', 24).toUpperCase();
+    const scoreRaw = req.body?.score;
+    const score = scoreRaw === null || scoreRaw === undefined || scoreRaw === '' ? null : Math.min(100, Math.max(0, Number(scoreRaw)));
+
+    if (!studentId || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({ error: "O'quvchi yoki sana (YYYY-MM-DD) noto'g'ri." });
+    }
+    const stu = (await pool.query('SELECT * FROM students WHERE id = $1 AND center_id = $2 LIMIT 1', [studentId, centerId])).rows[0];
+    if (!stu) return res.status(404).json({ error: "O'quvchi topilmadi." });
+
+    const now = nowEpoch();
+    const monthKey = date.slice(0, 7);
+    const attId = `att_${studentId}_${date}`;
+    const members = JSON.stringify(sanitizeJsonList(stu.member_uids));
+    await pool.query(
+      `INSERT INTO attendance_records (
+        id, center_id, owner_uid, teacher_uid, member_uids, student_id, group_id, date, month_key, status, note, version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, '', 1, $11, $11)
+      ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, updated_at_epoch = EXCLUDED.updated_at_epoch, version = attendance_records.version + 1`,
+      [attId, centerId, stu.owner_uid || teacherUid, teacherUid, members, studentId, stu.group_id || '', date, monthKey, status, now]
+    );
+
+    if (score !== null && Number.isFinite(score)) {
+      const hwId = `hw_${studentId}_${date}`;
+      const hwStatus = status === 'KELMADI' ? 'BAJARILMADI' : score >= 70 ? 'BAJARILDI' : 'QISMAN';
+      await pool.query(
+        `INSERT INTO homework_records (
+          id, center_id, owner_uid, teacher_uid, member_uids, student_id, group_id, assigned_date, title, content, completion_status, readiness_score, teacher_comment, version, created_at_epoch, updated_at_epoch
+        ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, '', $10, $11, 'Veb jurnal', 1, $12, $12)
+        ON CONFLICT (id) DO UPDATE SET completion_status = EXCLUDED.completion_status, readiness_score = EXCLUDED.readiness_score, updated_at_epoch = EXCLUDED.updated_at_epoch, version = homework_records.version + 1`,
+        [hwId, centerId, stu.owner_uid || teacherUid, teacherUid, members, studentId, stu.group_id || '', date, `Jurnal bahosi (${date})`, hwStatus, Math.round(score), now]
+      );
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/tests/create', requireRole('ADMIN', 'TEACHER'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const { centerId, teacherUid } = req.auth;
+    const title = sanitizeShort(req.body?.title, 140);
+    const subject = sanitizeShort(req.body?.subject || 'Umumiy', 80);
+    const groupId = sanitizeShort(req.body?.groupId || '', 64);
+    const durationMinutes = Math.min(360, Math.max(1, Number(req.body?.durationMinutes || 30)));
+    const rawMode = String(req.body?.availabilityMode || 'DOIMIY').toUpperCase();
+    const availabilityMode = rawMode === 'CHEGARALANGAN' ? 'CHEGARALANGAN' : 'DOIMIY';
+    const windowStartEpoch = availabilityMode === 'CHEGARALANGAN' ? Math.max(0, Math.round(Number(req.body?.windowStartEpoch || 0))) : 0;
+    const windowEndEpoch = availabilityMode === 'CHEGARALANGAN' ? Math.max(0, Math.round(Number(req.body?.windowEndEpoch || 0))) : 0;
+
+    if (availabilityMode === 'CHEGARALANGAN' && (!windowStartEpoch || windowEndEpoch <= windowStartEpoch)) {
+      return res.status(400).json({ error: "Chegaralangan test uchun boshlanish va tugash vaqtini to'g'ri kiriting." });
+    }
+
+    const rawQuestions = Array.isArray(req.body?.questions) ? req.body.questions : [];
+    if (!title || rawQuestions.length === 0) {
+      return res.status(400).json({ error: "Test nomi va kamida 1 ta savol kiriting." });
+    }
+
+    const questions = rawQuestions.slice(0, 150).map((q, idx) => ({
+      index: idx + 1,
+      text: sanitizeShort(q.text || `${idx + 1}-savol`, 400),
+      optionA: sanitizeShort(q.optionA || 'A', 120),
+      optionB: sanitizeShort(q.optionB || 'B', 120),
+      optionC: sanitizeShort(q.optionC || 'C', 120),
+      optionD: sanitizeShort(q.optionD || 'D', 120),
+      optionE: sanitizeShort(q.optionE || '', 120),
+      correctOption: sanitizeShort(q.correctOption || 'A', 120),
+      anchorId: '',
+      type: String(q.type || 'YOPIQ').toUpperCase() === 'OCHIQ' ? 'OCHIQ' : 'YOPIQ',
+      points: Number(q.points || 1)
+    }));
+
+    const id = `tst_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    const now = nowEpoch();
+    const cRow = (await pool.query('SELECT owner_uid, member_uids FROM centers WHERE id = $1 LIMIT 1', [centerId])).rows[0];
+    await pool.query(
+      `INSERT INTO assessment_tests (
+        id, center_id, owner_uid, teacher_uid, member_uids, title, subject, group_id,
+        duration_minutes, question_count, questions_json, anchor_calibrated,
+        availability_mode, window_start_epoch, window_end_epoch,
+        version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11::jsonb, FALSE, $12, $13, $14, 1, $15, $15)`,
+      [
+        id,
+        centerId,
+        cRow?.owner_uid || teacherUid,
+        teacherUid,
+        JSON.stringify(sanitizeJsonList(cRow?.member_uids)),
+        title,
+        subject,
+        groupId,
+        durationMinutes,
+        questions.length,
+        JSON.stringify(questions),
+        availabilityMode,
+        windowStartEpoch,
+        windowEndEpoch,
+        now
+      ]
+    );
+    res.json({ ok: true, id, questionCount: questions.length, availabilityMode });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/payments/save', requireRole('ADMIN', 'TEACHER'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const { role, centerId, teacherId, teacherUid } = req.auth;
+    if (role === 'TEACHER' && teacherId) {
+      const tRow = (await pool.query('SELECT can_manage_payments FROM teachers WHERE id = $1 LIMIT 1', [teacherId])).rows[0];
+      if (!tRow?.can_manage_payments) {
+        return res.status(403).json({ error: "To'lov kiritish huquqi faqat Admin tomonidan beriladi." });
+      }
+    }
+    const studentId = sanitizeShort(req.body?.studentId, 64);
+    const paidAmount = Math.max(0, Number(req.body?.paidAmount || 0));
+    const note = sanitizeShort(req.body?.note || 'Veb portal', 200);
+    const monthKey = sanitizeShort(req.body?.monthKey || new Date().toISOString().slice(0, 7), 10);
+    const paymentDate = new Date().toISOString().slice(0, 10);
+
+    const stu = (await pool.query('SELECT * FROM students WHERE id = $1 AND center_id = $2 LIMIT 1', [studentId, centerId])).rows[0];
+    if (!stu) return res.status(404).json({ error: "O'quvchi topilmadi." });
+
+    const due = Math.max(0, Number(stu.monthly_fee || 0) * (1 - Number(stu.discount_percent || 0) / 100));
+    const debt = Math.max(0, due - paidAmount);
+    const pType = debt <= 0.5 ? 'TOLIQ' : paidAmount > 0 ? 'QISMAN' : 'QARZDOR';
+    const id = `pay_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    const now = nowEpoch();
+
+    await pool.query(
+      `INSERT INTO payment_records (
+        id, center_id, owner_uid, teacher_uid, member_uids, student_id, student_name,
+        month_key, monthly_fee, discount_amount, paid_amount, debt_amount, payment_date, payment_type, note,
+        version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, 0, $10, $11, $12, $13, $14, 1, $15, $15)`,
+      [
+        id, centerId, stu.owner_uid || teacherUid, teacherUid, JSON.stringify(sanitizeJsonList(stu.member_uids)),
+        stu.id, stu.full_name, monthKey, due, paidAmount, debt, paymentDate, pType, note, now
+      ]
+    );
+    res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- PARENT / STUDENT PORTAL ENDPOINTS ---
+
+app.post('/api/parent/login', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  try {
+    await ensureSchema();
+    const login = normalizeLogin(req.body?.login);
+    const code = normalizeCode(req.body?.code);
+    if (!login || !code) return res.status(400).json({ error: "Login va kirish kodini kiriting." });
+    const portalKey = computePortalKey(login, code);
+
+    let snap = (await pool.query('SELECT * FROM parent_portals WHERE portal_key = $1 LIMIT 1', [portalKey])).rows[0];
+    let stu = (await pool.query('SELECT * FROM students WHERE portal_key = $1 LIMIT 1', [portalKey])).rows[0];
+    if (!snap && !stu) return res.status(401).json({ error: "Login yoki kirish kodi noto'g'ri." });
+
+    const centerId = snap?.center_id || stu?.center_id;
+    const cRow = (await pool.query('SELECT * FROM centers WHERE id = $1 LIMIT 1', [centerId])).rows[0];
+    if (cRow && String(cRow.status || 'ACTIVE').toUpperCase() === 'SUSPENDED') {
+      return res.status(403).json({ error: "O'quv markazi vaqtincha to'xtatilgan." });
+    }
+    if (cRow && cRow.parent_portal_enabled === false) {
+      return res.status(403).json({ error: "Ota-ona kabineti markaz administratori tomonidan o'chirilgan." });
+    }
+
+    const studentId = snap?.student_id || stu?.id;
+    const groupId = stu?.group_id || '';
+    const testsRes = await pool.query('SELECT * FROM assessment_tests WHERE center_id = $1 ORDER BY created_at_epoch DESC', [centerId]);
+    const attemptsRes = await pool.query('SELECT * FROM test_attempts WHERE center_id = $1 AND student_id = $2 ORDER BY submitted_at_epoch DESC', [centerId, studentId]);
+
+    const eligibleTests = testsRes.rows
+      .filter((t) => Number(t.question_count || 0) > 0 && (!t.group_id || t.group_id.toUpperCase() === 'ALL' || t.group_id === groupId))
+      .map((t) => ({
+        id: t.id,
+        title: t.title,
+        subject: t.subject,
+        durationMinutes: Number(t.duration_minutes || 30),
+        availabilityMode: String(t.availability_mode || 'DOIMIY').toUpperCase() === 'CHEGARALANGAN' ? 'CHEGARALANGAN' : 'DOIMIY',
+        windowStartEpoch: Number(t.window_start_epoch || 0),
+        windowEndEpoch: Number(t.window_end_epoch || 0),
+        questions: sanitizeJsonList(t.questions_json),
+        latestAttempt: attemptsRes.rows.find((a) => a.test_id === t.id) || null
+      }));
+
+    const token = signToken({ role: 'PARENT', portalKey, centerId, studentId });
+    res.json({ token, snapshot: snap || null, student: stu || null, tests: eligibleTests });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/parent/submit-test', requireRole('PARENT'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const { portalKey, centerId, studentId } = req.auth;
+    const testId = sanitizeShort(req.body?.testId, 64);
+    const answers = Array.isArray(req.body?.answers) ? req.body.answers.map((a) => sanitizeShort(a, 160)) : [];
+
+    const test = (await pool.query('SELECT * FROM assessment_tests WHERE id = $1 AND center_id = $2 LIMIT 1', [testId, centerId])).rows[0];
+    if (!test) return res.status(404).json({ error: 'Test topilmadi.' });
+    const stu = (await pool.query('SELECT * FROM students WHERE id = $1 AND center_id = $2 LIMIT 1', [studentId, centerId])).rows[0];
+    if (!stu) return res.status(404).json({ error: "O'quvchi topilmadi." });
+
+    const nowCheck = nowEpoch();
+    const mode = String(test.availability_mode || 'DOIMIY').toUpperCase();
+    const wStart = Number(test.window_start_epoch || 0);
+    const wEnd = Number(test.window_end_epoch || 0);
+    if (mode === 'CHEGARALANGAN' && wEnd > 0) {
+      if (wStart > 0 && nowCheck < wStart) {
+        return res.status(403).json({ error: "Ushbu test hali boshlanmagan." });
+      }
+      if (nowCheck > wEnd + 90) {
+        return res.status(403).json({ error: "Test topshirish muddati tugagan." });
+      }
+    }
+
+    const questions = sanitizeJsonList(test.questions_json).sort((a, b) => Number(a.index || 0) - Number(b.index || 0));
+    let correct = 0;
+    const wrongIndices = [];
+    questions.forEach((q, idx) => {
+      if (isAnswerCorrectServer(q, answers[idx] || '')) correct++;
+      else wrongIndices.push(idx + 1);
+    });
+    const total = Math.max(1, questions.length);
+    const pct = Number(((correct / total) * 100).toFixed(1));
+    const { theta, se } = estimateSingleAttemptTheta(correct, total);
+    const now = nowEpoch();
+    const attId = `at_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+
+    await pool.query(
+      `INSERT INTO test_attempts (
+        id, center_id, owner_uid, teacher_uid, member_uids, attempt_key, test_id, test_title,
+        student_id, group_id, mode, answers_json, correct_count, wrong_count, percentage,
+        wrong_questions_json, uncertain_questions_json, rasch_theta, rasch_se, submitted_at_epoch,
+        version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, 'ONLAYN', $11::jsonb, $12, $13, $14, $15::jsonb, '[]'::jsonb, $16, $17, $18, 1, $18, $18)`,
+      [
+        attId, centerId, stu.owner_uid || '', stu.teacher_uid || '', JSON.stringify(sanitizeJsonList(stu.member_uids)),
+        `web_${now}_${attId}`, test.id, test.title, stu.id, stu.group_id || '', JSON.stringify(answers),
+        correct, Math.max(0, total - correct), pct, JSON.stringify(wrongIndices), theta, se, now
+      ]
+    );
+
+    const nId = `ntf_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    await pool.query(
+      `INSERT INTO notification_records (
+        id, center_id, owner_uid, teacher_uid, member_uids, student_id, student_name,
+        type, title, message, read, sent_telegram, created_at_epoch, version, updated_at_epoch
+      ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, 'TEST', $8, $9, FALSE, FALSE, $10, 1, $10)`,
+      [
+        nId, centerId, stu.owner_uid || '', stu.teacher_uid || '', JSON.stringify(sanitizeJsonList(stu.member_uids)),
+        stu.id, stu.full_name, `🏆 Veb kabinetdan test: ${test.title}`,
+        `👤 ${stu.full_name} — ${correct}/${total} (${pct}%), Rasch Theta: ${theta}`, now
+      ]
+    );
+
+    // Refresh parent portal summary fields if present
+    const allAtt = (await pool.query('SELECT percentage, test_title, correct_count, wrong_count, rasch_theta FROM test_attempts WHERE center_id = $1 AND student_id = $2 ORDER BY submitted_at_epoch DESC', [centerId, studentId])).rows;
+    if (allAtt.length > 0) {
+      const avgPct = allAtt.reduce((s, r) => s + Number(r.percentage || 0), 0) / allAtt.length;
+      const recentTestsJson = JSON.stringify(allAtt.slice(0, 12).map((a) => ({
+        title: a.test_title,
+        mode: 'Onlayn',
+        correct: Number(a.correct_count || 0),
+        total: Number(a.correct_count || 0) + Number(a.wrong_count || 0),
+        pct: Number(a.percentage || 0),
+        theta: Number(a.rasch_theta || 0),
+        wrong: ''
+      })));
+      await pool.query(
+        `UPDATE parent_portals SET
+          average_test_percent = $1, rasch_theta = $2, has_rasch_theta = TRUE, rasch_level_uz = $3,
+          recent_tests_json = $4, updated_at_epoch = $5
+        WHERE portal_key = $6`,
+        [Number(avgPct.toFixed(1)), theta, raschLevelFromTheta(theta), recentTestsJson, now, portalKey]
+      );
+    }
+
+    res.json({ ok: true, correctCount: correct, totalCount: total, percentage: pct, raschTheta: theta });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('*', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+app.listen(PORT, () => {
+  console.log(`Ta'lim Nazorati Render Web Portal listening on port ${PORT}`);
+});
