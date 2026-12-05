@@ -123,7 +123,6 @@ class CenterRepository(
     }
 
     private suspend fun fetchCenterSnapshot(centerId: String): CenterCloudSnapshot = coroutineScope {
-        neon.ensureSchema()
         val centerDef = async { fetchCenterById(centerId) }
         val teachersDef = async { fetchTeachers(centerId) }
         val groupsDef = async { fetchGroups(centerId) }
