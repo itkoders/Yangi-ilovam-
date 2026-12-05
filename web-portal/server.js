@@ -854,6 +854,83 @@ app.post('/api/center/attendance/save', async (req, res) => {
   }
 });
 
+// --- ADMIN YOZISH: talabalar ---
+app.post('/api/center/students/save', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const id = String(b.id || '').trim();
+  const fullName = String(b.fullName || '').trim().slice(0, 120);
+  const portalLogin = normalizeLogin(b.portalLogin).slice(0, 64);
+  const portalCode = normalizeCode(b.portalCode).slice(0, 32);
+  if (!id || !fullName || !portalLogin || !portalCode) {
+    return res.status(400).json({ error: "Talaba ma'lumotlari to'liq emas." });
+  }
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+
+    const teacherUid = String(b.teacherUid || '').trim() || center.owner_uid || `admin_${centerId}`;
+    const members = [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, teacherUid].filter(Boolean))].slice(0, 50);
+    const portalKey = computePortalKey(portalLogin, portalCode);
+    const version = Math.max(1, Number(b.version || 1));
+    const now = nowEpoch();
+    const oldKey = String(b.oldPortalKey || '').trim();
+
+    await pool.query(
+      `INSERT INTO students (
+        id, center_id, owner_uid, teacher_uid, member_uids, full_name, phone, parent_phone,
+        group_id, group_name, subject, enrolled_date, monthly_fee, discount_percent,
+        portal_login, portal_code, portal_key, version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$19)
+      ON CONFLICT (id) DO UPDATE SET
+        teacher_uid = EXCLUDED.teacher_uid, member_uids = EXCLUDED.member_uids,
+        full_name = EXCLUDED.full_name, phone = EXCLUDED.phone, parent_phone = EXCLUDED.parent_phone,
+        group_id = EXCLUDED.group_id, group_name = EXCLUDED.group_name, subject = EXCLUDED.subject,
+        enrolled_date = EXCLUDED.enrolled_date, monthly_fee = EXCLUDED.monthly_fee,
+        discount_percent = EXCLUDED.discount_percent, portal_login = EXCLUDED.portal_login,
+        portal_code = EXCLUDED.portal_code, portal_key = EXCLUDED.portal_key,
+        version = EXCLUDED.version, updated_at_epoch = EXCLUDED.updated_at_epoch`,
+      [
+        id, centerId, center.owner_uid || '', teacherUid, JSON.stringify(members),
+        fullName, String(b.phone || '').trim().slice(0, 40), String(b.parentPhone || '').trim().slice(0, 40),
+        String(b.groupId || '').slice(0, 64), String(b.groupName || '').slice(0, 120),
+        String(b.subject || 'Umumiy').trim().slice(0, 100), String(b.enrolledDate || '').trim().slice(0, 32),
+        Math.max(0, Number(b.monthlyFee || 0)), Math.min(100, Math.max(0, Number(b.discountPercent || 0))),
+        portalLogin, portalCode, portalKey, version, now
+      ]
+    );
+    if (oldKey && oldKey !== portalKey && /^[a-f0-9]{64}$/.test(oldKey)) {
+      await pool.query('DELETE FROM parent_portals WHERE portal_key = $1', [oldKey]).catch(() => {});
+    }
+    res.json({ ok: true, id, portalKey });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/students/delete', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const studentId = String(b.studentId || '').trim();
+  const portalKey = String(b.portalKey || '').trim();
+  if (!studentId) return res.status(400).json({ error: "Talaba ID kerak." });
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    await pool.query('DELETE FROM students WHERE id = $1 AND center_id = $2', [studentId, centerId]);
+    if (/^[a-f0-9]{64}$/.test(portalKey)) {
+      await pool.query('DELETE FROM parent_portals WHERE portal_key = $1', [portalKey]).catch(() => {});
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/center/register', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const cleanAdmin = normalizeAdminCode(req.body?.code || '');

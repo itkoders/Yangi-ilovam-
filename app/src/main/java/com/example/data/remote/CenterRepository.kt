@@ -1017,65 +1017,26 @@ class CenterRepository(
             val savedVersion = if (existingStudent == null) 1L else existingStudent.version + 1L
             val now = nowEpochSec()
 
-            neon.query(
-                """
-                INSERT INTO students (
-                    id, center_id, owner_uid, teacher_uid, member_uids, full_name, phone, parent_phone,
-                    group_id, group_name, subject, enrolled_date, monthly_fee, discount_percent,
-                    portal_login, portal_code, portal_key, version, created_at_epoch, updated_at_epoch
-                ) VALUES (
-                    \$1::text, \$2::text, \$3::text, \$4::text, \$5::jsonb, \$6::text, \$7::text, \$8::text,
-                    \$9::text, \$10::text, \$11::text, \$12::text, \$13::double precision, \$14::double precision,
-                    \$15::text, \$16::text, \$17::text, \$18::bigint, \$19::bigint, \$19::bigint
-                )
-                ON CONFLICT (id) DO UPDATE SET
-                    teacher_uid = EXCLUDED.teacher_uid,
-                    member_uids = EXCLUDED.member_uids,
-                    full_name = EXCLUDED.full_name,
-                    phone = EXCLUDED.phone,
-                    parent_phone = EXCLUDED.parent_phone,
-                    group_id = EXCLUDED.group_id,
-                    group_name = EXCLUDED.group_name,
-                    subject = EXCLUDED.subject,
-                    enrolled_date = EXCLUDED.enrolled_date,
-                    monthly_fee = EXCLUDED.monthly_fee,
-                    discount_percent = EXCLUDED.discount_percent,
-                    portal_login = EXCLUDED.portal_login,
-                    portal_code = EXCLUDED.portal_code,
-                    portal_key = EXCLUDED.portal_key,
-                    version = EXCLUDED.version,
-                    updated_at_epoch = EXCLUDED.updated_at_epoch
-                """.trimIndent(),
-                listOf(
-                    id,
-                    center.id,
-                    center.ownerUid,
-                    resolvedTeacherUid,
-                    JSONArray(resolvedMembers).toString(),
-                    fullName.trim().take(120),
-                    phone.trim().take(40),
-                    parentPhone.trim().take(40),
-                    resolvedGroupId,
-                    resolvedGroupName,
-                    resolvedSubject.take(100),
-                    enrolledDate.trim().take(32),
-                    monthlyFee.coerceAtLeast(0.0),
-                    discountPercent.coerceIn(0.0, 100.0),
-                    finalLogin,
-                    finalCode,
-                    finalPortalKey,
-                    savedVersion,
-                    now
-                )
+            PortalApi.postAdmin(
+                "/api/center/students/save",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("id", id)
+                    .put("teacherUid", resolvedTeacherUid)
+                    .put("fullName", fullName)
+                    .put("phone", phone)
+                    .put("parentPhone", parentPhone)
+                    .put("groupId", resolvedGroupId)
+                    .put("groupName", resolvedGroupName)
+                    .put("subject", resolvedSubject)
+                    .put("enrolledDate", enrolledDate)
+                    .put("monthlyFee", monthlyFee)
+                    .put("discountPercent", discountPercent)
+                    .put("portalLogin", finalLogin)
+                    .put("portalCode", finalCode)
+                    .put("version", savedVersion)
+                    .put("oldPortalKey", existingStudent?.portalKey.orEmpty())
             )
-
-            val oldKey = existingStudent?.portalKey.orEmpty()
-            if (oldKey.isNotBlank() && oldKey != finalPortalKey && oldKey.matches(Regex("^[a-f0-9]{64}$"))) {
-                try {
-                    neon.query("DELETE FROM parent_portals WHERE portal_key = \$1::text", listOf(oldKey))
-                } catch (_: Exception) {
-                }
-            }
 
             notifyCenterUpdated(center.id)
             Result.success(
@@ -1109,13 +1070,13 @@ class CenterRepository(
 
     suspend fun deleteStudent(center: TutoringCenter, studentId: String, portalKey: String = ""): Result<Unit> {
         return try {
-            neon.query("DELETE FROM students WHERE id = \$1::text AND center_id = \$2::text", listOf(studentId, center.id))
-            if (portalKey.isNotBlank() && portalKey.matches(Regex("^[a-f0-9]{64}$"))) {
-                try {
-                    neon.query("DELETE FROM parent_portals WHERE portal_key = \$1::text", listOf(portalKey))
-                } catch (_: Exception) {
-                }
-            }
+            PortalApi.postAdmin(
+                "/api/center/students/delete",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("studentId", studentId)
+                    .put("portalKey", portalKey)
+            )
             notifyCenterUpdated(center.id)
             Result.success(Unit)
         } catch (e: CancellationException) {
