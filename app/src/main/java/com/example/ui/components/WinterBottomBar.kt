@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,8 +63,10 @@ fun WinterBottomBar(
         Image(
             painter = painterResource(id = R.drawable.nav_garland),
             contentDescription = null,
-            contentScale = ContentScale.FillWidth,
-            modifier = Modifier.fillMaxWidth()
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(30.dp)
         )
         Row(
             modifier = Modifier
@@ -91,13 +95,13 @@ private fun WinterNavButton(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier.size(width = 72.dp, height = 66.dp),
+            modifier = Modifier.size(width = 64.dp, height = 56.dp),
             contentAlignment = Alignment.Center
         ) {
             if (item.selected) {
                 Box(
                     modifier = Modifier
-                        .size(width = 70.dp, height = 66.dp)
+                        .size(width = 62.dp, height = 56.dp)
                         .clip(RoundedCornerShape(22.dp))
                         .background(
                             Brush.verticalGradient(
@@ -110,14 +114,14 @@ private fun WinterNavButton(
                 painter = painterResource(id = item.icon),
                 contentDescription = item.label,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(54.dp)
+                modifier = Modifier.size(40.dp)
             )
             if (item.badgeCount > 0) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = (-6).dp, y = 4.dp)
-                        .size(22.dp)
+                        .offset(x = (-2).dp, y = 0.dp)
+                        .size(18.dp)
                         .clip(CircleShape)
                         .background(Color(0xFFE53935)),
                     contentAlignment = Alignment.Center
@@ -125,8 +129,13 @@ private fun WinterNavButton(
                     Text(
                         text = if (item.badgeCount > 9) "9+" else item.badgeCount.toString(),
                         color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
+                        style = TextStyle(
+                            fontSize = 10.sp,
+                            lineHeight = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        )
                     )
                 }
             }
