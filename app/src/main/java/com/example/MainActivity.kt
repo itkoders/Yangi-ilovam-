@@ -137,6 +137,8 @@ import com.example.ui.screens.HomeworkScreen
 import com.example.ui.screens.JournalScreen
 import com.example.ui.screens.MenuDestination
 import com.example.ui.screens.NotificationsScreen
+import com.example.ui.screens.StaffMessagesHub
+import com.example.ui.screens.staffChatIdentity
 import com.example.ui.screens.OmrScannerScreen
 import com.example.ui.screens.OnlineTestRunnerScreen
 import com.example.ui.screens.ParentPortalContent
@@ -496,6 +498,7 @@ fun AppContent(
 
                 ParentPortalHostScreen(
                     snapshot = snapshot,
+                    portalKey = portalSession.portalKey,
                     isLoading = isOnline && snapshot == null && portalError == null,
                     errorMessage = portalError,
                     isOnline = isOnline,
@@ -1187,7 +1190,8 @@ private fun AuthenticatedAppShell(
                                                     )
                                                 }
                                                 composable(BottomTab.MESSAGES.route) {
-                                                    NotificationsScreen(
+                                                    StaffMessagesHub(identity = staffChatIdentity(data), notifications = {
+                                                        NotificationsScreen(
                                                         data = data,
                                                         notificationSettings = notificationSettings,
                                                         hasSystemPermission = hasNotificationPermission,
@@ -1218,6 +1222,7 @@ private fun AuthenticatedAppShell(
                                                             }
                                                         }
                                                     )
+                                                    })
                                                 }
                                                 composable(BottomTab.REPORT.route) {
                                                     ReportsScreen(

@@ -237,6 +237,18 @@ const SCHEMA_STATEMENTS = [
     created_at_epoch BIGINT NOT NULL DEFAULT 0,
     updated_at_epoch BIGINT NOT NULL DEFAULT 0
   )`,
+  `CREATE TABLE IF NOT EXISTS chat_messages (
+    id TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    channel TEXT NOT NULL DEFAULT 'center',
+    thread_student_id TEXT NOT NULL DEFAULT '',
+    sender_kind TEXT NOT NULL DEFAULT '',
+    sender_id TEXT NOT NULL DEFAULT '',
+    sender_name TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    created_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE INDEX IF NOT EXISTS chat_messages_thread_idx ON chat_messages (center_id, channel, thread_student_id, created_at_epoch)`,
   `CREATE TABLE IF NOT EXISTS notification_records (
     id TEXT PRIMARY KEY,
     center_id TEXT NOT NULL,
@@ -1755,6 +1767,201 @@ async function resolveParent(req, res, next) {
   }
   return requireRole('PARENT')(req, res, next);
 }
+
+// ---------- Chat: o'quvchi <-> o'qituvchi/admin (direct) va markaz xonasi (center) ----------
+const CHAT_MAX_LEN = 1000;
+
+// Muallif aniqlash (mavjud ilova mexanizmi bo'yicha):
+// - o'quvchi: x-portal-key (ota-ona kabineti kaliti)
+// - admin: x-access-key (64 xonali admin kaliti) + x-center-id
+// - o'qituvchi: x-teacher-uid + x-center-id (/api/center/teacher-session bilan bir xil tekshiruv)
+async function chatAuth(req, res, next) {
+  const pk = String(req.get('x-portal-key') || '').trim();
+  if (pk) {
+    const found = await studentByPortalKey(pk).catch(() => null);
+    if (!found) return res.status(401).json({ error: "Login yoki kirish kodi noto'g'ri." });
+    req.chatUser = {
+      kind: 'PARENT',
+      id: found.student.id,
+      name: found.student.full_name || "O'quvchi",
+      centerId: found.student.center_id,
+      studentId: found.student.id,
+      teacherUid: '',
+    };
+    return next();
+  }
+  const centerId = String(req.get('x-center-id') || req.query.centerId || '').trim().slice(0, 64);
+  if (!centerId) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+  try {
+    await ensureSchema();
+    const adminKey = String(req.get('x-access-key') || '').trim();
+    if (/^[a-f0-9]{64}$/.test(adminKey)) {
+      const allowed = (await pool.query(
+        `SELECT id FROM centers WHERE id = $1 AND (
+           admin_code_hash = $2 OR EXISTS (
+             SELECT 1 FROM admin_portals WHERE admin_key = $2 AND center_id = $1 AND active = TRUE
+           ))
+         LIMIT 1`,
+        [centerId, adminKey]
+      )).rows[0];
+      if (!allowed) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+      req.chatUser = { kind: 'ADMIN', id: 'admin', name: 'Administrator', centerId, studentId: '', teacherUid: '' };
+      return next();
+    }
+    const teacherUid = String(req.get('x-teacher-uid') || '').trim().slice(0, 128);
+    if (!teacherUid) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const t = (await pool.query(
+      'SELECT * FROM teachers WHERE center_id = $1 AND teacher_uid = $2 LIMIT 1',
+      [centerId, teacherUid]
+    )).rows[0];
+    if (!t || t.active === false) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    req.chatUser = {
+      kind: 'TEACHER',
+      id: t.id,
+      name: t.full_name || "O'qituvchi",
+      centerId,
+      studentId: '',
+      teacherUid,
+    };
+    next();
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+// Faqat o'qituvchi yoki admin (o'quvchi emas).
+function chatStaffOnly(req, res, next) {
+  if (!req.chatUser || req.chatUser.kind === 'PARENT') {
+    return res.status(403).json({ error: "Bu amal faqat o'qituvchi yoki admin uchun." });
+  }
+  next();
+}
+
+// Qaysi suhbatga kirish mumkinligini tekshiradi. Qaytaradi: { ok, student? } yoki { ok:false, status, error }.
+async function chatCheckAccess(user, channel, studentId) {
+  if (channel === 'center') return { ok: true };
+  if (channel !== 'direct') return { ok: false, status: 400, error: "Kanal noto'g'ri." };
+  const targetId = user.kind === 'PARENT' ? user.studentId : String(studentId || '').trim();
+  if (!targetId) return { ok: false, status: 400, error: "O'quvchi tanlanmagan." };
+  const st = (await pool.query('SELECT * FROM students WHERE id = $1 AND center_id = $2 LIMIT 1', [targetId, user.centerId])).rows[0];
+  if (!st) return { ok: false, status: 404, error: "O'quvchi topilmadi." };
+  if (user.kind === 'PARENT') return { ok: true, student: st };
+  if (user.kind === 'ADMIN') return { ok: true, student: st };
+  if (user.kind === 'TEACHER' && st.teacher_uid && st.teacher_uid === user.teacherUid) return { ok: true, student: st };
+  return { ok: false, status: 403, error: "Bu o'quvchi bilan yozishish ruxsat etilmagan." };
+}
+
+function chatRowToJson(r, user) {
+  return {
+    mine: !!user && r.sender_kind === user.kind && r.sender_id === user.id,
+    id: r.id,
+    channel: r.channel,
+    studentId: r.thread_student_id,
+    senderKind: r.sender_kind,
+    senderId: r.sender_id,
+    senderName: r.sender_name,
+    body: r.body,
+    createdAtEpoch: Number(r.created_at_epoch || 0),
+  };
+}
+
+function chatNormalizeBody(raw) {
+  const text = String(raw || '').replace(/\r/g, '').trim();
+  if (!text) return { error: "Xabar bo'sh bo'lmasin." };
+  if (text.length > CHAT_MAX_LEN) return { error: `Xabar ${CHAT_MAX_LEN} belgidan oshmasin.` };
+  return { text };
+}
+
+// Oxirgi xabarlar (eng eskisidan yangisigacha).
+app.get('/api/chat/messages', chatAuth, async (req, res) => {
+  try {
+    await ensureSchema();
+    const user = req.chatUser;
+    const channel = String(req.query.channel || 'center');
+    const access = await chatCheckAccess(user, channel, req.query.studentId);
+    if (!access.ok) return res.status(access.status).json({ error: access.error });
+    const threadId = channel === 'direct' ? (user.kind === 'PARENT' ? user.studentId : String(req.query.studentId || '')) : '';
+    const sinceEpoch = Number(req.query.since || 0) || 0;
+    const rows = (await pool.query(
+      `SELECT * FROM chat_messages
+       WHERE center_id = $1 AND channel = $2 AND thread_student_id = $3 AND created_at_epoch > $4
+       ORDER BY created_at_epoch DESC LIMIT 100`,
+      [user.centerId, channel, threadId, sinceEpoch]
+    )).rows;
+    res.json({ messages: rows.reverse().map((r) => chatRowToJson(r, user)) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Xabar yuborish.
+app.post('/api/chat/messages', chatAuth, async (req, res) => {
+  try {
+    await ensureSchema();
+    const user = req.chatUser;
+    const channel = String(req.body?.channel || 'center');
+    const access = await chatCheckAccess(user, channel, req.body?.studentId);
+    if (!access.ok) return res.status(access.status).json({ error: access.error });
+    const body = chatNormalizeBody(req.body?.body);
+    if (body.error) return res.status(400).json({ error: body.error });
+    const threadId = channel === 'direct' ? (user.kind === 'PARENT' ? user.studentId : String(req.body.studentId || '')) : '';
+    const id = `msg_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
+    const now = Date.now();
+    await pool.query(
+      `INSERT INTO chat_messages (id, center_id, channel, thread_student_id, sender_kind, sender_id, sender_name, body, created_at_epoch)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [id, user.centerId, channel, threadId, user.kind, user.id, user.name.slice(0, 120), body.text, now]
+    );
+    res.status(201).json({ message: chatRowToJson({ id, channel, thread_student_id: threadId, sender_kind: user.kind, sender_id: user.id, sender_name: user.name, body: body.text, created_at_epoch: now }, user) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// O'qituvchi/admin uchun: o'z o'quvchilari ro'yxati (admin uchun markazning hammasi).
+app.get('/api/chat/students', chatAuth, chatStaffOnly, async (req, res) => {
+  try {
+    await ensureSchema();
+    const u = req.chatUser;
+    const isTeacher = u.kind === 'TEACHER';
+    if (isTeacher && !u.teacherUid) return res.json({ students: [] });
+    const rows = (await pool.query(
+      `SELECT id, full_name, teacher_uid FROM students
+       WHERE center_id = $1 AND ($2::boolean = FALSE OR teacher_uid = $3)
+       ORDER BY full_name ASC`,
+      [u.centerId, isTeacher, u.teacherUid]
+    )).rows;
+    res.json({ students: rows.map((r) => ({ id: r.id, fullName: r.full_name })) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/chat/broadcast', chatAuth, chatStaffOnly, async (req, res) => {
+  try {
+    await ensureSchema();
+    const u = req.chatUser;
+    const body = chatNormalizeBody(req.body?.body);
+    if (body.error) return res.status(400).json({ error: body.error });
+    const isTeacher = u.kind === 'TEACHER';
+    const students = (await pool.query(
+      `SELECT id FROM students WHERE center_id = $1 AND ($2::boolean = FALSE OR teacher_uid = $3)`,
+      [u.centerId, isTeacher, u.teacherUid]
+    )).rows;
+    const now = Date.now();
+    for (let i = 0; i < students.length; i++) {
+      const id = `msg_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
+      await pool.query(
+        `INSERT INTO chat_messages (id, center_id, channel, thread_student_id, sender_kind, sender_id, sender_name, body, created_at_epoch)
+         VALUES ($1,$2,'direct',$3,$4,$5,$6,$7,$8)`,
+        [id, u.centerId, students[i].id, u.kind, u.id, u.name.slice(0, 120), body.text, now + i]
+      );
+    }
+    res.status(201).json({ sent: students.length });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 app.get('/api/parent/tests-key', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });

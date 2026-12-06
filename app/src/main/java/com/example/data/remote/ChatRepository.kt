@@ -1,0 +1,133 @@
+package com.example.data.remote
+
+import kotlinx.coroutines.CancellationException
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class ChatMessage(
+    val id: String,
+    val channel: String,
+    val studentId: String,
+    val senderKind: String,
+    val senderName: String,
+    val body: String,
+    val createdAtEpoch: Long,
+    val mine: Boolean
+)
+
+data class ChatStudent(val id: String, val fullName: String)
+
+/**
+ * Kim yozayotgani. Ota-ona: portal kaliti. Admin: admin kaliti (accessKey).
+ * Ustoz: ustoz UID'i (teacherUid). Markaz ID'si har doim kerak (ota-ona uchun server kalitdan oladi).
+ */
+data class ChatIdentity(
+    val centerId: String = "",
+    val portalKey: String = "",
+    val accessKey: String = "",
+    val teacherUid: String = ""
+) {
+    val isParent: Boolean get() = portalKey.isNotBlank()
+
+    fun headers(): Map<String, String> =
+        if (isParent) {
+            mapOf("x-portal-key" to portalKey)
+        } else {
+            val map = linkedMapOf("x-center-id" to centerId)
+            if (accessKey.isNotBlank()) map["x-access-key"] = accessKey else map["x-teacher-uid"] = teacherUid
+            map
+        }
+}
+
+object ChatRepository {
+    const val CHANNEL_CENTER = "center"
+    const val CHANNEL_DIRECT = "direct"
+    const val MAX_LEN = 1000
+
+    private fun JSONObject.toChatMessage() = ChatMessage(
+        id = optString("id"),
+        channel = optString("channel"),
+        studentId = optString("studentId"),
+        senderKind = optString("senderKind"),
+        senderName = optString("senderName"),
+        body = optString("body"),
+        createdAtEpoch = optLong("createdAtEpoch"),
+        mine = optBoolean("mine", false)
+    )
+
+    suspend fun fetchMessages(
+        identity: ChatIdentity,
+        channel: String,
+        studentId: String = ""
+    ): Result<List<ChatMessage>> = try {
+        val query = buildMap {
+            put("channel", channel)
+            if (studentId.isNotBlank()) put("studentId", studentId)
+        }
+        val reply = PortalApi.getWithHeaders("/api/chat/messages", identity.headers(), query)
+        val arr = reply.optJSONArray("messages") ?: JSONArray()
+        Result.success(List(arr.length()) { i -> arr.getJSONObject(i).toChatMessage() })
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun send(
+        identity: ChatIdentity,
+        channel: String,
+        studentId: String,
+        text: String
+    ): Result<ChatMessage> {
+        val clean = text.trim()
+        if (clean.isEmpty()) return Result.failure(IllegalArgumentException("Xabar bo'sh bo'lmasin."))
+        if (clean.length > MAX_LEN) return Result.failure(IllegalArgumentException("Xabar $MAX_LEN belgidan oshmasin."))
+        return try {
+            val body = JSONObject().put("channel", channel).put("body", clean)
+            if (studentId.isNotBlank()) body.put("studentId", studentId)
+            val reply = PortalApi.postWithHeaders("/api/chat/messages", identity.headers(), body)
+            val msg = reply.optJSONObject("message")
+                ?: return Result.failure(IllegalStateException("Xabar yuborilmadi."))
+            Result.success(msg.toChatMessage())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /** Ustoz/admin: o'quvchilar ro'yxati (ustoz uchun faqat o'zining o'quvchilari). */
+    suspend fun fetchStudents(identity: ChatIdentity): Result<List<ChatStudent>> = try {
+        val reply = PortalApi.getWithHeaders("/api/chat/students", identity.headers())
+        val arr = reply.optJSONArray("students") ?: JSONArray()
+        Result.success(
+            List(arr.length()) { i ->
+                val o = arr.getJSONObject(i)
+                ChatStudent(id = o.optString("id"), fullName = o.optString("fullName"))
+            }
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    /** Ustoz/admin: bitta xabarni o'quvchilarning hammasiga yuboradi. Qaytaradi: yuborilganlar soni. */
+    suspend fun broadcast(identity: ChatIdentity, text: String): Result<Int> {
+        val clean = text.trim()
+        if (clean.isEmpty()) return Result.failure(IllegalArgumentException("Xabar bo'sh bo'lmasin."))
+        if (clean.length > MAX_LEN) return Result.failure(IllegalArgumentException("Xabar $MAX_LEN belgidan oshmasin."))
+        return try {
+            val reply = PortalApi.postWithHeaders(
+                "/api/chat/broadcast",
+                identity.headers(),
+                JSONObject().put("body", clean)
+            )
+            Result.success(reply.optInt("sent", 0))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+}

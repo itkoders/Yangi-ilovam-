@@ -3,6 +3,7 @@ package com.example.data.remote
 import com.example.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -168,6 +169,50 @@ object PortalApi {
             json
         }
     }
+
+    /** Chat uchun GET: kerakli sarlavhalar va so'rov parametrlari bilan. */
+    suspend fun getWithHeaders(
+        path: String,
+        headers: Map<String, String>,
+        params: Map<String, String> = emptyMap()
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val url = (baseUrl() + path).toHttpUrl().newBuilder().apply {
+            params.forEach { (k, v) -> addQueryParameter(k, v) }
+        }.build()
+        val builder = Request.Builder().url(url).get()
+        headers.forEach { (k, v) -> builder.header(k, v) }
+        executeJson(builder.build())
+    }
+
+    /** Chat uchun POST: kerakli sarlavhalar bilan. */
+    suspend fun postWithHeaders(
+        path: String,
+        headers: Map<String, String>,
+        body: JSONObject
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val builder = Request.Builder()
+            .url(baseUrl() + path)
+            .post(body.toString().toRequestBody(jsonType))
+        headers.forEach { (k, v) -> builder.header(k, v) }
+        executeJson(builder.build())
+    }
+
+    private fun executeJson(request: Request): JSONObject =
+        client.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            val json = try {
+                JSONObject(text)
+            } catch (_: Exception) {
+                JSONObject()
+            }
+            if (!response.isSuccessful) {
+                throw PortalHttpException(
+                    response.code,
+                    json.optString("error").ifBlank { "Portal xatosi: HTTP ${response.code}" }
+                )
+            }
+            json
+        }
 
     /** Super Admin sessiya tokeni (serverda 12 soatga beriladi). */
     @Volatile

@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import com.example.data.remote.ChatIdentity
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.AssignmentTurnedIn
@@ -182,6 +183,7 @@ private data class PortalAlertEntry(
 
 @Composable
 fun ParentPortalHostScreen(
+    portalKey: String = "",
     snapshot: ParentPortalSnapshot?,
     isLoading: Boolean,
     errorMessage: String?,
@@ -372,6 +374,7 @@ fun ParentPortalHostScreen(
                     else -> {
                         ParentPortalContent(
                             snapshot = snapshot,
+                            portalKey = portalKey,
                             isPreviewMode = false,
                             availableTests = availableTests,
                             isLoadingTests = isLoadingTests,
@@ -409,6 +412,7 @@ fun ParentPortalHostScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ParentPortalContent(
+    portalKey: String = "",
     snapshot: ParentPortalSnapshot,
     isPreviewMode: Boolean = false,
     availableTests: List<PortalAvailableTest> = emptyList(),
@@ -475,6 +479,22 @@ fun ParentPortalContent(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (selectedTab == 4 && portalKey.isNotBlank()) {
+            item {
+                Text(
+                    text = "Ustoz va markaz bilan chat",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(8.dp))
+                ChatPanel(
+                    identity = ChatIdentity(portalKey = portalKey),
+                    isStaff = false,
+                    modifier = Modifier.height(460.dp)
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+        }
         if (selectedTab == 0) {
         // 1. Hero Student Card with Gauge & Achievement Badge
         item {
