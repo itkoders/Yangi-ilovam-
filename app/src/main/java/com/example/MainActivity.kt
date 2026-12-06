@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
@@ -177,7 +178,7 @@ enum class BottomTab(
     PROFILE("tab_profile", "Profil", Icons.Default.Person),
     RANKING("tab_ranking", "Reyting", Icons.Default.EmojiEvents),
     MESSAGES("tab_messages", "Xabarlar", Icons.Default.Notifications),
-    CHAT("tab_chat", "Chat", Icons.Default.Email),
+    CHAT("tab_chat", "Chat", Icons.AutoMirrored.Filled.Send),
     REPORT("tab_report", "Hisobot", Icons.Default.Assessment)
 }
 
