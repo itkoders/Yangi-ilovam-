@@ -58,7 +58,7 @@ import com.example.ui.theme.SecondarySky
 import com.example.ui.theme.isAppDarkTheme
 
 /** Asosiy tugma rangi (ko'k o'rniga yumshoqroq indigo). */
-private val PrimaryButtonColor = Color(0xFF4F46E5)
+private val PrimaryButtonColor = Color(0xFF1E5BE0)
 
 /**
  * Standardized primary CTA button across the entire app (52dp height, 16dp squircle corners,
@@ -87,7 +87,7 @@ fun ModernPrimaryButton(
     val shape = RoundedCornerShape(16.dp)
     val effectiveEnabled = enabled && !isLoading
 
-    // Asosiy rang: yaxlit indigo (gradient va qatlamli fon olib tashlandi — matn orqasida dog' chiqarardi)
+    // Asosiy rang: yaxlit qirollik ko'k (mockup) (gradient va qatlamli fon olib tashlandi — matn orqasida dog' chiqarardi)
     val useBrandColor = effectiveEnabled && containerColor == PrimaryBlue
     val fillColor = if (useBrandColor) PrimaryButtonColor else containerColor
 
