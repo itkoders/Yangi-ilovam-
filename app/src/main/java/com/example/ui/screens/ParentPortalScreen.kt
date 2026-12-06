@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -1447,8 +1448,12 @@ private fun PortalOnlineTestRunner(
                                     .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(
-                                        if (isSelected) PrimaryContainerBlue.copy(alpha = 0.55f)
+                                        if (isSelected) PrimaryBlue.copy(alpha = 0.14f)
                                         else Color.Transparent
+                                    )
+                                    .then(
+                                        if (isSelected) Modifier.border(1.5.dp, PrimaryBlue, RoundedCornerShape(10.dp))
+                                        else Modifier
                                     )
                                     .selectable(
                                         selected = isSelected,
