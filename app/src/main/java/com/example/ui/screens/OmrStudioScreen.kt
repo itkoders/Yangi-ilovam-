@@ -867,6 +867,40 @@ fun OmrScannerScreen(
                 }
             }
 
+            // Noaniq savollar va rasm ogohlantirishlari
+            item {
+                val uncertainTotal = scanResult.detections.count { it.uncertain }
+                val warnings = scanResult.qualityWarningsUz
+                if (uncertainTotal > 0 || warnings.isNotEmpty()) {
+                    Card(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = WarningContainer.copy(alpha = 0.35f)),
+                        border = BorderStroke(1.dp, WarningAmber),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (uncertainTotal > 0) {
+                                Text(
+                                    text = "⚠️ $uncertainTotal ta savol noaniq. Skaner javobni o'zi tanlamadi — har birini o'zingiz tanlang yoki bo'sh qoldiring.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            warnings.forEach { w ->
+                                Text(text = w, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (warnings.isNotEmpty()) {
+                                Text(
+                                    text = "Ogohlantirish bo'lsa, rasmni qayta olish natijani yaxshilaydi.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Interactive EvalBee Color-Coded Answer Verification List
             items(scanResult.detections, key = { it.questionIndex }) { d ->
                 val expectedKey = effectiveClosedQuestions.getOrNull(d.questionIndex - 1)?.correctOption?.trim()?.uppercase().orEmpty()
@@ -917,6 +951,14 @@ fun OmrScannerScreen(
                                     else -> ErrorRed
                                 }
                             )
+                            if (d.uncertain && isBlank) {
+                                Text(
+                                    text = "Noaniq: ${d.reasonUz}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = WarningAmber,
+                                    maxLines = 3
+                                )
+                            }
                         }
 
                         Row(
@@ -1051,6 +1093,9 @@ fun OmrScannerScreen(
                     }
                 }
                 val uncertainIndices = scanResult.detections.filter { it.uncertain }.map { it.questionIndex }
+                val unresolvedCount = scanResult.detections.count {
+                    it.uncertain && editedClosedAnswers[it.questionIndex].isNullOrBlank()
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1091,7 +1136,7 @@ fun OmrScannerScreen(
                     )
 
                     ModernPrimaryButton(
-                        text = "Tasdiqlash va saqlash",
+                        text = if (unresolvedCount > 0) "Saqlash ($unresolvedCount noaniq bo'sh)" else "Tasdiqlash va saqlash",
                         icon = Icons.Default.CheckCircle,
                         onClick = {
                             val attemptKey = MainViewModel.newAttemptKey()

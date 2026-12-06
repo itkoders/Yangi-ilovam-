@@ -231,6 +231,7 @@ object OmrProcessor {
     ): OmrScanResult {
         val safeQuestions = questionCount.coerceIn(1, 60)
         val safeOptCount = optionCount.coerceIn(4, 5)
+        val qualityWarnings = imageQualityWarnings(gray, scaledWidth, scaledHeight)
         val quad = detectCornerQuad(gray, scaledWidth, scaledHeight)
         // Blankaning 4 burchagi aniq topilmasa, javoblarni TAXMIN QILMAYMIZ:
         // hamma savol "noaniq" deb belgilanadi va foydalanuvchiga sabab ko'rsatiladi.
@@ -247,10 +248,11 @@ object OmrProcessor {
             return OmrScanResult(
                 detections = unknown,
                 uncertainCount = safeQuestions,
-                previewSummaryUz = "Blanka to'liq topilmadi. Rasmni to'g'ri, tekis va 4 burchagi ko'rinadigan qilib, yorug' joyda qayta oling.",
+                previewSummaryUz = (listOf("Blanka to'liq topilmadi. Rasmni to'g'ri, tekis va 4 burchagi ko'rinadigan qilib, yorug' joyda qayta oling.") + qualityWarnings).joinToString(" "),
                 optionCount = safeOptCount,
                 imageWidth = scaledWidth,
-                imageHeight = scaledHeight
+                imageHeight = scaledHeight,
+                qualityWarningsUz = qualityWarnings
             )
         }
         val homography = SheetHomography.fromQuad(quad.tl, quad.tr, quad.bl, quad.br)
@@ -359,9 +361,9 @@ object OmrProcessor {
                     "Belgi aniqlanmadi (bo'sh yoki xira)"
                 )
                 top2 != null && top2.value >= doubleMarkMinNet && (top1.value - top2.value) < ambiguityMargin -> Triple(
-                    top1.key,
+                    null,
                     true,
-                    "Ikki variant belgilangan (${top1.key}/${top2.key})"
+                    "Ikki variant belgilangan (${top1.key}/${top2.key}) — o'zingiz tanlang"
                 )
                 else -> Triple(
                     top1.key,
@@ -392,11 +394,12 @@ object OmrProcessor {
         } else {
             "Burchak belgilarini tekshiring (${quad.lockedCorners}/4)"
         }
-        val summary = if (uncertainCount == 0) {
-            "Barcha $safeQuestions ta yopiq savol (${normLayout.optionLabels.joinToString("/")}) 100% aniqlikda o'qildi • $lockBadge."
+        val baseSummary = if (uncertainCount == 0) {
+            "Barcha $safeQuestions ta yopiq savol aniq o'qildi (${normLayout.optionLabels.joinToString("/")}) • $lockBadge."
         } else {
-            "$safeQuestions ta savoldan $uncertainCount tasida noaniq belgi topildi • $lockBadge."
+            "$safeQuestions ta savoldan $uncertainCount tasi noaniq: javobni o'zingiz tanlang yoki bo'sh qoldiring • $lockBadge."
         }
+        val summary = (listOf(baseSummary) + qualityWarnings).joinToString(" ")
 
         val minX = min(quad.tl.x, quad.bl.x) / scaledWidth.toFloat()
         val maxX = max(quad.tr.x, quad.br.x) / scaledWidth.toFloat()
@@ -425,8 +428,36 @@ object OmrProcessor {
                 perspectiveDetected = quad.allFourValid
             ),
             imageWidth = scaledWidth,
-            imageHeight = scaledHeight
+            imageHeight = scaledHeight,
+            qualityWarningsUz = qualityWarnings
         )
+    }
+
+    /**
+     * Rasm sifatini oldindan tekshiradi: juda qorong'i, juda yorug' yoki xira bo'lsa ogohlantiradi.
+     * Javoblarga ta'sir qilmaydi, faqat foydalanuvchini qayta suratga olishga undaydi.
+     */
+    internal fun imageQualityWarnings(gray: FloatArray, w: Int, h: Int): List<String> {
+        if (w < 3 || h < 3 || gray.size < w * h) return emptyList()
+        var sum = 0.0
+        var grad = 0.0
+        for (y in 0 until h) {
+            val row = y * w
+            for (x in 0 until w) {
+                val v = gray[row + x]
+                sum += v
+                if (x + 1 < w) grad += kotlin.math.abs(gray[row + x + 1] - v)
+                if (y + 1 < h) grad += kotlin.math.abs(gray[row + w + x] - v)
+            }
+        }
+        val n = (w * h).toDouble()
+        val mean = (sum / n).toFloat()
+        val sharpness = (grad / (2.0 * n)).toFloat()
+        val warnings = ArrayList<String>(2)
+        if (mean < 60f) warnings += "⚠️ Rasm juda qorong'i — yorug'roq joyda qayta oling."
+        if (mean > 235f) warnings += "⚠️ Rasm juda yorug' (yorqinlik/soya) — soyasiz oling."
+        if (sharpness < 1.2f) warnings += "⚠️ Rasm xira — fokusni sozlab qayta oling."
+        return warnings
     }
 
     /**

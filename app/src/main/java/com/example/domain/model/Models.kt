@@ -636,7 +636,8 @@ data class OmrScanResult(
     val optionCount: Int = 4,
     val sheetBounds: OmrNormalizedBounds = OmrNormalizedBounds(),
     val imageWidth: Int = 0,
-    val imageHeight: Int = 0
+    val imageHeight: Int = 0,
+    val qualityWarningsUz: List<String> = emptyList()
 )
 
 data class CenterGlobalOverview(
