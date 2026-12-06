@@ -1,5 +1,12 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,6 +25,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.runtime.remember
+import kotlin.math.sin
+import kotlin.random.Random
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -43,6 +56,25 @@ fun NightSkyBackground(
         onSurface = Color.White,
         onSurfaceVariant = Color(0xFFD6E4FF),
         outline = Color(0xFF8FB4F0)
+    )
+    val snowParticles = remember {
+        val rnd = Random(21)
+        List(55) {
+            SnowParticle(
+                x = rnd.nextFloat(),
+                y0 = rnd.nextFloat(),
+                r = 1f + rnd.nextFloat() * 2.2f,
+                speed = if (rnd.nextBoolean()) 1 else 2,
+                phase = rnd.nextFloat() * 6.28f
+            )
+        }
+    }
+    val infinite = rememberInfiniteTransition(label = "night_snow")
+    val snowT by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Restart),
+        label = "night_snow_t"
     )
     MaterialTheme(colorScheme = nightScheme) {
         Box(
@@ -80,6 +112,17 @@ fun NightSkyBackground(
                     }
                 }
         ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                snowParticles.forEach { p ->
+                    val y = ((p.y0 + snowT * p.speed) % 1f) * size.height
+                    val x = (p.x + sin(snowT * 6.2832f + p.phase) * 0.02f) * size.width
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.45f + 0.4f * sin(p.phase + snowT * 9f).let { if (it < 0f) -it else it }),
+                        radius = p.r.dp.toPx(),
+                        center = Offset(x, y)
+                    )
+                }
+            }
             Image(
                 painter = painterResource(id = R.drawable.auth_fir_tl),
                 contentDescription = null,
@@ -146,4 +189,30 @@ fun GlassCard(
             .padding(16.dp),
         content = content
     )
+}
+
+private data class SnowParticle(
+    val x: Float,
+    val y0: Float,
+    val r: Float,
+    val speed: Int,
+    val phase: Float
+)
+
+/**
+ * Karta tepasiga oq qor qopqog'i chizadi (mockupdagidek).
+ */
+fun Modifier.snowCap(): Modifier = this.drawWithContent {
+    drawContent()
+    val capH = 8.dp.toPx()
+    val blobs = listOf(0.18f to 0.22f, 0.42f to 0.30f, 0.70f to 0.24f, 0.90f to 0.14f)
+    blobs.forEach { (cx, wFrac) ->
+        val w = size.width * wFrac
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.95f),
+            topLeft = Offset(size.width * cx - w / 2f, -capH / 2f),
+            size = Size(w, capH * 2f),
+            cornerRadius = CornerRadius(capH * 2f)
+        )
+    }
 }

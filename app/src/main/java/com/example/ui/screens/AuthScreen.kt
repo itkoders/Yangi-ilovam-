@@ -67,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -88,6 +89,7 @@ import com.example.ui.components.ModernPrimaryButton
 import com.example.ui.components.ThemeSwitcherButton
 import com.example.ui.components.NightSkyBackground
 import com.example.ui.components.GlassCard
+import com.example.ui.components.snowCap
 import com.example.ui.components.softNeumorphic
 import com.example.ui.theme.ErrorContainer
 import com.example.ui.theme.ErrorRed
@@ -1007,12 +1009,18 @@ private fun AuthRoleSelectorCard(
                 scaleX = scale
                 scaleY = scale
             }
-            .softNeumorphic(cornerRadius = 18.dp, pressed = pressed, accentGlow = accent)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(
-                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
-                else Color.Transparent
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.08f))
+                )
             )
+            .border(
+                1.dp,
+                if (selected) Color(0xFF6CB2FF) else Color.White.copy(alpha = 0.35f),
+                RoundedCornerShape(22.dp)
+            )
+            .snowCap()
             .clickable(
                 interactionSource = interactionSource,
                 indication = androidx.compose.foundation.LocalIndication.current,
