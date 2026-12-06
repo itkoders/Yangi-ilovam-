@@ -153,6 +153,8 @@ import com.example.ui.screens.TestsScreen
 import com.example.ui.theme.TalimNazoratiTheme
 import com.example.ui.theme.AppBackground
 import com.example.ui.theme.PrimaryBlue
+import com.example.ui.components.WinterBottomBar
+import com.example.ui.components.WinterNavItem
 import com.example.ui.components.AppLaunchGate
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.SessionData
@@ -174,6 +176,14 @@ enum class BottomTab(
     RANKING("tab_ranking", "Reyting", Icons.Default.EmojiEvents),
     MESSAGES("tab_messages", "Xabarlar", Icons.Default.Notifications),
     REPORT("tab_report", "Hisobot", Icons.Default.Assessment)
+}
+
+private fun BottomTab.navIconRes(): Int = when (this) {
+    BottomTab.HOME -> R.drawable.nav_icon_home
+    BottomTab.PROFILE -> R.drawable.nav_icon_profile
+    BottomTab.RANKING -> R.drawable.nav_icon_trophy
+    BottomTab.MESSAGES -> R.drawable.nav_icon_bell
+    BottomTab.REPORT -> R.drawable.nav_icon_chart
 }
 
 class MainActivity : ComponentActivity() {
@@ -817,51 +827,17 @@ private fun AuthenticatedAppShell(
                 },
                 bottomBar = {
                     if (!useRail && activeOnlineTest == null) {
-                        Column {
-                            HorizontalDivider(
-                                thickness = 1.dp,
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-                            )
-                            NavigationBar(
-                                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                tonalElevation = 0.dp
-                            ) {
-                                BottomTab.entries.forEach { tab ->
-                                    val selected = currentRoute == tab.route
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        onClick = { navigateBottomTab(tab) },
-                                        colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = Color.White,
-                                            selectedTextColor = PrimaryBlue,
-                                            indicatorColor = PrimaryBlue,
-                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                        ),
-                                        icon = {
-                                            if (tab == BottomTab.MESSAGES && unreadCount > 0) {
-                                                BadgedBox(badge = { Badge { Text(unreadCount.toString()) } }) {
-                                                    Icon(tab.icon, contentDescription = tab.labelUz)
-                                                }
-                                            } else {
-                                                Icon(tab.icon, contentDescription = tab.labelUz)
-                                            }
-                                        },
-                                        label = {
-                                            Text(
-                                                text = tab.labelUz,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        },
-                                        modifier = Modifier.testTag("bottom_${tab.route}")
-                                    )
-                                }
+                        WinterBottomBar(
+                            items = BottomTab.entries.map { tab ->
+                                WinterNavItem(
+                                    label = tab.labelUz,
+                                    icon = tab.navIconRes(),
+                                    selected = currentRoute == tab.route,
+                                    badgeCount = if (tab == BottomTab.MESSAGES) unreadCount else 0,
+                                    onClick = { navigateBottomTab(tab) }
+                                )
                             }
-                        }
+                        )
                     }
                 }
             ) { innerPadding ->
