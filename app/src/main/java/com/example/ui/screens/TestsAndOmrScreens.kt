@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import com.example.R
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -196,6 +200,17 @@ fun TestsScreen(
             if (lastAttempt != null) {
                 item {
                     CleanCard(modifier = Modifier.fillMaxWidth()) {
+                        if (lastAttempt.percentage >= 80.0) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ill_trophy_scene),
+                                contentDescription = "A'lo natija",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(120.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                            )
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
