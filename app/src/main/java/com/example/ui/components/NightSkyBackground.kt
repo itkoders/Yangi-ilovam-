@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import kotlin.math.sin
 import kotlin.random.Random
@@ -115,9 +116,9 @@ fun NightSkyBackground(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 snowParticles.forEach { p ->
                     val y = ((p.y0 + snowT * p.speed) % 1f) * size.height
-                    val x = (p.x + sin(snowT * 6.2832f + p.phase) * 0.02f) * size.width
+                    val x = (p.x + fsin(snowT * 6.2832f + p.phase) * 0.02f) * size.width
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.45f + 0.4f * sin(p.phase + snowT * 9f).let { if (it < 0f) -it else it }),
+                        color = Color.White.copy(alpha = 0.45f + 0.4f * fsin(p.phase + snowT * 9f).let { if (it < 0f) -it else it }),
                         radius = p.r.dp.toPx(),
                         center = Offset(x, y)
                     )
@@ -216,3 +217,5 @@ fun Modifier.snowCap(): Modifier = this.drawWithContent {
         )
     }
 }
+
+private fun fsin(x: Float): Float = sin(x.toDouble()).toFloat()
