@@ -1735,6 +1735,27 @@ app.get('/api/parent/snapshot-key', async (req, res) => {
   }
 });
 
+// Ota-ona ko'radigan test: to'g'ri javob (correctOption) olib tashlanadi
+function stripCorrectAnswers(test) {
+  const qs = sanitizeJsonList(test.questions_json).map((q) => {
+    const { correctOption, ...rest } = q || {};
+    return rest;
+  });
+  return { ...test, questions_json: qs };
+}
+
+// Ota-ona uchun auth: x-portal-key sarlavhasi yoki PARENT JWT
+async function resolveParent(req, res, next) {
+  const pk = String(req.get('x-portal-key') || '').trim();
+  if (pk) {
+    const found = await studentByPortalKey(pk).catch(() => null);
+    if (!found) return res.status(401).json({ error: "Login yoki kirish kodi noto'g'ri." });
+    req.auth = { portalKey: pk, centerId: found.student.center_id, studentId: found.student.id };
+    return next();
+  }
+  return requireRole('PARENT')(req, res, next);
+}
+
 app.get('/api/parent/tests-key', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const portalKey = String(req.get('x-portal-key') || '').trim();
@@ -1749,7 +1770,7 @@ app.get('/api/parent/tests-key', async (req, res) => {
       [center.id, student.id]
     )).rows;
     const { portal_code, portal_key, ...studentSafe } = student;
-    res.json({ student: studentSafe, center: publicCenter(center), tests, attempts });
+    res.json({ student: studentSafe, center: publicCenter(center), tests: tests.map(stripCorrectAnswers), attempts });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2195,23 +2216,6 @@ app.post('/api/parent/login', async (req, res) => {
 
     const studentId = snap?.student_id || stu?.id;
     const groupId = stu?.group_id || '';
-    const testsRes = await pool.query('SELECT * FROM assessment_tests WHERE center_id = $1 ORDER BY created_at_epoch DESC', [centerId]);
-    const attemptsRes = await pool.query('SELECT * FROM test_attempts WHERE center_id = $1 AND student_id = $2 ORDER BY submitted_at_epoch DESC', [centerId, studentId]);
-
-    const eligibleTests = testsRes.rows
-      .filter((t) => Number(t.question_count || 0) > 0 && (!t.group_id || t.group_id.toUpperCase() === 'ALL' || t.group_id === groupId))
-      .map((t) => ({
-        id: t.id,
-        title: t.title,
-        subject: t.subject,
-        durationMinutes: Number(t.duration_minutes || 30),
-        availabilityMode: String(t.availability_mode || 'DOIMIY').toUpperCase() === 'CHEGARALANGAN' ? 'CHEGARALANGAN' : 'DOIMIY',
-        windowStartEpoch: Number(t.window_start_epoch || 0),
-        windowEndEpoch: Number(t.window_end_epoch || 0),
-        questions: sanitizeJsonList(t.questions_json),
-        latestAttempt: attemptsRes.rows.find((a) => a.test_id === t.id) || null
-      }));
-
     const token = signToken({ role: 'PARENT', portalKey, centerId, studentId });
     // Ilova uchun to'liq snapshot: parent_portals qatori bo'lmasa, talaba va markaz ma'lumotidan yasaladi.
     const snapshotOut = snap || {
@@ -2226,13 +2230,13 @@ app.post('/api/parent/login', async (req, res) => {
       portal_login: stu?.portal_login || '',
       parent_portal_enabled: cRow ? cRow.parent_portal_enabled !== false : true
     };
-    res.json({ token, snapshot: snapshotOut, student: stu || null, tests: eligibleTests });
+    res.json({ token, snapshot: snapshotOut });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/parent/submit-test', requireRole('PARENT'), async (req, res) => {
+app.post('/api/parent/submit-test', resolveParent, async (req, res) => {
   try {
     await ensureSchema();
     const { portalKey, centerId, studentId } = req.auth;

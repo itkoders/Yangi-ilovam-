@@ -1565,158 +1565,48 @@ class CenterRepository(
         }
     }
 
+    /**
+     * Ota-ona test topshiradi. Ball va Rasch hisobi serverda hisoblanadi (javoblar ilovaga yuborilmaydi).
+     * Server o'quvchining o'z ballarini va ota-ona snapshot'ini yangilaydi.
+     */
     suspend fun submitParentPortalTestAttempt(
         portalKey: String,
         test: AssessmentTest,
         answers: List<String>,
         attemptKey: String
     ): Result<TestAttempt> {
+        if (!portalKey.matches(Regex("^[a-f0-9]{64}$"))) {
+            return Result.failure(IllegalStateException("Ota-ona kabineti topilmadi."))
+        }
         return try {
-            val portalRow = neon.query(
-                "SELECT * FROM parent_portals WHERE portal_key = \$1::text LIMIT 1",
-                listOf(portalKey)
-            ).rows.firstOrNull()?.toParentPortalSnapshot()
-
-            val fallbackStudentRow = if (portalRow == null) {
-                neon.query("SELECT * FROM students WHERE portal_key = \$1::text LIMIT 1", listOf(portalKey))
-                    .rows.firstOrNull()
-            } else null
-
-            val resolvedCenterId = portalRow?.centerId
-                ?: fallbackStudentRow?.colStr("center_id")
-                ?: return Result.failure(IllegalStateException("Ota-ona kabineti topilmadi."))
-            val resolvedStudentId = portalRow?.studentId
-                ?: fallbackStudentRow?.colStr("id")
-                ?: return Result.failure(IllegalStateException("O'quvchi topilmadi."))
-
-            if (portalRow != null && !portalRow.parentPortalEnabled) {
-                return Result.failure(IllegalStateException("Ushbu markazda ota-ona kabineti vaqtincha yopilgan."))
-            }
-
-            val center = fetchCenterById(resolvedCenterId)
-                ?: return Result.failure(IllegalStateException("O'quv markaz topilmadi."))
-            if (center.status.equals("SUSPENDED", ignoreCase = true)) {
-                return Result.failure(IllegalStateException("Ushbu o'quv markazi vaqtincha to'xtatilgan."))
-            }
-            if (!center.parentPortalEnabled) {
-                return Result.failure(IllegalStateException("Ushbu markazda ota-ona kabineti vaqtincha yopilgan."))
-            }
-            val student = fallbackStudentRow?.toStudentRecord()
-                ?: neon.query("SELECT * FROM students WHERE id = \$1::text LIMIT 1", listOf(resolvedStudentId))
-                    .rows.firstOrNull()?.toStudentRecord()
-                ?: return Result.failure(IllegalStateException("O'quvchi ma'lumotlari topilmadi."))
-
-            val liveTest = neon.query(
-                "SELECT * FROM assessment_tests WHERE id = \$1::text AND center_id = \$2::text LIMIT 1",
-                listOf(test.id, resolvedCenterId)
-            ).rows.firstOrNull()?.toAssessmentTest() ?: test
-            val nowSec = nowEpochSec()
-            if (liveTest.isTimeLimited()) {
-                if (liveTest.windowStartEpoch > 0L && nowSec < liveTest.windowStartEpoch) {
-                    return Result.failure(
-                        IllegalStateException("Ushbu test hali boshlanmagan (${liveTest.formatWindowRangeUz()}).")
-                    )
-                }
-                if (nowSec > liveTest.windowEndEpoch + 90L) {
-                    return Result.failure(
-                        IllegalStateException("Test topshirish vaqti tugagan (${liveTest.formatWindowRangeUz()}).")
-                    )
-                }
-            }
-
-            val sortedQuestions = liveTest.questions.sortedBy { it.index }
-            val correct = sortedQuestions.indices.count { idx ->
-                val given = answers.getOrNull(idx).orEmpty()
-                sortedQuestions[idx].isAnswerCorrect(given)
-            }
-            val (theta, se) = RaschEngine.estimateSingleAttemptTheta(correct, sortedQuestions.size)
-
-            val attemptRes = submitTestAttempt(
-                center = center,
+            val reply = PortalApi.postWithKey(
+                "/api/parent/submit-test",
+                "x-portal-key",
+                portalKey,
+                JSONObject()
+                    .put("testId", test.id)
+                    .put("answers", JSONArray(answers))
+            )
+            val total = reply.optLong("totalCount", 0L)
+            val correct = reply.optLong("correctCount", 0L)
+            val attempt = TestAttempt(
+                testId = test.id,
+                testTitle = test.title,
                 attemptKey = attemptKey,
-                test = liveTest,
-                student = student,
-                mode = TestMode.ONLAYN,
+                mode = TestMode.ONLAYN.name,
                 answers = answers,
-                uncertainQuestions = emptyList(),
-                raschTheta = theta,
-                raschSe = se
+                correctCount = correct,
+                wrongCount = (total - correct).coerceAtLeast(0L),
+                percentage = reply.optDouble("percentage", 0.0),
+                raschTheta = reply.optDouble("raschTheta", 0.0),
+                submittedAtEpoch = nowEpochSec()
             )
-            val attempt = attemptRes.getOrElse { return Result.failure(it) }
-
-            val notifTitle = "Kabinetdan onlayn test: ${test.title}"
-            val notifMsg = "${student.fullName} — ${attempt.correctCount}/${sortedQuestions.size} (${String.format(Locale.US, "%.1f%%", attempt.percentage)}), Rasch Theta: ${String.format(Locale.US, "%.2f", attempt.raschTheta)}"
-            createNotification(
-                center = center,
-                studentId = student.id,
-                studentName = student.fullName,
-                type = NotificationType.TEST,
-                title = notifTitle,
-                message = notifMsg,
-                sentTelegram = false
-            )
-
-            coroutineScope {
-                val attemptsDef = async { fetchTestAttempts(center.id) }
-                val attDef = async { fetchAttendance(center.id) }
-                val hwDef = async { fetchHomework(center.id) }
-                val payDef = async { fetchPayments(center.id) }
-                val notifDef = async { fetchNotifications(center.id) }
-                val groupsDef = async { fetchGroups(center.id) }
-                val studentsDef = async { fetchStudents(center.id) }
-
-                val allAttempts = attemptsDef.await()
-                val allAtt = attDef.await()
-                val allHw = hwDef.await()
-                val allPay = payDef.await()
-                val allNotifs = notifDef.await()
-                val allGroups = groupsDef.await()
-                val allStudents = studentsDef.await()
-
-                val testAttempts = allAttempts.filter { it.testId == test.id }
-                val raschResult = RaschEngine.analyzeTest(
-                    test = test,
-                    attempts = testAttempts,
-                    studentsById = allStudents.associateBy { it.id },
-                    externalAnchorDifficulties = RaschEngine.buildAnchorDictionary(
-                        allTests = listOf(test),
-                        allAttempts = allAttempts,
-                        excludeTestId = test.id
-                    )
-                )
-                val raschByStudent = raschResult.persons.associateBy { it.studentId }
-                val monthKey = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
-                val computedAnalytics = RaschEngine.computeStudentAnalytics(
-                    student = student,
-                    center = center,
-                    attempts = allAttempts,
-                    attendance = allAtt,
-                    homework = allHw,
-                    payments = allPay,
-                    raschByStudent = raschByStudent,
-                    currentMonthKey = monthKey
-                )
-                val teacherName = allGroups.firstOrNull { it.id == student.groupId }?.teacherName.orEmpty()
-                syncParentPortalSnapshot(
-                    center = center,
-                    student = student,
-                    analytics = computedAnalytics,
-                    teacherName = teacherName,
-                    attempts = allAttempts,
-                    attendance = allAtt,
-                    homework = allHw,
-                    payments = allPay,
-                    notifications = allNotifs
-                )
-            }
-
             refreshSignals.tryEmit(portalKey)
-            notifyCenterUpdated(center.id)
             Result.success(attempt)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logNeonError(e, NeonOperationType.WRITE, "portal_submit/$portalKey")
+            logNeonError(e, NeonOperationType.CREATE, "parent/submit-test")
             Result.failure(e)
         }
     }

@@ -124,6 +124,31 @@ object PortalApi {
         }
     }
 
+    /** Ota-ona kaliti sarlavhada yuboriladigan POST (masalan, test topshirish). */
+    suspend fun postWithKey(path: String, headerName: String, key: String, body: JSONObject): JSONObject =
+        withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+                .url(baseUrl() + path)
+                .header(headerName, key)
+                .post(body.toString().toRequestBody(jsonType))
+                .build()
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                val json = try {
+                    JSONObject(text)
+                } catch (_: Exception) {
+                    JSONObject()
+                }
+                if (!response.isSuccessful) {
+                    throw PortalHttpException(
+                        response.code,
+                        json.optString("error").ifBlank { "Portal xatosi: HTTP ${response.code}" }
+                    )
+                }
+                json
+            }
+        }
+
     /** Ochiq (kalit talab qilmaydigan) GET so'rovi. */
     suspend fun get(path: String): JSONObject = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(baseUrl() + path).get().build()
