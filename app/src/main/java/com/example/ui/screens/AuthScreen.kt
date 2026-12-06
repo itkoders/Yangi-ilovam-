@@ -86,7 +86,8 @@ import com.example.data.local.AppThemeMode
 import com.example.ui.components.CleanCard
 import com.example.ui.components.ModernPrimaryButton
 import com.example.ui.components.ThemeSwitcherButton
-import com.example.ui.components.WinterFrostBackdrop
+import com.example.ui.components.NightSkyBackground
+import com.example.ui.components.GlassCard
 import com.example.ui.components.softNeumorphic
 import com.example.ui.theme.ErrorContainer
 import com.example.ui.theme.ErrorRed
@@ -162,7 +163,7 @@ fun AuthScreen(
         }
     }
 
-    WinterFrostBackdrop(
+    NightSkyBackground(
         modifier = Modifier
             .fillMaxSize()
             .safeDrawingPadding()
@@ -323,9 +324,8 @@ fun AuthScreen(
             Spacer(Modifier.height(14.dp))
 
             // 3. Smooth Animated Code-Only Auth Card
-            CleanCard(
-                modifier = Modifier.fillMaxWidth(),
-                accentGlow = if (entryMode == AuthEntryMode.ADMIN_CENTER) PrimaryBlue else FrostCyanGlow
+            GlassCard(
+                modifier = Modifier.fillMaxWidth()
             ) {
                 AnimatedContent(
                     targetState = entryMode,
