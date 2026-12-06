@@ -749,6 +749,24 @@ app.post('/api/super-admin/broadcast', requireRole('SUPER_ADMIN'), async (req, r
   }
 });
 
+// O'qituvchi sessiyasini tiklash: markaz va o'qituvchi uid'i mos kelsa qator qaytariladi
+app.post('/api/center/teacher-session', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const centerId = sanitizeShort(req.body?.centerId, 64);
+  const teacherUid = sanitizeShort(req.body?.teacherUid, 128);
+  if (!centerId || !teacherUid) return res.status(400).json({ error: "Markaz va o'qituvchi ID kerak." });
+  try {
+    await ensureSchema();
+    const r = await pool.query(
+      'SELECT * FROM teachers WHERE center_id = $1 AND teacher_uid = $2 LIMIT 1',
+      [centerId, teacherUid]
+    );
+    res.json({ row: r.rows[0] || null });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // OTA: barcha markazlarga yangi ilova versiyasi e'lon qilish (faqat Super Admin)
 app.post('/api/super-admin/ota', requireRole('SUPER_ADMIN'), async (req, res) => {
   try {

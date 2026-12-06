@@ -235,11 +235,11 @@ class CenterRepository(
             }
 
             if (role.equals(UserRole.TEACHER.name, ignoreCase = true)) {
-                val teacherRes = neon.query(
-                    "SELECT * FROM teachers WHERE center_id = \$1::text AND teacher_uid = \$2::text LIMIT 1",
-                    listOf(cleanCenterId, accessKey)
+                val teacherReply = PortalApi.post(
+                    "/api/center/teacher-session",
+                    JSONObject().put("centerId", cleanCenterId).put("teacherUid", accessKey)
                 )
-                val teacher = teacherRes.rows.firstOrNull()?.toTeacherRecord()
+                val teacher = teacherReply.optJSONObject("row")?.toTeacherRecord()
                 if (teacher != null && !teacher.active) {
                     return Result.failure(
                         IllegalStateException("Sizning o'qituvchi hisobingiz administrator tomonidan vaqtincha bloklangan.")
