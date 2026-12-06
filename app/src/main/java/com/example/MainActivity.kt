@@ -111,6 +111,7 @@ import com.example.domain.model.StudentRecord
 import com.example.domain.model.TestMode
 import com.example.domain.model.NotificationType
 import com.example.domain.update.AppUpdateChecker
+import com.example.domain.update.AppUpdateInstaller
 import com.example.notifications.AppNotificationHelper
 import com.example.notifications.AppSoundEngine
 import com.example.notifications.LocalSoundEngine
@@ -1468,7 +1469,7 @@ private fun AuthenticatedAppShell(
             confirmButton = {
                 Button(
                     onClick = {
-                        AppUpdateChecker.openUpdateInBrowser(context, pendingUpdate.downloadUrl)
+                        AppUpdateInstaller.startAppUpdate(context, pendingUpdate.downloadUrl)
                         viewModel.dismissUpdatePrompt()
                     },
                     modifier = Modifier

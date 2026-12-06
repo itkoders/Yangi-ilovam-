@@ -66,6 +66,7 @@ import com.example.data.local.TelegramConfig
 import com.example.domain.model.NotificationRecord
 import com.example.domain.model.NotificationType
 import com.example.domain.update.AppUpdateChecker
+import com.example.domain.update.AppUpdateInstaller
 import com.example.domain.update.AppUpdateInfo
 import com.example.notifications.LocalSoundEngine
 import com.example.notifications.NotificationFormatter
@@ -845,11 +846,13 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     ModernPrimaryButton(
-                        text = "Yangi APK ni yuklab olish",
+                        text = "Yangilash (ilovaning o'zida)",
                         icon = Icons.Default.SystemUpdate,
                         onClick = {
-                            if (!AppUpdateChecker.openUpdateInBrowser(context, availableUpdate.downloadUrl)) {
-                                onShowMessage("Yangilanish havolasini ochib bo'lmadi.")
+                            if (!AppUpdateChecker.isSafeHttpsUrl(availableUpdate.downloadUrl)) {
+                                onShowMessage("Yangilanish havolasi noto'g'ri.")
+                            } else {
+                                AppUpdateInstaller.startAppUpdate(context, availableUpdate.downloadUrl)
                             }
                         },
                         modifier = Modifier.testTag("settings_download_update_btn")
