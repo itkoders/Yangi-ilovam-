@@ -1,5 +1,10 @@
 package com.example.ui.theme
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -98,4 +103,19 @@ fun TalimNazoratiTheme(
         shapes = AppShapes,
         content = content
     )
+}
+
+/** Ilova foni: yorug' rejimda muzli ko'k gradient, tungi rejimda navy gradient (mockup uslubi). */
+@Composable
+fun AppBackground(content: @Composable () -> Unit) {
+    val brush = if (isAppDarkTheme()) {
+        Brush.verticalGradient(listOf(BrandNavy, BackgroundNight))
+    } else {
+        Brush.verticalGradient(
+            listOf(Color(0xFFD6E6FF), Color(0xFFEAF2FF), Color(0xFFF7FAFF))
+        )
+    }
+    Box(modifier = Modifier.fillMaxSize().background(brush)) {
+        content()
+    }
 }
