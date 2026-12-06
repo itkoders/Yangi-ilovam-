@@ -179,7 +179,7 @@ private fun LaunchContent() {
                     center = Offset(x, y)
                 )
             }
-            listOf(Offset(0.22f, 0.20f) to 0f, Offset(0.78f, 0.28f) to 0.5f).forEach { (center, offset) ->
+            listOf(Offset(0.5f, 0.07f) to 0f, Offset(0.16f, 0.80f) to 0.5f).forEach { (center, offset) ->
                 val local = (fireworkT + offset) % 1f
                 if (local < 0.6f) {
                     val k = local / 0.6f
@@ -225,24 +225,6 @@ private fun LaunchContent() {
                     transformOrigin = TransformOrigin(0.5f, 0f)
                 }
         )
-        Image(
-            painter = painterResource(id = R.drawable.launch_deco_ml),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(bottom = 60.dp)
-                .size(width = 46.dp, height = 132.dp)
-        )
-        Image(
-            painter = painterResource(id = R.drawable.launch_deco_mr),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(bottom = 60.dp)
-                .size(width = 46.dp, height = 132.dp)
-        )
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -264,7 +246,7 @@ private fun LaunchContent() {
                 Image(
                     painter = painterResource(id = R.drawable.ill_owl_scene),
                     contentDescription = "Ta'lim Nazorati",
-                    contentScale = ContentScale.Fit,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
             }
