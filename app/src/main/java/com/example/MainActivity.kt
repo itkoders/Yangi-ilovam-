@@ -1233,9 +1233,7 @@ private fun AuthenticatedAppShell(
                                                         ChatPanel(
                                                             identity = staffChatIdentity(data),
                                                             isStaff = true,
-                                                            modifier = Modifier
-                                                                .weight(1f)
-                                                                .padding(16.dp)
+                                                            modifier = Modifier.weight(1f)
                                                         )
                                                     }
                                                 }
