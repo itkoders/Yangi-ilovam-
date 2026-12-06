@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillParentMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -434,14 +435,15 @@ fun ParentPortalContent(
     val context = LocalContext.current
     val soundEngine = LocalSoundEngine.current
     val clipboardManager = LocalClipboardManager.current
-    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
-    // Navigatsiya: 0=Bosh sahifa (hero+davomat), 1=Testlar, 2=Natijalar, 3=To'lovlar, 4=Xabarlar
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 5)) }
+    // Navigatsiya: 0=Bosh sahifa, 1=Testlar, 2=Natijalar, 3=To'lovlar, 4=Xabarlar (faqat bildirishnomalar), 5=Chat
     val legacyTab = when (selectedTab) {
         0 -> 2
         1 -> 0
         2 -> 1
         3 -> 3
-        else -> 4
+        4 -> 4
+        else -> -1
     }
     val pendingTests = remember(availableTests) { availableTests.filter { it.latestAttempt == null } }
     val completedTests = remember(availableTests) { availableTests.filter { it.latestAttempt != null } }
@@ -479,20 +481,13 @@ fun ParentPortalContent(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (selectedTab == 4 && portalKey.isNotBlank()) {
+        if (selectedTab == 5 && portalKey.isNotBlank()) {
             item {
-                Text(
-                    text = "Ustoz va markaz bilan chat",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(8.dp))
                 ChatHomeScreen(
                     identity = ChatIdentity(portalKey = portalKey),
                     isStaff = false,
-                    modifier = Modifier.height(460.dp)
+                    modifier = Modifier.fillParentMaxHeight()
                 )
-                Spacer(Modifier.height(12.dp))
             }
         }
         if (selectedTab == 0) {
@@ -1279,7 +1274,8 @@ fun ParentPortalContent(
             WinterNavItem("Testlar", R.drawable.nav_icon_trophy, selectedTab == 1, 0) { selectedTab = 1 },
             WinterNavItem("Natijalar", R.drawable.nav_icon_chart, selectedTab == 2, 0) { selectedTab = 2 },
             WinterNavItem("To'lovlar", R.drawable.nav_icon_profile, selectedTab == 3, 0) { selectedTab = 3 },
-            WinterNavItem("Xabarlar", R.drawable.nav_icon_bell, selectedTab == 4, alertEntries.size) { selectedTab = 4 }
+            WinterNavItem("Xabarlar", R.drawable.nav_icon_bell, selectedTab == 4, alertEntries.size) { selectedTab = 4 },
+            WinterNavItem("Chat", R.drawable.nav_icon_chat, selectedTab == 5, 0) { selectedTab = 5 }
         )
     )
     }

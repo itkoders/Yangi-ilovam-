@@ -25,8 +25,12 @@ data class SuperChatUser(
     val centerId: String,
     val centerName: String,
     val name: String,
-    val last: ChatLast?
+    val last: ChatLast?,
+    val verified: Boolean = false
 )
+
+/** Xabar yuboruvchining rasmi va ko'k belgisi. */
+data class ChatProfile(val avatar: String, val verified: Boolean)
 
 data class ChatStudent(val id: String, val fullName: String)
 
@@ -106,6 +110,51 @@ object ChatRepository {
         media = optString("media"),
         verified = optBoolean("verified", false)
     )
+
+    /** Xabarlar va (so'ralsa) yuboruvchilar profili (rasm, ko'k belgi). */
+    suspend fun fetchThreadMessages(
+        identity: ChatIdentity,
+        channel: String,
+        studentId: String,
+        withProfiles: Boolean
+    ): Result<Pair<List<ChatMessage>, Map<String, ChatProfile>>> = try {
+        val query = buildMap {
+            put("channel", channel)
+            if (studentId.isNotBlank()) put("studentId", studentId)
+            if (withProfiles) put("profiles", "1")
+        }
+        val reply = PortalApi.getWithHeaders("/api/chat/messages", identity.headers(), query)
+        val arr = reply.optJSONArray("messages") ?: JSONArray()
+        val messages = List(arr.length()) { i -> arr.getJSONObject(i).toChatMessage() }
+        val profilesObj = reply.optJSONObject("profiles")
+        val profiles = buildMap {
+            profilesObj?.let { po ->
+                po.keys().forEach { key ->
+                    val o = po.optJSONObject(key) ?: return@forEach
+                    put(key, ChatProfile(avatar = o.optString("avatar"), verified = o.optBoolean("verified", false)))
+                }
+            }
+        }
+        Result.success(messages to profiles)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    /** Super Admin: foydalanuvchiga ko'k belgi qo'yish yoki olib tashlash. */
+    suspend fun setUserVerified(token: String, key: String, verified: Boolean): Result<Unit> = try {
+        PortalApi.postWithHeaders(
+            "/api/super-admin/users/verify",
+            mapOf("authorization" to "Bearer $token"),
+            JSONObject().put("key", key).put("verified", verified)
+        )
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
 
     suspend fun fetchMessages(
         identity: ChatIdentity,
@@ -336,7 +385,8 @@ object ChatRepository {
                         senderName = "Super Admin",
                         mine = l.optBoolean("mine", false),
                         atEpoch = l.optLong("at")
-                    )
+                    ),
+                    verified = o.optBoolean("verified", false)
                 )
             }
         )

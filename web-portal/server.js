@@ -68,6 +68,8 @@ const SCHEMA_STATEMENTS = [
   `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE students ADD COLUMN IF NOT EXISTS avatar TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE students ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE students ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT FALSE`,
+  `ALTER TABLE teachers ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT FALSE`,
   `CREATE TABLE IF NOT EXISTS chat_thread_blocks (
     center_id TEXT NOT NULL,
     thread_key TEXT NOT NULL,
@@ -1950,6 +1952,30 @@ function chatNormalizeBody(raw) {
   return { text };
 }
 
+// Xabar yuboruvchilarining rasmi va ko'k belgisi: "KIND:id" kaliti bo'yicha.
+async function profilesFor(centerId, rows) {
+  const out = {};
+  for (const r of rows) {
+    const key = `${r.sender_kind}:${r.sender_id}`;
+    if (!out[key]) out[key] = { avatar: '', verified: r.sender_kind === 'SUPER' };
+  }
+  const studentIds = rows.filter((r) => r.sender_kind === 'PARENT').map((r) => r.sender_id);
+  const teacherIds = rows.filter((r) => r.sender_kind === 'TEACHER').map((r) => r.sender_id);
+  if (studentIds.length) {
+    const found = (await pool.query(
+      'SELECT id, avatar, verified FROM students WHERE center_id = $1 AND id = ANY($2::text[])', [centerId, studentIds]
+    )).rows;
+    for (const x of found) out[`PARENT:${x.id}`] = { avatar: x.avatar || '', verified: !!x.verified };
+  }
+  if (teacherIds.length) {
+    const found = (await pool.query(
+      'SELECT id, verified FROM teachers WHERE center_id = $1 AND id = ANY($2::text[])', [centerId, teacherIds]
+    )).rows;
+    for (const x of found) out[`TEACHER:${x.id}`] = { avatar: '', verified: !!x.verified };
+  }
+  return out;
+}
+
 // Oxirgi xabarlar (eng eskisidan yangisigacha).
 app.get('/api/chat/messages', chatAuth, async (req, res) => {
   try {
@@ -1968,7 +1994,8 @@ app.get('/api/chat/messages', chatAuth, async (req, res) => {
        ORDER BY created_at_epoch DESC LIMIT 100`,
       [user.centerId, channel, threadId, sinceEpoch]
     )).rows;
-    res.json({ messages: rows.reverse().map((r) => chatRowToJson(r, user)) });
+    const profiles = req.query.profiles === '1' ? await profilesFor(user.centerId, rows) : undefined;
+    res.json({ messages: rows.reverse().map((r) => chatRowToJson(r, user)), profiles });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2213,8 +2240,8 @@ app.get('/api/super-admin/chat/users', requireRole('SUPER_ADMIN'), async (req, r
     await ensureSchema();
     const centers = (await pool.query('SELECT id, name FROM centers ORDER BY name ASC')).rows;
     const centerName = new Map(centers.map((c) => [c.id, c.name]));
-    const teachers = (await pool.query('SELECT id, center_id, full_name FROM teachers ORDER BY full_name ASC')).rows;
-    const students = (await pool.query('SELECT id, center_id, full_name FROM students ORDER BY full_name ASC')).rows;
+    const teachers = (await pool.query('SELECT id, center_id, full_name, verified FROM teachers ORDER BY full_name ASC')).rows;
+    const students = (await pool.query('SELECT id, center_id, full_name, verified FROM students ORDER BY full_name ASC')).rows;
     const lastRows = (await pool.query(
       `SELECT DISTINCT ON (thread_student_id) thread_student_id AS key, body, sender_kind, created_at_epoch
        FROM chat_messages WHERE channel = 'platform'
@@ -2222,7 +2249,7 @@ app.get('/api/super-admin/chat/users', requireRole('SUPER_ADMIN'), async (req, r
     )).rows;
     const lastByKey = new Map(lastRows.map((r) => [r.key, r]));
     const users = [];
-    const push = (key, kind, centerId, name) => {
+    const push = (key, kind, centerId, name, verified) => {
       const l = lastByKey.get(key);
       users.push({
         key,
@@ -2230,13 +2257,35 @@ app.get('/api/super-admin/chat/users', requireRole('SUPER_ADMIN'), async (req, r
         centerId,
         centerName: centerName.get(centerId) || '',
         name,
+        verified: !!verified,
         last: l ? { body: l.body, mine: l.sender_kind === 'SUPER', at: Number(l.created_at_epoch || 0) } : null,
       });
     };
     for (const c of centers) push(`ADMIN:${c.id}`, 'ADMIN', c.id, `${c.name} — administrator`);
-    for (const t of teachers) push(`TEACHER:${t.id}`, 'TEACHER', t.center_id, t.full_name || "O'qituvchi");
-    for (const st of students) push(`PARENT:${st.id}`, 'PARENT', st.center_id, st.full_name || "O'quvchi");
+    for (const t of teachers) push(`TEACHER:${t.id}`, 'TEACHER', t.center_id, t.full_name || "O'qituvchi", t.verified);
+    for (const st of students) push(`PARENT:${st.id}`, 'PARENT', st.center_id, st.full_name || "O'quvchi", st.verified);
     res.json({ users });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Super Admin: alohida o'quvchi yoki o'qituvchiga ko'k belgi qo'yish/olib tashlash.
+app.post('/api/super-admin/users/verify', requireRole('SUPER_ADMIN'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const key = String(req.body?.key || '');
+    const verified = req.body?.verified === true;
+    const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+    if (!id) return res.status(400).json({ error: "Foydalanuvchi noto'g'ri." });
+    if (kind === 'PARENT') {
+      await pool.query('UPDATE students SET verified = $1 WHERE id = $2', [verified, id]);
+    } else if (kind === 'TEACHER') {
+      await pool.query('UPDATE teachers SET verified = $1 WHERE id = $2', [verified, id]);
+    } else {
+      return res.status(400).json({ error: "Bu foydalanuvchini belgilab bo'lmaydi." });
+    }
+    res.json({ ok: true, verified });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.remote.ChatClassmate
+import com.example.data.remote.ChatProfile
 import com.example.data.remote.PortalApi
 import com.example.data.remote.SuperChatUser
 import com.example.data.remote.ChatIdentity
@@ -930,6 +931,7 @@ private fun ChatThreadView(
     var draft by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var profiles by remember { mutableStateOf<Map<String, ChatProfile>>(emptyMap()) }
     val listState = rememberLazyListState()
     val rows = remember(messages) { buildRows(messages) }
     val canSend = !sending && draft.isNotBlank()
@@ -941,10 +943,14 @@ private fun ChatThreadView(
 
     LaunchedEffect(thread.key) {
         messages = emptyList()
+        profiles = emptyMap()
         while (true) {
-            ChatRepository.fetchMessages(identity, thread.channel, thread.studentId)
-                .onSuccess {
-                    messages = it
+            // Yangi yuboruvchi chiqsa, uning profilini (rasm, belgi) bir marta so'raymiz.
+            val missing = messages.any { "${it.senderKind}:${it.senderId}" !in profiles }
+            ChatRepository.fetchThreadMessages(identity, thread.channel, thread.studentId, withProfiles = profiles.isEmpty() || missing)
+                .onSuccess { (list, map) ->
+                    messages = list
+                    if (map.isNotEmpty()) profiles = profiles + map
                     error = null
                     ChatSeenState.markSeen(thread.key)
                 }
@@ -1126,7 +1132,13 @@ private fun ChatThreadView(
                     ) { row ->
                         when (row) {
                             is ChatRow.Header -> DayChip(row.label, p)
-                            is ChatRow.Line -> Bubble(row.msg, row.showName, row.lastInGroup, p)
+                            is ChatRow.Line -> Bubble(
+                                msg = row.msg,
+                                showName = row.showName,
+                                lastInGroup = row.lastInGroup,
+                                p = p,
+                                profile = profiles["${row.msg.senderKind}:${row.msg.senderId}"]
+                            )
                         }
                     }
                 }
@@ -1314,7 +1326,14 @@ private fun DayChip(label: String, p: ChatPalette) {
 }
 
 @Composable
-private fun Bubble(msg: ChatMessage, showName: Boolean, lastInGroup: Boolean, p: ChatPalette) {
+private fun Bubble(
+    msg: ChatMessage,
+    showName: Boolean,
+    lastInGroup: Boolean,
+    p: ChatPalette,
+    profile: ChatProfile? = null
+) {
+    val verified = msg.verified || profile?.verified == true
     val mine = msg.mine
     val timeText = remember(msg.createdAtEpoch) {
         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(msg.createdAtEpoch))
@@ -1328,8 +1347,17 @@ private fun Bubble(msg: ChatMessage, showName: Boolean, lastInGroup: Boolean, p:
     }
     Row(
         modifier = Modifier.fillMaxWidth().padding(bottom = if (lastInGroup) 8.dp else 2.dp),
-        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
+        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.Bottom
     ) {
+        if (!mine) {
+            if (showName) {
+                AvatarPhoto(b64 = profile?.avatar.orEmpty(), name = msg.senderName, size = 30.dp)
+            } else {
+                Spacer(Modifier.width(30.dp))
+            }
+            Spacer(Modifier.width(6.dp))
+        }
         Surface(
             shape = shape,
             color = if (mine) p.mine else p.other,
@@ -1348,7 +1376,7 @@ private fun Bubble(msg: ChatMessage, showName: Boolean, lastInGroup: Boolean, p:
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        if (msg.verified) {
+                        if (verified) {
                             Spacer(Modifier.width(4.dp))
                             VerifiedBadge()
                         }
@@ -1575,7 +1603,16 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 }
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     items(shown, key = { it.key }) { user ->
-                        SuperUserRow(user, p) { open = user }
+                        SuperUserRow(user, p, onOpen = { open = user }, onToggleVerified = {
+                            scope.launch {
+                                ChatRepository.setUserVerified(token, user.key, !user.verified)
+                                    .onSuccess {
+                                        users = users.map { if (it.key == user.key) it.copy(verified = !user.verified) else it }
+                                        info = "${user.name}: ${if (!user.verified) "galichka qo'yildi" else "galichka olib tashlandi"}"
+                                    }
+                                    .onFailure { error = it.localizedMessage ?: "Belgilanmadi" }
+                            }
+                        })
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1666,27 +1703,34 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SuperUserRow(user: SuperChatUser, p: ChatPalette, onClick: () -> Unit) {
+private fun SuperUserRow(user: SuperChatUser, p: ChatPalette, onOpen: () -> Unit, onToggleVerified: () -> Unit) {
     val kindLabel = when (user.kind) {
         "ADMIN" -> "Administrator"
         "TEACHER" -> "O'qituvchi"
         else -> "O'quvchi"
     }
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Avatar(text = user.name, size = 46.dp)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = user.name,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = p.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = user.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = p.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (user.verified) {
+                    Spacer(Modifier.width(4.dp))
+                    VerifiedBadge()
+                }
+            }
             Text(
                 text = "${user.centerName} · $kindLabel",
                 style = MaterialTheme.typography.bodySmall,
@@ -1702,6 +1746,11 @@ private fun SuperUserRow(user: SuperChatUser, p: ChatPalette, onClick: () -> Uni
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+        if (user.kind != "ADMIN") {
+            TextButton(onClick = onToggleVerified) {
+                Text(if (user.verified) "Olib tashlash" else "Galichka", style = MaterialTheme.typography.labelMedium)
             }
         }
     }
