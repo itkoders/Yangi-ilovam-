@@ -92,6 +92,8 @@ import com.example.ui.theme.ErrorContainer
 import com.example.ui.theme.ErrorRed
 import com.example.ui.theme.FrostCyanGlow
 import com.example.ui.theme.PrimaryBlue
+import com.example.ui.theme.BrandGradientStart
+import com.example.ui.theme.BrandGradientMid
 import com.example.ui.theme.PrimaryBlueDark
 import com.example.ui.theme.SuccessGreen
 import kotlinx.coroutines.launch
@@ -195,9 +197,9 @@ fun AuthScreen(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    PrimaryBlueDark.copy(alpha = 0.14f),
-                                    PrimaryBlue.copy(alpha = 0.56f),
-                                    PrimaryBlueDark.copy(alpha = 0.92f)
+                                    BrandGradientStart.copy(alpha = 0.18f),
+                                    BrandGradientMid.copy(alpha = 0.6f),
+                                    BrandGradientStart.copy(alpha = 0.94f)
                                 )
                             )
                         )
