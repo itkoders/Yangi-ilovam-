@@ -171,48 +171,6 @@ fun NightSkyBackground(
                         transformOrigin = TransformOrigin(0.5f, 0f)
                     }
             )
-            Image(
-                painter = painterResource(id = R.drawable.auth_bauble_silver),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 6.dp, bottom = 160.dp)
-                    .size(38.dp)
-                    .graphicsLayer {
-                        rotationZ = -baubleSwing
-                        transformOrigin = TransformOrigin(0.5f, 0f)
-                    }
-            )
-            Image(
-                painter = painterResource(id = R.drawable.auth_fir_bl),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .size(width = 60.dp, height = 120.dp)
-            )
-            Image(
-                painter = painterResource(id = R.drawable.auth_bauble_bl),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 6.dp, bottom = 6.dp)
-                    .size(44.dp)
-                    .graphicsLayer {
-                        rotationZ = -baubleSwing
-                        transformOrigin = TransformOrigin(0.5f, 0f)
-                    }
-            )
-            Image(
-                painter = painterResource(id = R.drawable.auth_fir_br),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .size(width = 50.dp, height = 120.dp)
-            )
             content()
         }
     }
@@ -252,17 +210,14 @@ private data class SnowParticle(
  */
 fun Modifier.snowCap(): Modifier = this.drawWithContent {
     drawContent()
-    val capH = 8.dp.toPx()
-    val blobs = listOf(0.18f to 0.22f, 0.42f to 0.30f, 0.70f to 0.24f, 0.90f to 0.14f)
-    blobs.forEach { (cx, wFrac) ->
-        val w = size.width * wFrac
-        drawRoundRect(
-            color = Color.White.copy(alpha = 0.95f),
-            topLeft = Offset(size.width * cx - w / 2f, -capH / 2f),
-            size = Size(w, capH * 2f),
-            cornerRadius = CornerRadius(capH * 2f)
-        )
-    }
+    val capH = 7.dp.toPx()
+    val w = size.width * 0.78f
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.92f),
+        topLeft = Offset((size.width - w) / 2f, -capH / 2f),
+        size = Size(w, capH * 2f),
+        cornerRadius = CornerRadius(capH * 2f)
+    )
 }
 
 private fun fsin(x: Float): Float = sin(x.toDouble()).toFloat()
