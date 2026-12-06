@@ -67,13 +67,9 @@ data class CenterCloudSnapshot(
 )
 
 class CenterRepository(
-    private val neon: NeonSqlClient = NeonSqlClient()
+    @Suppress("unused") context: Context? = null
 ) {
     private val refreshSignals = MutableSharedFlow<String>(extraBufferCapacity = 32)
-
-    constructor(context: Context) : this(
-        neon = NeonSqlClient()
-    )
 
     private fun nowEpochSec(): Long = System.currentTimeMillis() / 1000L
 

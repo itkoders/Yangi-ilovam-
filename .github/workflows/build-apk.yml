@@ -49,22 +49,11 @@ jobs:
 
       - name: Prepare .env for Secrets Gradle Plugin
         env:
-          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
-          SUPER_ADMIN_CODE: ${{ secrets.SUPER_ADMIN_CODE }}
           RENDER_PORTAL_URL: ${{ vars.RENDER_PORTAL_URL || secrets.RENDER_PORTAL_URL || 'https://talim-nazorati-portal-oavd.onrender.com' }}
         run: |
-          if [ -n "$NEON_DATABASE_URL" ] || [ -n "$SUPER_ADMIN_CODE" ] || [ -n "$RENDER_PORTAL_URL" ]; then
+          # Faqat ochiq manzil APK ga kiradi. Neon va Super Admin parollari GitHub'ga/APK ga emas, Render env'da.
+          if [ -n "$RENDER_PORTAL_URL" ]; then
             {
-              if [ -n "$NEON_DATABASE_URL" ]; then
-                printf 'NEON_DATABASE_URL=%s\n' "$NEON_DATABASE_URL"
-              else
-                printf 'NEON_DATABASE_URL=NEON_DATABASE_URL_DEFAULT_VALUE\n'
-              fi
-              if [ -n "$SUPER_ADMIN_CODE" ]; then
-                printf 'SUPER_ADMIN_CODE=%s\n' "$SUPER_ADMIN_CODE"
-              else
-                printf 'SUPER_ADMIN_CODE=SUPER_ADMIN_CODE_DEFAULT_VALUE\n'
-              fi
               if [ -n "$RENDER_PORTAL_URL" ]; then
                 printf 'RENDER_PORTAL_URL=%s\n' "$RENDER_PORTAL_URL"
               else
