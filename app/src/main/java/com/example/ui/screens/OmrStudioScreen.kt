@@ -140,7 +140,6 @@ import com.example.domain.model.TestQuestion
 import com.example.domain.omr.OmrProcessor
 import com.example.notifications.LocalSoundEngine
 import com.example.ui.components.CleanCard
-import com.example.ui.components.HelperTipBanner
 import com.example.ui.components.ModernIconSquircleButton
 import com.example.ui.components.ModernPrimaryButton
 import com.example.ui.components.ModernSecondaryButton
@@ -358,14 +357,6 @@ fun OmrScannerScreen(
         contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 88.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            HelperTipBanner(
-                title = "EvalBee uslubidagi OMR Skaner va Blanka studiyasi",
-                body = "• Tayyor testsiz ham \"EvalBee Tezkor Kalit\" orqali doirachalarni belgilab, varaqani soniyalarda tekshiring.\n" +
-                    "• \"Blanka PDF\" tugmasi bilan Yopiq (A–D/A–E) va Ochiq savolli varaqani o'zingiz yarating."
-            )
-        }
-
         // Mode & Blanka Studio Header Card
         item {
             CleanCard(modifier = Modifier.fillMaxWidth()) {

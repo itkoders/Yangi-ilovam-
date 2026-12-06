@@ -5,21 +5,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
 // Primary Brand Accents — Electric Cobalt & Deep Indigo
-val PrimaryBlue = Color(0xFF1D56E8)
-val PrimaryBlueDark = Color(0xFF123699)
-val PrimaryBlueBright = Color(0xFF5CA2FF)
+val PrimaryBlue = Color(0xFF1E5BE0)
+val PrimaryBlueDark = Color(0xFF0E2F8A)
+val PrimaryBlueBright = Color(0xFF6CB2FF)
 val PrimaryContainerBlue = Color(0xFFE7F0FF)
 val PrimaryContainerDark = Color(0xFF172C54)
 val OnPrimaryContainerBlue = Color(0xFF0A2463)
 
 // Secondary & Tertiary Accents — Emerald Teal & Royal Violet
-val SecondarySky = Color(0xFF0EA5E9)
+val SecondarySky = Color(0xFF22D3EE)
 val SecondaryContainerSky = Color(0xFFE0F4FE)
 val TertiaryIndigo = Color(0xFF5B4EF5)
 val TertiaryContainerIndigo = Color(0xFFEDE9FE)
 
 // Surfaces & Neutrals — Light ("Crisp Frost Alabaster")
-val BackgroundFrostLight = Color(0xFFF3F6FB)
+val BackgroundFrostLight = Color(0xFFEAF2FF)
 val SurfaceWhite = Color(0xFFFFFFFF)
 val SurfaceElevatedLight = Color(0xFFFAFBFD)
 val SurfaceSubtleLight = Color(0xFFEFF4FA)
@@ -28,13 +28,21 @@ val TextPrimaryLight = Color(0xFF0F172A)
 val TextSecondaryLight = Color(0xFF52627A)
 
 // Surfaces & Neutrals — Dark ("Deep Obsidian Glass")
-val BackgroundNight = Color(0xFF070D19)
-val SurfaceCardDark = Color(0xFF0F192B)
+val BackgroundNight = Color(0xFF060F2B)
+val SurfaceCardDark = Color(0xFF0C1A44)
 val SurfaceElevatedDark = Color(0xFF162238)
 val SurfaceSubtleDark = Color(0xFF1B2942)
 val SurfaceBorderDark = Color(0xFF243554)
 val TextPrimaryDark = Color(0xFFF1F5FB)
 val TextSecondaryDark = Color(0xFF9FB1C9)
+
+// Brand gradient va premium (oltin) aksentlar — mockup dizayni bo'yicha
+val BrandNavy = Color(0xFF0B1F5C)
+val BrandGradientStart = Color(0xFF0B1F5C)
+val BrandGradientMid = Color(0xFF1E5BE0)
+val BrandGradientEnd = Color(0xFF22D3EE)
+val PremiumGold = Color(0xFFFBBF24)
+val PremiumGoldDeep = Color(0xFFF59E0B)
 
 // Semantic Status Tokens
 val SuccessGreen = Color(0xFF0E9F6E)

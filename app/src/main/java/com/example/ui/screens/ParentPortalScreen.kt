@@ -104,7 +104,6 @@ import com.example.notifications.NotificationFormatter
 import com.example.ui.components.CircularGoalGauge
 import com.example.ui.components.CleanCard
 import com.example.ui.components.EmptyStateCard
-import com.example.ui.components.HelperTipBanner
 import com.example.ui.components.KpiTile
 import com.example.ui.components.ModernDangerButton
 import com.example.ui.components.ModernPrimaryButton
@@ -704,15 +703,6 @@ fun ParentPortalContent(
         // 6. Selected Tab Content
         when (selectedTab) {
             0 -> {
-                item {
-                    HelperTipBanner(
-                        title = "Onlayn test ishlash tartibi",
-                        body = "• Ustoz tomonidan guruhingizga yoki markazga biriktirilgan barcha faol testlar shu yerda ko'rinadi.\n" +
-                            "• \"Testni boshlash\" tugmasini bossangiz, vaqt hisoblagich ishga tushadi va javoblaringiz avtomatik Neon bulutiga yuboriladi.\n" +
-                            "• Yakunlagandan so'ng darhol foiz, Rasch Theta va har bir savol bo'yicha to'g'ri/xato tahlilini ko'rasiz."
-                    )
-                }
-
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

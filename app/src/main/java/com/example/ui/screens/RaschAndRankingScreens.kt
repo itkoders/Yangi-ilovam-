@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.model.StudentAnalytics
 import com.example.ui.components.CleanCard
 import com.example.ui.components.EmptyStateCard
-import com.example.ui.components.HelperTipBanner
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.ErrorContainer
@@ -82,15 +81,6 @@ fun RaschAnalysisScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            HelperTipBanner(
-                title = "Rasch 1PL IRT ko'rsatkichlari nimani anglatadi?",
-                body = "• Theta (θ): O'quvchining haqiqiy bilim darajasi (-3 dan +3 logitgacha; 0 dan yuqori — kuchli daraja).\n" +
-                    "• Difficulty (b): Savol qiyinligi (musbat — qiyin, manfiy — oson savol).\n" +
-                    "• Infit / Outfit MNSQ: 0.6 – 1.4 oralig'ida bo'lishi savol sifatli ekanini bildiradi."
-            )
-        }
-
         item {
             CleanCard(modifier = Modifier.fillMaxWidth()) {
                 Text("1PL IRT Rasch Statistik Tahlili (JMLE)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

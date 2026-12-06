@@ -73,7 +73,6 @@ import com.example.domain.model.HomeworkRecord
 import com.example.domain.model.StudentRecord
 import com.example.ui.components.CleanCard
 import com.example.ui.components.EmptyStateCard
-import com.example.ui.components.HelperTipBanner
 import com.example.ui.components.ModernIconSquircleButton
 import com.example.ui.components.ModernToolbarButton
 import com.example.ui.components.StatusPill
@@ -411,15 +410,6 @@ fun JournalScreen(
         }
 
         // 2. Legend + Helpful Guide
-        item {
-            HelperTipBanner(
-                title = "Excel jurnal qanday ishlaydi?",
-                body = "• Chap ustundagi o'quvchilar ro'yxati qotirilgan — sanalarni chap/o'ngga bemalol suring.\n" +
-                    "• Istalgan katakchaga bosing — davomat (Keldi/Kechikdi/Kelmadi/Sababli) va 0–100 ballni 1 oynada qo'yasiz.\n" +
-                    "• Ranglar: 85–100 yashil, 70–84 ko'k, 50–69 sariq, <50 qizil. K=Keldi, Kch=Kechikdi, Y=Kelmadi, S=Sababli."
-            )
-        }
-
         // 3. Excel Matrix Sheet
         if (filteredStudents.isEmpty()) {
             item {

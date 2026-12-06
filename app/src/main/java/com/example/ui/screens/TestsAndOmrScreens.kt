@@ -98,7 +98,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.HorizontalDivider
 import com.example.ui.components.CleanCard
 import com.example.ui.components.EmptyStateCard
-import com.example.ui.components.HelperTipBanner
 import com.example.ui.components.ModernPrimaryButton
 import com.example.ui.components.ModernSecondaryButton
 import com.example.ui.components.ModernSegmentedControl
@@ -224,14 +223,6 @@ fun TestsScreen(
                         }
                     }
                 }
-            }
-
-            item {
-                HelperTipBanner(
-                    title = "Yopiq/Ochiq testlar va OMR Blanka studiyasi",
-                    body = "• Testlar \"Yopiq (A–D/A–E)\" va \"Ochiq (yozma javob)\" savollarni qo'llab-quvvatlaydi.\n" +
-                        "• Istalgan savol soni uchun bo'sh OMR javob varaqasini (Blanka PDF) alohida yaratib chop eting."
-                )
             }
 
             item {
