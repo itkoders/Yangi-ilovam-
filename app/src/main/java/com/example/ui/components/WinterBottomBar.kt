@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.PlatformTextStyle
@@ -51,12 +52,15 @@ fun WinterBottomBar(
     items: List<WinterNavItem>,
     modifier: Modifier = Modifier
 ) {
+    val barShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .shadow(elevation = 10.dp, shape = barShape, ambientColor = Color(0x331E5BE0), spotColor = Color(0x331E5BE0))
+            .clip(barShape)
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFFDCE8FA), Color(0xFFC6D9F4))
+                    colors = listOf(Color(0xFFF4F8FF), Color(0xFFDCE8FA))
                 )
             )
     ) {
@@ -66,7 +70,7 @@ fun WinterBottomBar(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(30.dp)
+                .height(34.dp)
         )
         Row(
             modifier = Modifier
@@ -110,33 +114,35 @@ private fun WinterNavButton(
                         )
                 )
             }
-            Image(
-                painter = painterResource(id = item.icon),
-                contentDescription = item.label,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(40.dp)
-            )
-            if (item.badgeCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = (-2).dp, y = 0.dp)
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFE53935)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = if (item.badgeCount > 9) "9+" else item.badgeCount.toString(),
-                        color = Color.White,
-                        style = TextStyle(
-                            fontSize = 10.sp,
-                            lineHeight = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+            Box(modifier = Modifier.size(40.dp)) {
+                Image(
+                    painter = painterResource(id = item.icon),
+                    contentDescription = item.label,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (item.badgeCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 4.dp, y = (-4).dp)
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFE53935)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (item.badgeCount > 9) "9+" else item.badgeCount.toString(),
+                            color = Color.White,
+                            style = TextStyle(
+                                fontSize = 10.sp,
+                                lineHeight = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false)
+                            )
                         )
-                    )
+                    }
                 }
             }
         }

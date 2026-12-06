@@ -38,7 +38,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -110,6 +112,20 @@ fun ModernPrimaryButton(
         ),
         modifier = modifier
             .heightIn(min = height)
+            .drawWithContent {
+                drawContent()
+                if (effectiveEnabled) {
+                    // Yengil porloqlik: yuqori qismda oq yorug' — shisha effekti
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.22f), Color.Transparent),
+                            startY = 0f,
+                            endY = size.height * 0.5f
+                        ),
+                        cornerRadius = CornerRadius(26.dp.toPx())
+                    )
+                }
+            }
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
