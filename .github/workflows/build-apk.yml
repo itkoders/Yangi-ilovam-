@@ -113,7 +113,7 @@ jobs:
       - name: OMR aniqlik testi (hisobot)
         continue-on-error: true
         run: |
-          gradle testDebugUnitTest --tests "com.example.domain.omr.OmrAccuracyTest" --no-daemon --no-configuration-cache -i 2>&1 | grep -E "OMR_ACCURACY|FAILED|PASSED" || true
+          gradle testDebugUnitTest --tests "com.example.domain.omr.OmrAccuracyTest" --no-daemon --no-configuration-cache -i 2>&1 | grep -E "^e: |OMR_ACCURACY|FAILED|PASSED|BUILD" || true
 
       - name: Build Debug APK
         run: |
