@@ -91,6 +91,7 @@ import com.example.ui.components.ThemeSwitcherButton
 import com.example.ui.components.NightSkyBackground
 import com.example.ui.components.GlassCard
 import com.example.ui.components.snowCap
+import com.example.ui.components.glassFieldColors
 import com.example.ui.components.softNeumorphic
 import com.example.ui.theme.ErrorContainer
 import com.example.ui.theme.ErrorRed
@@ -475,6 +476,7 @@ fun AuthScreen(
                                 if (isNewCenterMode) {
                                     Spacer(Modifier.height(12.dp))
                                     OutlinedTextField(
+                                        colors = glassFieldColors(),
                                         value = newCenterName,
                                         onValueChange = { newCenterName = it },
                                         label = { Text("O‘quv markazi nomi") },
@@ -491,6 +493,7 @@ fun AuthScreen(
                                 Spacer(Modifier.height(12.dp))
 
                                 OutlinedTextField(
+                                    colors = glassFieldColors(),
                                     value = adminCode,
                                     onValueChange = { adminCode = it },
                                     label = {
@@ -631,6 +634,7 @@ fun AuthScreen(
                                 Spacer(Modifier.height(14.dp))
 
                                 OutlinedTextField(
+                                    colors = glassFieldColors(),
                                     value = teacherLogin,
                                     onValueChange = { teacherLogin = it },
                                     label = { Text("O‘qituvchi logini") },
@@ -644,6 +648,7 @@ fun AuthScreen(
                                 )
                                 Spacer(Modifier.height(10.dp))
                                 OutlinedTextField(
+                                    colors = glassFieldColors(),
                                     value = teacherCode,
                                     onValueChange = { teacherCode = it },
                                     label = { Text("Kirish kodi") },
@@ -776,6 +781,7 @@ fun AuthScreen(
                                 Spacer(Modifier.height(14.dp))
 
                                 OutlinedTextField(
+                                    colors = glassFieldColors(),
                                     value = parentLogin,
                                     onValueChange = { parentLogin = it },
                                     label = { Text("Shaxsiy login") },
@@ -789,6 +795,7 @@ fun AuthScreen(
                                 )
                                 Spacer(Modifier.height(10.dp))
                                 OutlinedTextField(
+                                    colors = glassFieldColors(),
                                     value = parentCode,
                                     onValueChange = { parentCode = it },
                                     label = { Text("Maxsus kirish kodi") },
@@ -916,6 +923,7 @@ fun AuthScreen(
                                 Spacer(Modifier.height(14.dp))
 
                                 OutlinedTextField(
+                                    colors = glassFieldColors(),
                                     value = superAdminCode,
                                     onValueChange = { superAdminCode = it },
                                     label = {

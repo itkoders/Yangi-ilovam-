@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -235,3 +236,24 @@ fun Modifier.snowCap(): Modifier = this.drawWithContent {
 }
 
 private fun fsin(x: Float): Float = sin(x.toDouble()).toFloat()
+
+/** Tungi sahna uchun shisha uslubidagi kiritish maydoni ranglari. */
+@Composable
+fun glassFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = Color.White.copy(alpha = 0.14f),
+    unfocusedContainerColor = Color.White.copy(alpha = 0.10f),
+    disabledContainerColor = Color.White.copy(alpha = 0.06f),
+    focusedBorderColor = Color(0xFF6CB2FF),
+    unfocusedBorderColor = Color.White.copy(alpha = 0.40f),
+    focusedTextColor = Color.White,
+    unfocusedTextColor = Color.White,
+    cursorColor = Color.White,
+    focusedLabelColor = Color.White,
+    unfocusedLabelColor = Color.White.copy(alpha = 0.80f),
+    focusedLeadingIconColor = Color.White,
+    unfocusedLeadingIconColor = Color.White.copy(alpha = 0.85f),
+    focusedTrailingIconColor = Color.White,
+    unfocusedTrailingIconColor = Color.White.copy(alpha = 0.85f),
+    focusedPlaceholderColor = Color.White.copy(alpha = 0.6f),
+    unfocusedPlaceholderColor = Color.White.copy(alpha = 0.6f)
+)
