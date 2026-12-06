@@ -544,7 +544,7 @@ app.post('/api/super-admin/login', async (req, res) => {
     if (envCode) {
       const expected = computeSuperAdminKey(envCode);
       if (!timingSafeHexEquals(candidateHash, expected)) {
-        return res.status(401).json({ error: "Super Admin maxfiy kaliti noto'g'ri." });
+        return res.status(401).json({ error: "Kod noto'g'ri: Render'dagi SUPER_ADMIN_CODE qiymati bilan mos kelmadi. Render Environment'dagi qiymatni tekshiring." });
       }
       return res.json({ token: signToken({ role: 'SUPER_ADMIN' }) });
     }
@@ -553,7 +553,7 @@ app.post('/api/super-admin/login', async (req, res) => {
     const existing = r.rows[0]?.code_hash || '';
     if (existing) {
       if (!timingSafeHexEquals(candidateHash, existing)) {
-        return res.status(401).json({ error: "Super Admin maxfiy kaliti noto'g'ri." });
+        return res.status(401).json({ error: "Kod noto'g'ri: Render'da SUPER_ADMIN_CODE o'rnatilmagan, saqlangan master kalit bilan mos kelmadi. Web'da yaratgan kodingizni kiriting yoki SUPER_ADMIN_CODE ni qo'shing." });
       }
       return res.json({ token: signToken({ role: 'SUPER_ADMIN' }) });
     }
@@ -1891,6 +1891,15 @@ function platformKeyFor(user) {
 // Qaysi suhbatga kirish mumkinligini tekshiradi. Qaytaradi: { ok, student? } yoki { ok:false, status, error }.
 async function chatCheckAccess(user, channel, studentId) {
   if (channel === 'center') return { ok: true };
+  if (channel === 'peer') {
+    if (user.kind !== 'PARENT') return { ok: false, status: 403, error: "Bu kanal faqat o'quvchilar uchun." };
+    const other = String(studentId || '').trim().slice(0, 64);
+    if (!other || other === user.studentId) return { ok: false, status: 400, error: "Sinfdosh tanlanmagan." };
+    const found = (await pool.query('SELECT id FROM students WHERE id = $1 AND center_id = $2 LIMIT 1', [other, user.centerId])).rows[0];
+    if (!found) return { ok: false, status: 404, error: "O'quvchi topilmadi." };
+    const pair = [user.studentId, other].sort();
+    return { ok: true, threadKey: `peer:${pair[0]}|${pair[1]}` };
+  }
   if (channel === 'platform') {
     if (user.kind === 'SUPER') {
       const key = String(studentId || '').trim().slice(0, 120);
@@ -1951,7 +1960,7 @@ app.get('/api/chat/messages', chatAuth, async (req, res) => {
     if (!access.ok) return res.status(access.status).json({ error: access.error });
     const threadId = channel === 'direct'
       ? (user.kind === 'PARENT' ? user.studentId : String(req.query.studentId || ''))
-      : (channel === 'platform' ? access.threadKey : '');
+      : ((channel === 'platform' || channel === 'peer') ? access.threadKey : '');
     const sinceEpoch = Number(req.query.since || 0) || 0;
     const rows = (await pool.query(
       `SELECT * FROM chat_messages
@@ -1964,6 +1973,38 @@ app.get('/api/chat/messages', chatAuth, async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+// O'quvchilar o'rtasidagi suhbatlar (kalit: peer:<id1>|<id2>, id'lar tartibda).
+async function peerThreadsFor(u) {
+  if (u.kind !== 'PARENT' || !u.studentId) return [];
+  const me = u.studentId;
+  const rows = (await pool.query(
+    `SELECT DISTINCT ON (thread_student_id) thread_student_id AS key, body, sender_kind, sender_id, sender_name, created_at_epoch AS at
+     FROM chat_messages WHERE center_id = $1 AND channel = 'peer' AND thread_student_id LIKE 'peer:%'
+     ORDER BY thread_student_id, created_at_epoch DESC`,
+    [u.centerId]
+  )).rows;
+  const mine = rows.map((r) => {
+    const parts = r.key.slice(5).split('|');
+    return { r, other: parts.find((x) => x !== me), includes: parts.includes(me) };
+  }).filter((x) => x.includes && x.other);
+  if (!mine.length) return [];
+  const ids = mine.map((x) => x.other);
+  const names = new Map((await pool.query(
+    'SELECT id, full_name FROM students WHERE center_id = $1 AND id = ANY($2::text[])', [u.centerId, ids]
+  )).rows.map((x) => [x.id, x.full_name]));
+  return mine.map(({ r, other }) => ({
+    key: r.key,
+    studentId: other,
+    title: names.get(other) || "O'quvchi",
+    last: {
+      body: r.body,
+      senderName: r.sender_name,
+      mine: r.sender_kind === 'PARENT' && r.sender_id === me,
+      at: Number(r.at || 0),
+    },
+  }));
+}
 
 // Chatlar ro'yxati: markaz, shaxsiy suhbat va (xodim uchun) o'quvchilar bo'yicha oxirgi xabar.
 app.get('/api/chat/threads', chatAuth, async (req, res) => {
@@ -2017,6 +2058,7 @@ app.get('/api/chat/threads', chatAuth, async (req, res) => {
         center: lastOf(centerRow), platform: lastOf(platformRow),
         direct: lastOf(self),
         directBlocked: blockedKeys.has(`direct:${u.studentId}`),
+        peers: await peerThreadsFor(u),
         students: [],
       });
     }
@@ -2101,7 +2143,7 @@ app.post('/api/chat/messages', chatAuth, async (req, res) => {
     }
     const threadId = channel === 'direct'
       ? (user.kind === 'PARENT' ? user.studentId : String(req.body.studentId || ''))
-      : (channel === 'platform' ? access.threadKey : '');
+      : ((channel === 'platform' || channel === 'peer') ? access.threadKey : '');
     const blockKey = channel === 'direct' ? `direct:${threadId}` : 'center';
     const blocked = (await pool.query(
       'SELECT blocked_by_name FROM chat_thread_blocks WHERE center_id = $1 AND thread_key = $2', [user.centerId, blockKey]

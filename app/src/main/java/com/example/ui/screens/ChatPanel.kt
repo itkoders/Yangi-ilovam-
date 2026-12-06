@@ -307,6 +307,22 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
             )
         )
     }
+    t?.peers?.forEach { peer ->
+        rows.add(
+            ListRow(
+                key = "peer:${peer.studentId}",
+                title = peer.title,
+                subtitle = "Sinfdosh",
+                last = peer.last,
+                channel = ChatRepository.CHANNEL_PEER,
+                studentId = peer.studentId,
+                primaryTag = "SHAXSIY",
+                primaryTagColor = PrimaryBlue,
+                iconRes = null,
+                verified = false
+            )
+        )
+    }
     return rows.sortedByDescending { it.last?.atEpoch ?: 0L }
 }
 
@@ -593,7 +609,7 @@ private fun ChatListView(
                     )
                     Spacer(Modifier.size(8.dp))
                     Text(
-                        text = "Hammaga yozish uchun markaz guruh chatidan foydalaning.",
+                        text = "Shaxsiy xabar yozish yoki markaz guruhiga o'tish mumkin.",
                         style = MaterialTheme.typography.labelMedium,
                         textAlign = TextAlign.Center,
                         color = p.sub
@@ -601,6 +617,21 @@ private fun ChatListView(
                 }
             },
             confirmButton = {
+                TextButton(onClick = {
+                    openClassmate = null
+                    onOpen(
+                        OpenThread(
+                            key = "peer:${c.id}",
+                            channel = ChatRepository.CHANNEL_PEER,
+                            studentId = c.id,
+                            title = c.fullName,
+                            subtitle = "Sinfdosh",
+                            verified = false
+                        )
+                    )
+                }) { Text("Yozish") }
+            },
+            dismissButton = {
                 TextButton(onClick = {
                     openClassmate = null
                     onOpen(
@@ -614,10 +645,7 @@ private fun ChatListView(
                             verified = false
                         )
                     )
-                }) { Text("Markaz chatiga o'tish") }
-            },
-            dismissButton = {
-                TextButton(onClick = { openClassmate = null }) { Text("Yopish") }
+                }) { Text("Markaz guruhi") }
             }
         )
     }

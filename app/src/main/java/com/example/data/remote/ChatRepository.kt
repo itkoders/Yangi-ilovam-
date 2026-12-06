@@ -54,8 +54,12 @@ data class ChatThreads(
     val students: List<ChatStudentRow>,
     val centerVerified: Boolean = false,
     val directBlocked: Boolean = false,
-    val platform: ChatLast? = null
+    val platform: ChatLast? = null,
+    val peers: List<ChatPeer> = emptyList()
 )
+
+/** O'quvchi-sinfdosh suhbati (ro'yxat uchun). */
+data class ChatPeer(val key: String, val studentId: String, val title: String, val last: ChatLast?)
 
 /**
  * Kim yozayotgani. Ota-ona: portal kaliti. Admin: admin kaliti (accessKey).
@@ -86,6 +90,7 @@ object ChatRepository {
     const val CHANNEL_CENTER = "center"
     const val CHANNEL_DIRECT = "direct"
     const val CHANNEL_PLATFORM = "platform"
+    const val CHANNEL_PEER = "peer"
     const val MAX_LEN = 1000
 
     private fun JSONObject.toChatMessage() = ChatMessage(
@@ -167,7 +172,18 @@ object ChatRepository {
                 },
                 centerVerified = reply.optBoolean("centerVerified", false),
                 directBlocked = reply.optBoolean("directBlocked", false),
-                platform = reply.optJSONObject("platform").toLast()
+                platform = reply.optJSONObject("platform").toLast(),
+                peers = reply.optJSONArray("peers").let { arr ->
+                    if (arr == null) emptyList() else List(arr.length()) { i ->
+                        val o = arr.getJSONObject(i)
+                        ChatPeer(
+                            key = o.optString("key"),
+                            studentId = o.optString("studentId"),
+                            title = o.optString("title"),
+                            last = o.optJSONObject("last").toLast()
+                        )
+                    }
+                }
             )
         )
     } catch (e: CancellationException) {
