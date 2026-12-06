@@ -1,7 +1,6 @@
 package com.example.data.remote
 
 import android.content.Context
-import com.example.BuildConfig
 import com.example.domain.model.AssessmentTest
 import com.example.domain.model.AttendanceRecord
 import com.example.domain.model.AttendanceStatus
@@ -1724,24 +1723,14 @@ class CenterRepository(
 
     // --- SUPER ADMIN GLOBAL MANAGEMENT ---
 
-    private fun configuredEnvSuperAdminCode(): String {
-        val raw = BuildConfig.SUPER_ADMIN_CODE.trim()
-        return if (raw.isBlank() || raw == "SUPER_ADMIN_CODE_DEFAULT_VALUE") "" else raw
-    }
 
     suspend fun isSuperAdminConfiguredInCloudOrEnv(): Result<Boolean> {
-        if (configuredEnvSuperAdminCode().isNotBlank()) return Result.success(true)
         return try {
-            val res = neon.query(
-                "SELECT code_hash FROM super_admin_config WHERE id = 'master' LIMIT 1",
-                emptyList()
-            )
-            val hash = res.rows.firstOrNull()?.colStr("code_hash").orEmpty()
-            Result.success(hash.isNotBlank())
+            val reply = PortalApi.get("/api/super-admin/status")
+            Result.success(reply.optBoolean("configured", false))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logNeonError(e, NeonOperationType.GET, "super_admin_config/master")
             Result.failure(e)
         }
     }
@@ -1754,116 +1743,41 @@ class CenterRepository(
         if (clean.length < 6) {
             return Result.failure(IllegalArgumentException("Super Admin kaliti kamida 6 ta belgidan iborat bo'lishi kerak."))
         }
-        val candidateHash = PortalCredentialsGenerator.computeSuperAdminKey(clean)
-        val envCode = configuredEnvSuperAdminCode()
-        if (envCode.isNotBlank()) {
-            val envHash = PortalCredentialsGenerator.computeSuperAdminKey(envCode)
-            return if (constantTimeHexEquals(candidateHash, envHash)) {
-                Result.success(candidateHash)
-            } else {
-                Result.failure(IllegalArgumentException("Super Admin maxfiy kaliti noto'g'ri."))
-            }
-        }
         return try {
-            val existing = neon.query(
-                "SELECT code_hash FROM super_admin_config WHERE id = 'master' LIMIT 1",
-                emptyList()
-            ).rows.firstOrNull()?.colStr("code_hash").orEmpty()
-
-            if (existing.isNotBlank()) {
-                if (constantTimeHexEquals(candidateHash, existing)) {
-                    Result.success(candidateHash)
-                } else {
-                    Result.failure(IllegalArgumentException("Super Admin maxfiy kaliti noto'g'ri."))
-                }
-            } else if (setupNewMasterCode) {
-                neon.query(
-                    """
-                    INSERT INTO super_admin_config (id, code_hash, updated_at_epoch)
-                    VALUES ('master', \$1::text, \$2::bigint)
-                    ON CONFLICT (id) DO NOTHING
-                    """.trimIndent(),
-                    listOf(candidateHash, nowEpochSec())
-                )
-                val check = neon.query(
-                    "SELECT code_hash FROM super_admin_config WHERE id = 'master' LIMIT 1",
-                    emptyList()
-                ).rows.firstOrNull()?.colStr("code_hash").orEmpty()
-                if (constantTimeHexEquals(candidateHash, check)) {
-                    Result.success(candidateHash)
-                } else {
-                    Result.failure(IllegalStateException("Super Admin kaliti allaqachon o'rnatilgan."))
-                }
-            } else {
-                Result.failure(IllegalStateException("Super Admin kaliti hali o'rnatilmagan. Birinchi kirishda yangi master kalit yarating."))
-            }
+            // Kalit serverda tekshiriladi; ilovaga faqat vaqtinchalik token saqlanadi
+            val reply = PortalApi.post(
+                "/api/super-admin/login",
+                JSONObject().put("code", clean).put("setupFirstTime", setupNewMasterCode)
+            )
+            val token = reply.optString("token").takeIf { it.isNotBlank() }
+                ?: return Result.failure(IllegalStateException("Super Admin kirishi amalga oshmadi."))
+            PortalApi.superToken = token
+            Result.success(token)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logNeonError(e, NeonOperationType.WRITE, "super_admin_config/master")
             Result.failure(e)
         }
     }
 
     suspend fun fetchSuperAdminOverview(): Result<Triple<SuperAdminGlobalStats, List<CenterGlobalOverview>, List<GlobalAnnouncement>>> {
         return try {
-            coroutineScope {
-                val centersDef = async {
-                    neon.query("SELECT * FROM centers ORDER BY created_at_epoch DESC", emptyList()).rows.map { it.toTutoringCenter() }
-                }
-                val studentsDef = async {
-                    neon.query("SELECT center_id, COUNT(*) AS cnt FROM students GROUP BY center_id", emptyList()).rows
-                }
-                val teachersDef = async {
-                    neon.query("SELECT center_id, COUNT(*) AS cnt FROM teachers GROUP BY center_id", emptyList()).rows
-                }
-                val groupsDef = async {
-                    neon.query("SELECT center_id, COUNT(*) AS cnt FROM study_groups GROUP BY center_id", emptyList()).rows
-                }
-                val attemptsDef = async {
-                    neon.query("SELECT center_id, COUNT(*) AS cnt FROM test_attempts GROUP BY center_id", emptyList()).rows
-                }
-                val paymentsDef = async {
-                    neon.query(
-                        "SELECT center_id, COALESCE(SUM(paid_amount), 0) AS paid_sum FROM payment_records GROUP BY center_id",
-                        emptyList()
-                    ).rows
-                }
-                val annDef = async {
-                    neon.query("SELECT * FROM global_announcements ORDER BY created_at_epoch DESC LIMIT 20", emptyList())
-                        .rows.map { it.toGlobalAnnouncement() }
-                }
-
-                val centers = centersDef.await()
-                val stuByCenter = studentsDef.await().associate { it.colStr("center_id") to it.colLong("cnt", 0L).toInt() }
-                val teachByCenter = teachersDef.await().associate { it.colStr("center_id") to it.colLong("cnt", 0L).toInt() }
-                val grpByCenter = groupsDef.await().associate { it.colStr("center_id") to it.colLong("cnt", 0L).toInt() }
-                val attByCenter = attemptsDef.await().associate { it.colStr("center_id") to it.colLong("cnt", 0L).toInt() }
-                val revByCenter = paymentsDef.await().associate { it.colStr("center_id") to it.colDouble("paid_sum", 0.0) }
-                val announcements = annDef.await()
-
-                val overviews = centers.map { c ->
-                    CenterGlobalOverview(
-                        center = c,
-                        studentCount = stuByCenter[c.id] ?: 0,
-                        teacherCount = teachByCenter[c.id] ?: 0,
-                        groupCount = grpByCenter[c.id] ?: 0,
-                        attemptCount = attByCenter[c.id] ?: 0,
-                        collectedRevenue = revByCenter[c.id] ?: 0.0,
-                        debtAmount = 0.0
-                    )
-                }
-                val stats = SuperAdminGlobalStats(
-                    totalCenters = centers.size,
-                    activeCenters = centers.count { !it.status.equals("SUSPENDED", ignoreCase = true) },
-                    suspendedCenters = centers.count { it.status.equals("SUSPENDED", ignoreCase = true) },
-                    totalStudents = overviews.sumOf { it.studentCount },
-                    totalTeachers = overviews.sumOf { it.teacherCount },
-                    totalAttempts = overviews.sumOf { it.attemptCount },
-                    totalRevenue = overviews.sumOf { it.collectedRevenue }
-                )
-                Result.success(Triple(stats, overviews, announcements))
-            }
+            val json = PortalApi.superRequest("GET", "/api/super-admin/overview")
+            val s = json.optJSONObject("stats") ?: JSONObject()
+            val stats = SuperAdminGlobalStats(
+                totalCenters = s.optInt("totalCenters"),
+                activeCenters = s.optInt("activeCenters"),
+                suspendedCenters = s.optInt("suspendedCenters"),
+                totalStudents = s.optInt("totalStudents"),
+                totalTeachers = s.optInt("totalTeachers"),
+                totalAttempts = s.optInt("totalAttempts"),
+                totalRevenue = s.optDouble("totalRevenue", 0.0)
+            )
+            val centersArr = json.optJSONArray("centers") ?: JSONArray()
+            val overviews = List(centersArr.length()) { i -> centersArr.getJSONObject(i).toCenterOverviewFromPortal() }
+            val annArr = json.optJSONArray("announcements") ?: JSONArray()
+            val announcements = List(annArr.length()) { i -> annArr.getJSONObject(i).toGlobalAnnouncement() }
+            Result.success(Triple(stats, overviews, announcements))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1891,47 +1805,27 @@ class CenterRepository(
         if (cleanUrl.isNotEmpty() && !AppUpdateChecker.isSafeHttpsUrl(cleanUrl)) {
             return Result.failure(IllegalArgumentException("Render portal havolasi https:// bilan boshlanishi kerak."))
         }
-        val adminKey = PortalCredentialsGenerator.computeAdminKey(cleanCode)
+        val safePlan = plan.uppercase(Locale.US).ifBlank { "PRO" }.take(24)
+        val safeQuota = maxStudents.coerceIn(10L, 100_000L)
         return try {
-            val centerId = "ctr_${UUID.randomUUID().toString().replace("-", "").take(16)}"
-            val ownerUid = "admin_$centerId"
+            val reply = PortalApi.superRequest(
+                "POST",
+                "/api/super-admin/centers",
+                JSONObject()
+                    .put("name", cleanName)
+                    .put("adminCode", cleanCode)
+                    .put("plan", safePlan)
+                    .put("maxStudents", safeQuota)
+                    .put("renderPortalUrl", cleanUrl)
+            )
+            val centerId = reply.optString("id")
+            if (centerId.isBlank()) return Result.failure(IllegalStateException("Markaz yaratilmadi."))
             val now = nowEpochSec()
-            val membersJson = JSONArray(listOf(ownerUid)).toString()
-            val safePlan = plan.uppercase(Locale.US).ifBlank { "PRO" }.take(24)
-            val safeQuota = maxStudents.coerceIn(10L, 100_000L)
-
-            neon.query(
-                """
-                INSERT INTO centers (
-                    id, owner_uid, name, member_uids, admin_uids, admin_code_hash, last_admin_key,
-                    test_weight, attendance_weight, homework_weight, parent_portal_enabled,
-                    status, plan, max_students, render_portal_url,
-                    version, created_at_epoch, updated_at_epoch
-                ) VALUES (
-                    \$1::text, \$2::text, \$3::text, \$4::jsonb, \$5::jsonb, \$6::text, \$7::text,
-                    50, 25, 25, TRUE, 'ACTIVE', \$8::text, \$9::bigint, \$10::text,
-                    1, \$11::bigint, \$11::bigint
-                )
-                """.trimIndent(),
-                listOf(centerId, ownerUid, cleanName, membersJson, membersJson, adminKey, adminKey, safePlan, safeQuota, cleanUrl, now)
-            )
-            neon.query(
-                """
-                INSERT INTO admin_portals (
-                    admin_key, center_id, center_name, owner_uid, active, version, created_at_epoch, updated_at_epoch
-                ) VALUES (
-                    \$1::text, \$2::text, \$3::text, \$4::text, TRUE, 1, \$5::bigint, \$5::bigint
-                )
-                """.trimIndent(),
-                listOf(adminKey, centerId, cleanName, ownerUid, now)
-            )
             Result.success(
                 TutoringCenter(
                     id = centerId,
-                    ownerUid = ownerUid,
+                    ownerUid = "admin_$centerId",
                     name = cleanName,
-                    adminCodeHash = adminKey,
-                    lastAdminKey = adminKey,
                     status = "ACTIVE",
                     plan = safePlan,
                     maxStudents = safeQuota,
@@ -1967,38 +1861,20 @@ class CenterRepository(
         if (cleanUpdateUrl.isNotEmpty() && !AppUpdateChecker.isSafeHttpsUrl(cleanUpdateUrl)) {
             return Result.failure(IllegalArgumentException("APK yuklash havolasi https:// bilan boshlanishi kerak."))
         }
-        val safeStatus = if (status.equals("SUSPENDED", ignoreCase = true)) "SUSPENDED" else "ACTIVE"
-        val safePlan = plan.trim().uppercase(Locale.US).ifBlank { "PRO" }.take(24)
-        val safeQuota = maxStudents.coerceIn(10L, 100_000L)
         val normalizedRepo = if (githubRepo.isBlank()) "" else AppUpdateChecker.normalizeGithubRepo(githubRepo)
         return try {
-            neon.query(
-                """
-                UPDATE centers SET
-                    status = \$1::text,
-                    plan = \$2::text,
-                    max_students = \$3::bigint,
-                    render_portal_url = \$4::text,
-                    latest_app_version_code = \$5::bigint,
-                    latest_app_version_name = \$6::text,
-                    update_download_url = \$7::text,
-                    github_update_repo = \$8::text,
-                    version = version + 1,
-                    updated_at_epoch = \$9::bigint
-                WHERE id = \$10::text
-                """.trimIndent(),
-                listOf(
-                    safeStatus,
-                    safePlan,
-                    safeQuota,
-                    cleanPortalUrl,
-                    latestVersionCode.coerceIn(0L, 1_000_000L),
-                    latestVersionName.trim().take(32),
-                    cleanUpdateUrl,
-                    normalizedRepo.take(120),
-                    nowEpochSec(),
-                    centerId
-                )
+            PortalApi.superRequest(
+                "PATCH",
+                "/api/super-admin/centers/$centerId",
+                JSONObject()
+                    .put("status", if (status.equals("SUSPENDED", ignoreCase = true)) "SUSPENDED" else "ACTIVE")
+                    .put("plan", plan.trim().uppercase(Locale.US).ifBlank { "PRO" }.take(24))
+                    .put("maxStudents", maxStudents.coerceIn(10L, 100_000L))
+                    .put("renderPortalUrl", cleanPortalUrl)
+                    .put("latestVersionCode", latestVersionCode.coerceIn(0L, 1_000_000L))
+                    .put("latestVersionName", latestVersionName.trim().take(32))
+                    .put("updateDownloadUrl", cleanUpdateUrl)
+                    .put("githubRepo", normalizedRepo.take(120))
             )
             notifyCenterUpdated(centerId)
             Result.success(Unit)
@@ -2020,30 +1896,11 @@ class CenterRepository(
         if (!PortalCredentialsGenerator.isValidAdminCode(cleanCode)) {
             return Result.failure(IllegalArgumentException("Yangi Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak."))
         }
-        val newKey = PortalCredentialsGenerator.computeAdminKey(cleanCode)
-        val now = nowEpochSec()
         return try {
-            neon.query("DELETE FROM admin_portals WHERE center_id = \$1::text", listOf(centerId))
-            neon.query(
-                """
-                INSERT INTO admin_portals (
-                    admin_key, center_id, center_name, owner_uid, active, version, created_at_epoch, updated_at_epoch
-                ) VALUES (
-                    \$1::text, \$2::text, \$3::text, \$4::text, TRUE, 1, \$5::bigint, \$5::bigint
-                )
-                """.trimIndent(),
-                listOf(newKey, centerId, centerName.take(120), ownerUid.ifBlank { "admin_$centerId" }, now)
-            )
-            neon.query(
-                """
-                UPDATE centers
-                SET admin_code_hash = \$1::text,
-                    last_admin_key = \$1::text,
-                    version = version + 1,
-                    updated_at_epoch = \$2::bigint
-                WHERE id = \$3::text
-                """.trimIndent(),
-                listOf(newKey, now, centerId)
+            PortalApi.superRequest(
+                "POST",
+                "/api/super-admin/centers/$centerId/reset-key",
+                JSONObject().put("newAdminCode", cleanCode)
             )
             notifyCenterUpdated(centerId)
             Result.success(Unit)
@@ -2073,30 +1930,19 @@ class CenterRepository(
         }
         val normalizedRepo = if (githubRepo.isBlank()) "" else AppUpdateChecker.normalizeGithubRepo(githubRepo)
         return try {
-            val res = neon.query(
-                """
-                UPDATE centers SET
-                    latest_app_version_code = CASE WHEN \$1::bigint > 0 THEN \$1::bigint ELSE latest_app_version_code END,
-                    latest_app_version_name = CASE WHEN \$2::text <> '' THEN \$2::text ELSE latest_app_version_name END,
-                    update_download_url = CASE WHEN \$3::text <> '' THEN \$3::text ELSE update_download_url END,
-                    update_notes = CASE WHEN \$4::text <> '' THEN \$4::text ELSE update_notes END,
-                    github_update_repo = CASE WHEN \$5::text <> '' THEN \$5::text ELSE github_update_repo END,
-                    render_portal_url = CASE WHEN \$6::text <> '' THEN \$6::text ELSE render_portal_url END,
-                    version = version + 1,
-                    updated_at_epoch = \$7::bigint
-                """.trimIndent(),
-                listOf(
-                    latestVersionCode.coerceIn(0L, 1_000_000L),
-                    latestVersionName.trim().take(32),
-                    cleanUpdateUrl,
-                    updateNotes.trim().take(500),
-                    normalizedRepo.take(120),
-                    cleanRenderUrl,
-                    nowEpochSec()
-                )
+            val reply = PortalApi.superRequest(
+                "POST",
+                "/api/super-admin/ota",
+                JSONObject()
+                    .put("latestVersionCode", latestVersionCode.coerceIn(0L, 1_000_000L))
+                    .put("latestVersionName", latestVersionName.trim().take(32))
+                    .put("downloadUrl", cleanUpdateUrl)
+                    .put("updateNotes", updateNotes.trim().take(500))
+                    .put("githubRepo", normalizedRepo.take(120))
+                    .put("renderPortalUrl", cleanRenderUrl)
             )
             refreshSignals.tryEmit(REFRESH_ALL)
-            Result.success(res.rowCount.coerceAtLeast(1))
+            Result.success(reply.optInt("updated", 0).coerceAtLeast(1))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -2116,49 +1962,29 @@ class CenterRepository(
         if (cleanTitle.isBlank() || cleanMsg.isBlank()) {
             return Result.failure(IllegalArgumentException("E'lon sarlavhasi va matnini kiriting."))
         }
-        val now = nowEpochSec()
-        val id = "gann_${UUID.randomUUID().toString().replace("-", "").take(16)}"
         return try {
-            neon.query(
-                """
-                INSERT INTO global_announcements (id, title, message, target_plan, created_at_epoch)
-                VALUES (\$1::text, \$2::text, \$3::text, \$4::text, \$5::bigint)
-                """.trimIndent(),
-                listOf(id, cleanTitle, cleanMsg, targetPlan.uppercase(Locale.US).take(24), now)
+            PortalApi.superRequest(
+                "POST",
+                "/api/super-admin/broadcast",
+                JSONObject()
+                    .put("title", cleanTitle)
+                    .put("message", cleanMsg)
+                    .put("targetPlan", targetPlan.uppercase(Locale.US).take(24))
+                    .put("alsoNotifyCenters", alsoNotifyCenters)
             )
-            if (alsoNotifyCenters) {
-                val activeCenters = neon.query(
-                    "SELECT * FROM centers WHERE status <> 'SUSPENDED'",
-                    emptyList()
-                ).rows.map { it.toTutoringCenter() }
-                activeCenters.take(40).forEach { center ->
-                    createNotification(
-                        center = center,
-                        studentId = "",
-                        studentName = "TA'LIM NAZORATI Boshqaruvi",
-                        type = NotificationType.DAVOMAT,
-                        title = "🌐 Global e'lon: $cleanTitle",
-                        message = cleanMsg,
-                        sentTelegram = false
-                    )
-                }
-            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logNeonError(e, NeonOperationType.CREATE, "global_announcements/$id")
+            logNeonError(e, NeonOperationType.CREATE, "global_announcements")
             Result.failure(e)
         }
     }
 
     suspend fun fetchLatestGlobalAnnouncements(): Result<List<GlobalAnnouncement>> {
         return try {
-            val rows = neon.query(
-                "SELECT * FROM global_announcements ORDER BY created_at_epoch DESC LIMIT 10",
-                emptyList()
-            ).rows.map { it.toGlobalAnnouncement() }
-            Result.success(rows)
+            val arr = PortalApi.get("/api/announcements/latest").optJSONArray("rows") ?: JSONArray()
+            Result.success(List(arr.length()) { i -> arr.getJSONObject(i).toGlobalAnnouncement() })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -2166,16 +1992,6 @@ class CenterRepository(
             Result.failure(e)
         }
     }
-
-    private fun constantTimeHexEquals(a: String, b: String): Boolean {
-        if (a.length != b.length || a.isEmpty()) return false
-        var diff = 0
-        for (i in a.indices) {
-            diff = diff or (a[i].code xor b[i].code)
-        }
-        return diff == 0
-    }
-
     companion object {
         private const val POLL_INTERVAL_MS = 10_000L
         const val REFRESH_ALL = "__refresh_all__"
@@ -2221,6 +2037,31 @@ private fun JSONObject.toTutoringCenter() = TutoringCenter(
     createdAtEpoch = colLong("created_at_epoch", 0L),
     updatedAtEpoch = colLong("updated_at_epoch", 0L)
 )
+
+private fun JSONObject.toCenterOverviewFromPortal(): CenterGlobalOverview {
+    val c = optJSONObject("center") ?: JSONObject()
+    return CenterGlobalOverview(
+        center = TutoringCenter(
+            id = c.optString("id"),
+            ownerUid = c.optString("ownerUid"),
+            name = c.optString("name", "Ta'lim Nazorati Markazi"),
+            status = c.optString("status", "ACTIVE"),
+            plan = c.optString("plan", "PRO"),
+            maxStudents = c.optLong("maxStudents", 500L),
+            renderPortalUrl = c.optString("renderPortalUrl"),
+            latestAppVersionCode = c.optLong("latestAppVersionCode", 0L),
+            latestAppVersionName = c.optString("latestAppVersionName"),
+            updateDownloadUrl = c.optString("updateDownloadUrl"),
+            githubUpdateRepo = c.optString("githubUpdateRepo"),
+            createdAtEpoch = c.optLong("createdAtEpoch", 0L)
+        ),
+        studentCount = optInt("studentCount"),
+        teacherCount = optInt("teacherCount"),
+        groupCount = optInt("groupCount"),
+        attemptCount = optInt("attemptCount"),
+        collectedRevenue = optDouble("collectedRevenue", 0.0)
+    )
+}
 
 private fun JSONObject.toGlobalAnnouncement() = GlobalAnnouncement(
     id = colStr("id"),

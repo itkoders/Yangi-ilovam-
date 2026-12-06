@@ -101,6 +101,7 @@ import com.example.data.local.ActivePortalSession
 import com.example.data.local.AppThemeMode
 import com.example.data.local.PreferencesStore
 import com.example.data.remote.CenterRepository
+import com.example.data.remote.PortalApi
 import com.example.domain.model.AssessmentTest
 import com.example.domain.model.ParentPortalSnapshot
 import com.example.domain.model.PortalAvailableTest
@@ -359,6 +360,8 @@ fun AppContent(
                 }
             )
         } else if (hasSuperAdminSession) {
+            // Saqlangan token qayta tiklanadi (server tokeni 12 soat amal qiladi)
+            PortalApi.superToken = authSession.accessKey
             SuperAdminHostScreen(
                 repository = repository,
                 isOnline = isOnline,

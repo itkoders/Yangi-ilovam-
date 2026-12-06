@@ -729,7 +729,10 @@ app.post('/api/super-admin/broadcast', requireRole('SUPER_ADMIN'), async (req, r
       [id, title, message, targetPlan, now]
     );
 
-    const activeCenters = (await pool.query("SELECT id, owner_uid, member_uids FROM centers WHERE status <> 'SUSPENDED'")).rows;
+    const notifyCenters = req.body?.alsoNotifyCenters !== false;
+    const activeCenters = notifyCenters
+      ? (await pool.query("SELECT id, owner_uid, member_uids FROM centers WHERE status <> 'SUSPENDED'")).rows
+      : [];
     for (const c of activeCenters.slice(0, 50)) {
       const nid = `ntf_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
       await pool.query(
@@ -741,6 +744,48 @@ app.post('/api/super-admin/broadcast', requireRole('SUPER_ADMIN'), async (req, r
       );
     }
     res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// OTA: barcha markazlarga yangi ilova versiyasi e'lon qilish (faqat Super Admin)
+app.post('/api/super-admin/ota', requireRole('SUPER_ADMIN'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const verCode = Math.min(1000000, Math.max(0, Number(req.body?.latestVersionCode || 0)));
+    const verName = sanitizeShort(req.body?.latestVersionName, 32);
+    const downloadUrl = sanitizeShort(req.body?.downloadUrl, 300);
+    const notes = sanitizeShort(req.body?.updateNotes, 500);
+    const githubRepo = sanitizeShort(req.body?.githubRepo, 120);
+    const renderPortalUrl = sanitizeShort(req.body?.renderPortalUrl, 300);
+    if (downloadUrl && !isSafeHttpsUrl(downloadUrl)) return res.status(400).json({ error: "APK havolasi https:// bilan boshlanishi kerak." });
+    if (renderPortalUrl && !isSafeHttpsUrl(renderPortalUrl)) return res.status(400).json({ error: "Render portal havolasi https:// bilan boshlanishi kerak." });
+    const r = await pool.query(
+      `UPDATE centers SET
+        latest_app_version_code = CASE WHEN $1::bigint > 0 THEN $1::bigint ELSE latest_app_version_code END,
+        latest_app_version_name = CASE WHEN $2::text <> '' THEN $2::text ELSE latest_app_version_name END,
+        update_download_url = CASE WHEN $3::text <> '' THEN $3::text ELSE update_download_url END,
+        update_notes = CASE WHEN $4::text <> '' THEN $4::text ELSE update_notes END,
+        github_update_repo = CASE WHEN $5::text <> '' THEN $5::text ELSE github_update_repo END,
+        render_portal_url = CASE WHEN $6::text <> '' THEN $6::text ELSE render_portal_url END,
+        version = version + 1,
+        updated_at_epoch = $7::bigint`,
+      [verCode, verName, downloadUrl, notes, githubRepo, renderPortalUrl, nowEpoch()]
+    );
+    res.json({ updated: r.rowCount || 0 });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Oxirgi global e'lonlar (hamma markazlar uchun o'qish; maxfiy ma'lumot yo'q)
+app.get('/api/announcements/latest', async (_req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  try {
+    await ensureSchema();
+    const r = await pool.query('SELECT id, title, message, target_plan, created_at_epoch FROM global_announcements ORDER BY created_at_epoch DESC LIMIT 10');
+    res.json({ rows: r.rows });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

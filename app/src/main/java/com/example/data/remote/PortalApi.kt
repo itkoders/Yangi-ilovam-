@@ -124,6 +124,66 @@ object PortalApi {
         }
     }
 
+    /** Ochiq (kalit talab qilmaydigan) GET so'rovi. */
+    suspend fun get(path: String): JSONObject = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(baseUrl() + path).get().build()
+        client.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            val json = try {
+                JSONObject(text)
+            } catch (_: Exception) {
+                JSONObject()
+            }
+            if (!response.isSuccessful) {
+                throw PortalHttpException(
+                    response.code,
+                    json.optString("error").ifBlank { "Portal xatosi: HTTP ${response.code}" }
+                )
+            }
+            json
+        }
+    }
+
+    /** Super Admin sessiya tokeni (serverda 12 soatga beriladi). */
+    @Volatile
+    var superToken: String? = null
+
+    /** Super Admin so'rovi: Bearer token bilan. Token eskirsa aniq xabar beriladi. */
+    suspend fun superRequest(method: String, path: String, body: JSONObject? = null): JSONObject =
+        withContext(Dispatchers.IO) {
+            val token = superToken?.takeIf { it.isNotBlank() }
+                ?: throw IOException("Super Admin sessiyasi tugagan. Qayta kiring.")
+            val builder = Request.Builder()
+                .url(baseUrl() + path)
+                .header("Authorization", "Bearer $token")
+            val payload = body?.toString()?.toRequestBody(jsonType)
+            when (method) {
+                "GET" -> builder.get()
+                "POST" -> builder.post(payload ?: "{}".toRequestBody(jsonType))
+                "PATCH" -> builder.patch(payload ?: "{}".toRequestBody(jsonType))
+                else -> throw IllegalArgumentException("Noto'g'ri so'rov turi: $method")
+            }
+            client.newCall(builder.build()).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                val json = try {
+                    JSONObject(text)
+                } catch (_: Exception) {
+                    JSONObject()
+                }
+                if (response.code == 401) {
+                    superToken = null
+                    throw PortalHttpException(401, "Super Admin sessiyasi tugagan. Qayta kiring.")
+                }
+                if (!response.isSuccessful) {
+                    throw PortalHttpException(
+                        response.code,
+                        json.optString("error").ifBlank { "Portal xatosi: HTTP ${response.code}" }
+                    )
+                }
+                json
+            }
+        }
+
     suspend fun post(path: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(baseUrl() + path)
