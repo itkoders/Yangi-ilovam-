@@ -137,7 +137,7 @@ import com.example.ui.screens.HomeworkScreen
 import com.example.ui.screens.JournalScreen
 import com.example.ui.screens.MenuDestination
 import com.example.ui.screens.NotificationsScreen
-import com.example.ui.screens.StaffMessagesHub
+import com.example.ui.screens.ChatPanel
 import com.example.ui.screens.staffChatIdentity
 import com.example.ui.screens.OmrScannerScreen
 import com.example.ui.screens.OnlineTestRunnerScreen
@@ -177,6 +177,7 @@ enum class BottomTab(
     PROFILE("tab_profile", "Profil", Icons.Default.Person),
     RANKING("tab_ranking", "Reyting", Icons.Default.EmojiEvents),
     MESSAGES("tab_messages", "Xabarlar", Icons.Default.Notifications),
+    CHAT("tab_chat", "Chat", Icons.Default.Chat),
     REPORT("tab_report", "Hisobot", Icons.Default.Assessment)
 }
 
@@ -185,6 +186,7 @@ private fun BottomTab.navIconRes(): Int = when (this) {
     BottomTab.PROFILE -> R.drawable.nav_icon_profile
     BottomTab.RANKING -> R.drawable.nav_icon_trophy
     BottomTab.MESSAGES -> R.drawable.nav_icon_bell
+    BottomTab.CHAT -> R.drawable.nav_icon_chat
     BottomTab.REPORT -> R.drawable.nav_icon_chart
 }
 
@@ -796,6 +798,7 @@ private fun AuthenticatedAppShell(
             currentRoute == BottomTab.PROFILE.route -> "O'quvchilar va Profillar"
             currentRoute == BottomTab.RANKING.route -> "Umumiy Reyting"
             currentRoute == BottomTab.MESSAGES.route -> "Xabarlar"
+            currentRoute == BottomTab.CHAT.route -> "Chat"
             currentRoute == BottomTab.REPORT.route -> "Hisobotlar"
             else -> MenuDestination.entries.firstOrNull { it.route == currentRoute }?.titleUz ?: "TA'LIM NAZORATI"
         }
@@ -1190,7 +1193,7 @@ private fun AuthenticatedAppShell(
                                                     )
                                                 }
                                                 composable(BottomTab.MESSAGES.route) {
-                                                    StaffMessagesHub(identity = staffChatIdentity(data), notifications = {
+                                                    Box(modifier = Modifier.fillMaxSize()) {
                                                         NotificationsScreen(
                                                         data = data,
                                                         notificationSettings = notificationSettings,
@@ -1222,7 +1225,18 @@ private fun AuthenticatedAppShell(
                                                             }
                                                         }
                                                     )
-                                                    })
+                                                }
+                                                }
+                                                composable(BottomTab.CHAT.route) {
+                                                    Column(modifier = Modifier.fillMaxSize()) {
+                                                        ChatPanel(
+                                                            identity = staffChatIdentity(data),
+                                                            isStaff = true,
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .padding(16.dp)
+                                                        )
+                                                    }
                                                 }
                                                 composable(BottomTab.REPORT.route) {
                                                     ReportsScreen(
