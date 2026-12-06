@@ -117,6 +117,9 @@ import com.example.ui.components.ToolbarButtonTone
 import com.example.ui.components.WinterFrostBackdrop
 import com.example.ui.components.formatSoum
 import com.example.ui.components.sharePlainTextSafely
+import com.example.R
+import com.example.ui.components.WinterBottomBar
+import com.example.ui.components.WinterNavItem
 import com.example.ui.theme.ErrorContainer
 import com.example.ui.theme.ErrorRed
 import com.example.ui.theme.OnPrimaryContainerBlue
@@ -428,6 +431,14 @@ fun ParentPortalContent(
     val soundEngine = LocalSoundEngine.current
     val clipboardManager = LocalClipboardManager.current
     var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
+    // Navigatsiya: 0=Bosh sahifa (hero+davomat), 1=Testlar, 2=Natijalar, 3=To'lovlar, 4=Xabarlar
+    val legacyTab = when (selectedTab) {
+        0 -> 2
+        1 -> 0
+        2 -> 1
+        3 -> 3
+        else -> 4
+    }
     val pendingTests = remember(availableTests) { availableTests.filter { it.latestAttempt == null } }
     val completedTests = remember(availableTests) { availableTests.filter { it.latestAttempt != null } }
 
@@ -456,13 +467,15 @@ fun ParentPortalContent(
         }
     }
 
+    Column(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
+            .weight(1f)
             .testTag("parent_portal_list"),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (selectedTab == 0) {
         // 1. Hero Student Card with Gauge & Achievement Badge
         item {
             val badgeText = when {
@@ -684,25 +697,10 @@ fun ParentPortalContent(
             }
         }
 
-        // 5. Category Tabs (5 tabs)
-        item {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                tabs.forEachIndexed { idx, label ->
-                    FilterChip(
-                        selected = selectedTab == idx,
-                        onClick = { selectedTab = idx },
-                        label = { Text(label) },
-                        modifier = Modifier.testTag("portal_tab_$idx")
-                    )
-                }
-            }
         }
 
         // 6. Selected Tab Content
-        when (selectedTab) {
+        when (legacyTab) {
             0 -> {
                 item {
                     Row(
@@ -1253,6 +1251,17 @@ fun ParentPortalContent(
                 )
             }
         }
+    }
+
+    WinterBottomBar(
+        items = listOf(
+            WinterNavItem("Bosh sahifa", R.drawable.nav_icon_home, selectedTab == 0, 0) { selectedTab = 0 },
+            WinterNavItem("Testlar", R.drawable.nav_icon_trophy, selectedTab == 1, 0) { selectedTab = 1 },
+            WinterNavItem("Natijalar", R.drawable.nav_icon_chart, selectedTab == 2, 0) { selectedTab = 2 },
+            WinterNavItem("To'lovlar", R.drawable.nav_icon_profile, selectedTab == 3, 0) { selectedTab = 3 },
+            WinterNavItem("Xabarlar", R.drawable.nav_icon_bell, selectedTab == 4, alertEntries.size) { selectedTab = 4 }
+        )
+    )
     }
 
     reviewingAttemptPair?.let { (test, attempt) ->
