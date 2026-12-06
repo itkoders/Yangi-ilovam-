@@ -15,7 +15,8 @@ data class ChatMessage(
     val mine: Boolean,
     val kind: String = "TEXT",
     val media: String = "",
-    val verified: Boolean = false
+    val verified: Boolean = false,
+    val senderId: String = ""
 )
 
 /** Super Admin ro'yxatidagi bitta foydalanuvchi (admin, ustoz yoki o'quvchi). */
@@ -108,7 +109,8 @@ object ChatRepository {
         mine = optBoolean("mine", false),
         kind = optString("kind", "TEXT"),
         media = optString("media"),
-        verified = optBoolean("verified", false)
+        verified = optBoolean("verified", false),
+        senderId = optString("senderId")
     )
 
     /** Xabarlar va (so'ralsa) yuboruvchilar profili (rasm, ko'k belgi). */
