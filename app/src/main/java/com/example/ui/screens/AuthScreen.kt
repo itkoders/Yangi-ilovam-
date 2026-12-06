@@ -186,7 +186,7 @@ fun AuthScreen(
                     .clip(RoundedCornerShape(28.dp))
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.img_auth_hero),
+                    painter = painterResource(id = R.drawable.ill_owl_scene),
                     contentDescription = "Ta'lim Nazorati markaziy tasviri",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()

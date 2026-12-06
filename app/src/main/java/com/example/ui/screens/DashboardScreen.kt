@@ -195,7 +195,7 @@ fun DashboardScreen(
                     .clip(RoundedCornerShape(24.dp))
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.img_hero_academy),
+                    painter = painterResource(id = R.drawable.ill_santa_scene),
                     contentDescription = "Bosh sahifa banneri",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.matchParentSize()
