@@ -1804,6 +1804,21 @@ const CHAT_MAX_LEN = 1000;
 // - admin: x-access-key (64 xonali admin kaliti) + x-center-id
 // - o'qituvchi: x-teacher-uid + x-center-id (/api/center/teacher-session bilan bir xil tekshiruv)
 async function chatAuth(req, res, next) {
+  const authHeader = String(req.get('authorization') || '');
+  if (authHeader.startsWith('Bearer ')) {
+    const payload = verifyToken(authHeader.slice(7).trim());
+    if (payload && payload.role === 'SUPER_ADMIN') {
+      req.chatUser = {
+        kind: 'SUPER',
+        id: 'super',
+        name: 'Super Admin',
+        centerId: String(req.get('x-center-id') || '').trim().slice(0, 64),
+        studentId: '',
+        teacherUid: '',
+      };
+      return next();
+    }
+  }
   const pk = String(req.get('x-portal-key') || '').trim();
   if (pk) {
     const found = await studentByPortalKey(pk).catch(() => null);
@@ -1865,9 +1880,28 @@ function chatStaffOnly(req, res, next) {
   next();
 }
 
+// Super Admin kanali: har bir foydalanuvchining o'z kaliti.
+function platformKeyFor(user) {
+  if (user.kind === 'PARENT') return `PARENT:${user.studentId}`;
+  if (user.kind === 'TEACHER') return `TEACHER:${user.id}`;
+  if (user.kind === 'ADMIN') return `ADMIN:${user.centerId}`;
+  return '';
+}
+
 // Qaysi suhbatga kirish mumkinligini tekshiradi. Qaytaradi: { ok, student? } yoki { ok:false, status, error }.
 async function chatCheckAccess(user, channel, studentId) {
   if (channel === 'center') return { ok: true };
+  if (channel === 'platform') {
+    if (user.kind === 'SUPER') {
+      const key = String(studentId || '').trim().slice(0, 120);
+      if (!key) return { ok: false, status: 400, error: "Suhbat tanlanmagan." };
+      if (!user.centerId) return { ok: false, status: 400, error: "Markaz tanlanmagan." };
+      return { ok: true, threadKey: key };
+    }
+    const key = platformKeyFor(user);
+    if (!key) return { ok: false, status: 403, error: "Bu kanal sizga ochiq emas." };
+    return { ok: true, threadKey: key };
+  }
   if (channel !== 'direct') return { ok: false, status: 400, error: "Kanal noto'g'ri." };
   const targetId = user.kind === 'PARENT' ? user.studentId : String(studentId || '').trim();
   if (!targetId) return { ok: false, status: 400, error: "O'quvchi tanlanmagan." };
@@ -1890,6 +1924,7 @@ function chatRowToJson(r, user) {
     senderName: r.sender_name,
     body: r.body,
     kind: r.kind || 'TEXT',
+    verified: r.sender_kind === 'SUPER',
     media: r.kind && r.kind !== 'TEXT' ? (r.media || '') : '',
     createdAtEpoch: Number(r.created_at_epoch || 0),
   };
@@ -1914,7 +1949,9 @@ app.get('/api/chat/messages', chatAuth, async (req, res) => {
     const channel = String(req.query.channel || 'center');
     const access = await chatCheckAccess(user, channel, req.query.studentId);
     if (!access.ok) return res.status(access.status).json({ error: access.error });
-    const threadId = channel === 'direct' ? (user.kind === 'PARENT' ? user.studentId : String(req.query.studentId || '')) : '';
+    const threadId = channel === 'direct'
+      ? (user.kind === 'PARENT' ? user.studentId : String(req.query.studentId || ''))
+      : (channel === 'platform' ? access.threadKey : '');
     const sinceEpoch = Number(req.query.since || 0) || 0;
     const rows = (await pool.query(
       `SELECT * FROM chat_messages
@@ -1946,6 +1983,14 @@ app.get('/api/chat/threads', chatAuth, async (req, res) => {
     };
     const blockRows = (await pool.query('SELECT thread_key FROM chat_thread_blocks WHERE center_id = $1', [u.centerId])).rows;
     const blockedKeys = new Set(blockRows.map((r) => r.thread_key));
+    const platformKey = platformKeyFor(u);
+    const platformRow = platformKey ? (await pool.query(
+      `SELECT body AS last_body, sender_kind AS last_kind, sender_id AS last_sender_id,
+         sender_name AS last_name, created_at_epoch AS last_at
+       FROM chat_messages WHERE center_id = $1 AND channel = 'platform' AND thread_student_id = $2
+       ORDER BY created_at_epoch DESC LIMIT 1`,
+      [u.centerId, platformKey]
+    )).rows[0] : null;
     const centerInfo = (await pool.query('SELECT verified FROM centers WHERE id = $1 LIMIT 1', [u.centerId])).rows[0];
     const centerVerified = !!(centerInfo && centerInfo.verified);
     const centerRow = (await pool.query(
@@ -1969,7 +2014,7 @@ app.get('/api/chat/threads', chatAuth, async (req, res) => {
       )).rows[0];
       return res.json({
         centerVerified,
-        center: lastOf(centerRow),
+        center: lastOf(centerRow), platform: lastOf(platformRow),
         direct: lastOf(self),
         directBlocked: blockedKeys.has(`direct:${u.studentId}`),
         students: [],
@@ -1977,7 +2022,7 @@ app.get('/api/chat/threads', chatAuth, async (req, res) => {
     }
 
     const isTeacher = u.kind === 'TEACHER';
-    if (isTeacher && !u.teacherUid) return res.json({ centerVerified, center: lastOf(centerRow), direct: null, students: [] });
+    if (isTeacher && !u.teacherUid) return res.json({ centerVerified, center: lastOf(centerRow), platform: lastOf(platformRow), direct: null, students: [] });
     const rows = (await pool.query(
       `SELECT s.id, s.full_name, ${lastCols} FROM students s
        LEFT JOIN LATERAL (
@@ -1991,7 +2036,7 @@ app.get('/api/chat/threads', chatAuth, async (req, res) => {
     )).rows;
     res.json({
       centerVerified,
-      center: lastOf(centerRow),
+      center: lastOf(centerRow), platform: lastOf(platformRow),
       direct: null,
       students: rows.map((r) => ({ id: r.id, fullName: r.full_name, last: lastOf(r), blocked: blockedKeys.has(`direct:${r.id}`) })),
     });
@@ -2054,7 +2099,9 @@ app.post('/api/chat/messages', chatAuth, async (req, res) => {
       if (body.error) return res.status(400).json({ error: body.error });
       text = body.text;
     }
-    const threadId = channel === 'direct' ? (user.kind === 'PARENT' ? user.studentId : String(req.body.studentId || '')) : '';
+    const threadId = channel === 'direct'
+      ? (user.kind === 'PARENT' ? user.studentId : String(req.body.studentId || ''))
+      : (channel === 'platform' ? access.threadKey : '');
     const blockKey = channel === 'direct' ? `direct:${threadId}` : 'center';
     const blocked = (await pool.query(
       'SELECT blocked_by_name FROM chat_thread_blocks WHERE center_id = $1 AND thread_key = $2', [user.centerId, blockKey]
@@ -2113,6 +2160,66 @@ app.post('/api/chat/broadcast', chatAuth, chatStaffOnly, async (req, res) => {
       );
     }
     res.status(201).json({ sent: students.length });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Super Admin: barcha foydalanuvchilar ro'yxati va oxirgi xabar.
+app.get('/api/super-admin/chat/users', requireRole('SUPER_ADMIN'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const centers = (await pool.query('SELECT id, name FROM centers ORDER BY name ASC')).rows;
+    const centerName = new Map(centers.map((c) => [c.id, c.name]));
+    const teachers = (await pool.query('SELECT id, center_id, full_name FROM teachers ORDER BY full_name ASC')).rows;
+    const students = (await pool.query('SELECT id, center_id, full_name FROM students ORDER BY full_name ASC')).rows;
+    const lastRows = (await pool.query(
+      `SELECT DISTINCT ON (thread_student_id) thread_student_id AS key, body, sender_kind, created_at_epoch
+       FROM chat_messages WHERE channel = 'platform'
+       ORDER BY thread_student_id, created_at_epoch DESC`
+    )).rows;
+    const lastByKey = new Map(lastRows.map((r) => [r.key, r]));
+    const users = [];
+    const push = (key, kind, centerId, name) => {
+      const l = lastByKey.get(key);
+      users.push({
+        key,
+        kind,
+        centerId,
+        centerName: centerName.get(centerId) || '',
+        name,
+        last: l ? { body: l.body, mine: l.sender_kind === 'SUPER', at: Number(l.created_at_epoch || 0) } : null,
+      });
+    };
+    for (const c of centers) push(`ADMIN:${c.id}`, 'ADMIN', c.id, `${c.name} — administrator`);
+    for (const t of teachers) push(`TEACHER:${t.id}`, 'TEACHER', t.center_id, t.full_name || "O'qituvchi");
+    for (const st of students) push(`PARENT:${st.id}`, 'PARENT', st.center_id, st.full_name || "O'quvchi");
+    res.json({ users });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Super Admin: hammaga bir xil xabar (har bir foydalanuvchining Super Admin kanaliga).
+app.post('/api/super-admin/chat/broadcast', requireRole('SUPER_ADMIN'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const body = chatNormalizeBody(req.body?.body);
+    if (body.error) return res.status(400).json({ error: body.error });
+    const targets = [];
+    for (const c of (await pool.query('SELECT id FROM centers')).rows) targets.push([c.id, `ADMIN:${c.id}`]);
+    for (const t of (await pool.query('SELECT id, center_id FROM teachers')).rows) targets.push([t.center_id, `TEACHER:${t.id}`]);
+    for (const st of (await pool.query('SELECT id, center_id FROM students')).rows) targets.push([st.center_id, `PARENT:${st.id}`]);
+    const now = Date.now();
+    for (let i = 0; i < targets.length; i++) {
+      const id = `msg_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
+      await pool.query(
+        `INSERT INTO chat_messages (id, center_id, channel, thread_student_id, sender_kind, sender_id, sender_name, body, created_at_epoch, kind, media)
+         VALUES ($1,$2,'platform',$3,'SUPER','super','Super Admin',$4,$5,'TEXT','')`,
+        [id, targets[i][0], targets[i][1], body.text, now + i]
+      );
+    }
+    res.status(201).json({ sent: targets.length });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

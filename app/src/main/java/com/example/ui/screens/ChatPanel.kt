@@ -72,6 +72,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.remote.ChatClassmate
+import com.example.data.remote.PortalApi
+import com.example.data.remote.SuperChatUser
 import com.example.data.remote.ChatIdentity
 import com.example.data.remote.ChatLast
 import com.example.data.remote.ChatMessage
@@ -258,6 +260,20 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
             primaryTagColor = TagGreen,
             iconRes = R.drawable.chat_avatar_house,
             verified = t?.centerVerified == true
+        )
+    )
+    rows.add(
+        ListRow(
+            key = "platform",
+            title = "Super Admin",
+            subtitle = "Rasmiy xabarlar",
+            last = t?.platform,
+            channel = ChatRepository.CHANNEL_PLATFORM,
+            studentId = "",
+            primaryTag = "SHAXSIY",
+            primaryTagColor = PrimaryBlue,
+            iconRes = null,
+            verified = true
         )
     )
     if (!isStaff) {
@@ -1281,14 +1297,21 @@ private fun Bubble(msg: ChatMessage, showName: Boolean, lastInGroup: Boolean, p:
         ) {
             Column(modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 4.dp)) {
                 if (showName && !mine) {
-                    Text(
-                        text = msg.senderName,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = nameColor(msg.senderName),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = msg.senderName,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = nameColor(msg.senderName),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (msg.verified) {
+                            Spacer(Modifier.width(4.dp))
+                            VerifiedBadge()
+                        }
+                    }
                 }
                 if (msg.kind == "GIFT" || msg.kind == "STICKER" || msg.kind == "VOICE") {
                     if (msg.kind == "VOICE") {
@@ -1415,5 +1438,230 @@ private fun PillTextButton(text: String, color: Color, onClick: () -> Unit) {
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
         )
+    }
+}
+
+/** Super Admin: foydalanuvchilar ro'yxati, ularga alohida yozish va hammaga yuborish. */
+@Composable
+fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val p = remember(dark) { chatPalette(dark) }
+    val scope = rememberCoroutineScope()
+    val token = PortalApi.superToken.orEmpty()
+    var users by remember { mutableStateOf<List<SuperChatUser>>(emptyList()) }
+    var query by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var info by remember { mutableStateOf<String?>(null) }
+    var open by remember { mutableStateOf<SuperChatUser?>(null) }
+    var showBroadcast by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = open != null) { open = null }
+
+    LaunchedEffect(token) {
+        while (true) {
+            ChatRepository.fetchSuperUsers(token)
+                .onSuccess {
+                    users = it
+                    error = null
+                }
+                .onFailure { error = it.localizedMessage ?: "Foydalanuvchilarni yuklab bo'lmadi" }
+            delay(LIST_POLL_MS)
+        }
+    }
+
+    val shown = remember(users, query) {
+        val q = query.trim()
+        if (q.isEmpty()) users else users.filter {
+            it.name.contains(q, ignoreCase = true) || it.centerName.contains(q, ignoreCase = true)
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize().background(p.bg)) {
+        val u = open
+        if (u == null) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Surface(color = p.header) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Orqaga", tint = p.text)
+                        }
+                        Text(
+                            text = "Super Admin xabarlari",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = p.text,
+                            modifier = Modifier.weight(1f)
+                        )
+                        VerifiedBadge()
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    TextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = { Text("Foydalanuvchi yoki markaz qidirish") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(22.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = p.inputBg,
+                            unfocusedContainerColor = p.inputBg,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent
+                        ),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+                info?.let {
+                    Text(
+                        text = it,
+                        color = PrimaryBlue,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth().background(p.header).padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
+                error?.let {
+                    Text(
+                        text = it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth().background(p.header).padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
+                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    items(shown, key = { it.key }) { user ->
+                        SuperUserRow(user, p) { open = user }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 84.dp)
+                                .height(1.dp)
+                                .background(p.divider)
+                        )
+                    }
+                    if (shown.isEmpty()) {
+                        item {
+                            Text(
+                                text = "Foydalanuvchilar topilmadi.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = p.sub,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(24.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            FloatingActionButton(
+                onClick = { showBroadcast = true },
+                containerColor = PrimaryBlue,
+                contentColor = Color.White,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+            ) {
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Hammaga yozish")
+            }
+        } else {
+            ChatThreadView(
+                identity = ChatIdentity(centerId = u.centerId, superToken = token),
+                thread = OpenThread(
+                    key = u.key,
+                    channel = ChatRepository.CHANNEL_PLATFORM,
+                    studentId = u.key,
+                    title = u.name,
+                    subtitle = u.centerName,
+                    verified = false
+                ),
+                p = p,
+                onBack = { open = null }
+            )
+        }
+    }
+
+    if (showBroadcast) {
+        AlertDialog(
+            onDismissRequest = { if (!sending) showBroadcast = false },
+            title = { Text("Hammaga xabar") },
+            text = {
+                TextField(
+                    value = draft,
+                    onValueChange = { if (it.length <= ChatRepository.MAX_LEN) draft = it },
+                    placeholder = { Text("Barcha foydalanuvchilarga yuboriladigan xabar") },
+                    maxLines = 5,
+                    colors = TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !sending && draft.isNotBlank(),
+                    onClick = {
+                        val text = draft
+                        scope.launch {
+                            sending = true
+                            ChatRepository.broadcastSuper(token, text)
+                                .onSuccess { count ->
+                                    draft = ""
+                                    showBroadcast = false
+                                    info = "$count ta foydalanuvchiga yuborildi"
+                                }
+                                .onFailure { error = it.localizedMessage ?: "Yuborilmadi" }
+                            sending = false
+                        }
+                    }
+                ) { Text("Yuborish") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBroadcast = false }) { Text("Bekor qilish") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SuperUserRow(user: SuperChatUser, p: ChatPalette, onClick: () -> Unit) {
+    val kindLabel = when (user.kind) {
+        "ADMIN" -> "Administrator"
+        "TEACHER" -> "O'qituvchi"
+        else -> "O'quvchi"
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Avatar(text = user.name, size = 46.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = user.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = p.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "${user.centerName} · $kindLabel",
+                style = MaterialTheme.typography.bodySmall,
+                color = p.sub,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            user.last?.let {
+                Text(
+                    text = (if (it.mine) "Siz: " else "") + it.body,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.sub,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }

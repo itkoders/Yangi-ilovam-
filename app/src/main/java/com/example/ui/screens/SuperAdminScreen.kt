@@ -50,6 +50,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -142,6 +143,7 @@ fun SuperAdminHostScreen(
     var showCreateCenterDialog by remember { mutableStateOf(false) }
     var editingCenter by remember { mutableStateOf<CenterGlobalOverview?>(null) }
     var resetKeyTarget by remember { mutableStateOf<CenterGlobalOverview?>(null) }
+    var showSuperChat by remember { mutableStateOf(false) }
 
     // Global OTA & Render Portal state
     var otaVerCode by remember { mutableStateOf("") }
@@ -205,11 +207,22 @@ fun SuperAdminHostScreen(
             ?: defaultRenderUrl
     }
 
-    WinterFrostBackdrop(showSnow = true) {
+    if (showSuperChat) {
+        SuperAdminChatScreen(onBack = { showSuperChat = false })
+    } else WinterFrostBackdrop(showSnow = true) {
         Scaffold(
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground,
             contentWindowInsets = WindowInsets.safeDrawing,
+            floatingActionButton = {
+                ExtendedFloatingActionButton(
+                    onClick = { showSuperChat = true },
+                    containerColor = PrimaryBlue,
+                    contentColor = Color.White,
+                    icon = { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null) },
+                    text = { Text("Xabarlar") }
+                )
+            },
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TalimTopBar(

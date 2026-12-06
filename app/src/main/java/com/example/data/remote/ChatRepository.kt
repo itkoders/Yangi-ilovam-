@@ -14,7 +14,18 @@ data class ChatMessage(
     val createdAtEpoch: Long,
     val mine: Boolean,
     val kind: String = "TEXT",
-    val media: String = ""
+    val media: String = "",
+    val verified: Boolean = false
+)
+
+/** Super Admin ro'yxatidagi bitta foydalanuvchi (admin, ustoz yoki o'quvchi). */
+data class SuperChatUser(
+    val key: String,
+    val kind: String,
+    val centerId: String,
+    val centerName: String,
+    val name: String,
+    val last: ChatLast?
 )
 
 data class ChatStudent(val id: String, val fullName: String)
@@ -42,7 +53,8 @@ data class ChatThreads(
     val direct: ChatLast?,
     val students: List<ChatStudentRow>,
     val centerVerified: Boolean = false,
-    val directBlocked: Boolean = false
+    val directBlocked: Boolean = false,
+    val platform: ChatLast? = null
 )
 
 /**
@@ -53,12 +65,15 @@ data class ChatIdentity(
     val centerId: String = "",
     val portalKey: String = "",
     val accessKey: String = "",
-    val teacherUid: String = ""
+    val teacherUid: String = "",
+    val superToken: String = ""
 ) {
     val isParent: Boolean get() = portalKey.isNotBlank()
 
     fun headers(): Map<String, String> =
-        if (isParent) {
+        if (superToken.isNotBlank()) {
+            mapOf("authorization" to "Bearer $superToken", "x-center-id" to centerId)
+        } else if (isParent) {
             mapOf("x-portal-key" to portalKey)
         } else {
             val map = linkedMapOf("x-center-id" to centerId)
@@ -70,6 +85,7 @@ data class ChatIdentity(
 object ChatRepository {
     const val CHANNEL_CENTER = "center"
     const val CHANNEL_DIRECT = "direct"
+    const val CHANNEL_PLATFORM = "platform"
     const val MAX_LEN = 1000
 
     private fun JSONObject.toChatMessage() = ChatMessage(
@@ -82,7 +98,8 @@ object ChatRepository {
         createdAtEpoch = optLong("createdAtEpoch"),
         mine = optBoolean("mine", false),
         kind = optString("kind", "TEXT"),
-        media = optString("media")
+        media = optString("media"),
+        verified = optBoolean("verified", false)
     )
 
     suspend fun fetchMessages(
@@ -149,7 +166,8 @@ object ChatRepository {
                     )
                 },
                 centerVerified = reply.optBoolean("centerVerified", false),
-                directBlocked = reply.optBoolean("directBlocked", false)
+                directBlocked = reply.optBoolean("directBlocked", false),
+                platform = reply.optJSONObject("platform").toLast()
             )
         )
     } catch (e: CancellationException) {
@@ -278,5 +296,56 @@ object ChatRepository {
         throw e
     } catch (e: Exception) {
         Result.failure(e)
+    }
+
+    /** Super Admin: barcha foydalanuvchilar ro'yxati (token bilan). */
+    suspend fun fetchSuperUsers(token: String): Result<List<SuperChatUser>> = try {
+        val reply = PortalApi.getWithHeaders(
+            "/api/super-admin/chat/users",
+            mapOf("authorization" to "Bearer $token")
+        )
+        val arr = reply.optJSONArray("users") ?: JSONArray()
+        Result.success(
+            List(arr.length()) { i ->
+                val o = arr.getJSONObject(i)
+                val l = o.optJSONObject("last")
+                SuperChatUser(
+                    key = o.optString("key"),
+                    kind = o.optString("kind"),
+                    centerId = o.optString("centerId"),
+                    centerName = o.optString("centerName"),
+                    name = o.optString("name"),
+                    last = if (l == null) null else ChatLast(
+                        body = l.optString("body"),
+                        senderName = "Super Admin",
+                        mine = l.optBoolean("mine", false),
+                        atEpoch = l.optLong("at")
+                    )
+                )
+            }
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    /** Super Admin: hammaga bir xil xabar yuboradi. Qaytaradi: yuborilganlar soni. */
+    suspend fun broadcastSuper(token: String, text: String): Result<Int> {
+        val clean = text.trim()
+        if (clean.isEmpty()) return Result.failure(IllegalArgumentException("Xabar bo'sh bo'lmasin."))
+        if (clean.length > MAX_LEN) return Result.failure(IllegalArgumentException("Xabar $MAX_LEN belgidan oshmasin."))
+        return try {
+            val reply = PortalApi.postWithHeaders(
+                "/api/super-admin/chat/broadcast",
+                mapOf("authorization" to "Bearer $token"),
+                JSONObject().put("body", clean)
+            )
+            Result.success(reply.optInt("sent", 0))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 }
