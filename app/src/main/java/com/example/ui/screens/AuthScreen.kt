@@ -58,6 +58,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -915,6 +918,13 @@ fun AuthScreen(
                                         }
                                     },
                                     visualTransformation = if (superAdminCodeVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                    // Klaviatura birinchi harfni katta qilmasin va so'zni o'zgartirmasin:
+                                    // kod aynan yozilganidek yuboriladi (veb bilan bir xil).
+                                    keyboardOptions = KeyboardOptions(
+                                        capitalization = KeyboardCapitalization.None,
+                                        autoCorrectEnabled = false,
+                                        keyboardType = KeyboardType.Password
+                                    ),
                                     singleLine = true,
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier
