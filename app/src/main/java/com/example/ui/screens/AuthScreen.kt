@@ -48,6 +48,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -185,8 +186,14 @@ fun AuthScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(216.dp)
-                    .softNeumorphic(cornerRadius = 28.dp, accentGlow = FrostCyanGlow)
                     .clip(RoundedCornerShape(28.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.06f))
+                        )
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
+                    .snowCap()
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ill_owl_scene),
@@ -319,6 +326,14 @@ fun AuthScreen(
                         Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
                     label = { Text("Asosiy Super Admin") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = Color.White.copy(alpha = 0.14f),
+                        labelColor = Color.White,
+                        iconColor = Color.White,
+                        selectedContainerColor = Color(0xFF6CB2FF).copy(alpha = 0.35f),
+                        selectedLabelColor = Color.White,
+                        selectedLeadingIconColor = Color.White
+                    ),
                     modifier = Modifier.testTag("auth_mode_SUPER_ADMIN")
                 )
             }
