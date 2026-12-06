@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -36,6 +37,8 @@ import kotlin.random.Random
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -93,6 +96,12 @@ fun NightSkyBackground(
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Restart),
         label = "night_snow_t"
+    )
+    val baubleSwing by infinite.animateFloat(
+        initialValue = -5f,
+        targetValue = 5f,
+        animationSpec = infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "night_bauble"
     )
     MaterialTheme(colorScheme = nightScheme) {
         Box(
@@ -157,6 +166,23 @@ fun NightSkyBackground(
                     .align(Alignment.TopEnd)
                     .padding(top = 150.dp, end = 4.dp)
                     .size(44.dp)
+                    .graphicsLayer {
+                        rotationZ = baubleSwing
+                        transformOrigin = TransformOrigin(0.5f, 0f)
+                    }
+            )
+            Image(
+                painter = painterResource(id = R.drawable.auth_bauble_silver),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 6.dp, bottom = 160.dp)
+                    .size(38.dp)
+                    .graphicsLayer {
+                        rotationZ = -baubleSwing
+                        transformOrigin = TransformOrigin(0.5f, 0f)
+                    }
             )
             Image(
                 painter = painterResource(id = R.drawable.auth_fir_bl),
@@ -174,6 +200,10 @@ fun NightSkyBackground(
                     .align(Alignment.BottomStart)
                     .padding(start = 6.dp, bottom = 6.dp)
                     .size(44.dp)
+                    .graphicsLayer {
+                        rotationZ = -baubleSwing
+                        transformOrigin = TransformOrigin(0.5f, 0f)
+                    }
             )
             Image(
                 painter = painterResource(id = R.drawable.auth_fir_br),
