@@ -94,6 +94,9 @@ import com.example.ui.theme.ErrorRed
 import com.example.ui.theme.FrostCyanGlow
 import com.example.ui.theme.PrimaryBlue
 import com.example.ui.theme.PrimaryBlueDark
+import com.example.ui.theme.BrandGradientStart
+import com.example.ui.theme.BrandGradientMid
+import com.example.ui.theme.BrandGradientEnd
 import com.example.ui.theme.PrimaryContainerBlue
 import com.example.ui.theme.SecondarySky
 import com.example.ui.theme.SuccessContainer
@@ -203,9 +206,9 @@ fun DashboardScreen(
                         .background(
                             Brush.linearGradient(
                                 listOf(
-                                    PrimaryBlueDark.copy(alpha = 0.92f),
-                                    PrimaryBlue.copy(alpha = 0.84f),
-                                    SecondarySky.copy(alpha = 0.74f)
+                                    BrandGradientStart.copy(alpha = 0.94f),
+                                    BrandGradientMid.copy(alpha = 0.86f),
+                                    BrandGradientEnd.copy(alpha = 0.72f)
                                 )
                             )
                         )
