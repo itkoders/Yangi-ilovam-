@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +46,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -54,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.remote.ChatIdentity
 import com.example.data.remote.ChatLast
 import com.example.data.remote.ChatMessage
@@ -157,7 +161,8 @@ private data class OpenThread(
     val channel: String,
     val studentId: String,
     val title: String,
-    val subtitle: String
+    val subtitle: String,
+    val iconRes: Int? = null
 )
 
 private data class ListRow(
@@ -168,7 +173,8 @@ private data class ListRow(
     val channel: String,
     val studentId: String,
     val primaryTag: String,
-    val primaryTagColor: Color
+    val primaryTagColor: Color,
+    val iconRes: Int? = null
 )
 
 private sealed interface ChatRow {
@@ -231,7 +237,8 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
             channel = ChatRepository.CHANNEL_CENTER,
             studentId = "",
             primaryTag = "MARKAZ",
-            primaryTagColor = TagGreen
+            primaryTagColor = TagGreen,
+            iconRes = R.drawable.chat_avatar_house
         )
     )
     if (!isStaff) {
@@ -244,7 +251,8 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
                 channel = ChatRepository.CHANNEL_DIRECT,
                 studentId = "",
                 primaryTag = "SHAXSIY",
-                primaryTagColor = TagPurple
+                primaryTagColor = TagPurple,
+                iconRes = R.drawable.chat_header_owl
             )
         )
     }
@@ -388,7 +396,8 @@ private fun ChatListView(
                                 channel = row.channel,
                                 studentId = row.studentId,
                                 title = row.title,
-                                subtitle = row.subtitle
+                                subtitle = row.subtitle,
+                                iconRes = row.iconRes
                             )
                         )
                     })
@@ -519,7 +528,7 @@ private fun ChatListItem(row: ListRow, unread: Boolean, p: ChatPalette, onClick:
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Avatar(text = row.title, size = 54.dp)
+        Avatar(text = row.title, size = 54.dp, iconRes = row.iconRes)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -644,7 +653,7 @@ private fun ChatThreadView(
                         tint = p.text
                     )
                 }
-                Avatar(text = thread.title, size = 40.dp)
+                Avatar(text = thread.title, size = 40.dp, iconRes = thread.iconRes)
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -671,16 +680,32 @@ private fun ChatThreadView(
                 .fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(p.threadTop, p.threadBottom)))
         ) {
+            Image(
+                painter = painterResource(R.drawable.chat_bg_snow),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alpha = 0.22f,
+                modifier = Modifier.fillMaxSize()
+            )
             if (rows.isEmpty()) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(24.dp)) {
-                    Surface(shape = RoundedCornerShape(16.dp), color = p.header.copy(alpha = 0.8f)) {
-                        Text(
-                            text = "Hali xabar yo'q. Birinchi xabarni yozing 👋",
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
-                            color = p.text,
-                            modifier = Modifier.padding(16.dp)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Image(
+                            painter = painterResource(R.drawable.chat_empty_santa),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.height(170.dp)
                         )
+                        Spacer(Modifier.height(12.dp))
+                        Surface(shape = RoundedCornerShape(16.dp), color = p.header.copy(alpha = 0.85f)) {
+                            Text(
+                                text = "Hali xabar yo'q. Birinchi xabarni yozing 👋",
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = TextAlign.Center,
+                                color = p.text,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
                     }
                 }
             } else {
@@ -759,7 +784,24 @@ private fun ChatThreadView(
 }
 
 @Composable
-private fun Avatar(text: String, size: Dp) {
+private fun Avatar(text: String, size: Dp, iconRes: Int? = null) {
+    if (iconRes != null) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(Color(0xFF1F2B38))
+        ) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding(4.dp)
+            )
+        }
+        return
+    }
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
