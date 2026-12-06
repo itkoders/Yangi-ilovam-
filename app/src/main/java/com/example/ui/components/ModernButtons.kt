@@ -84,7 +84,7 @@ fun ModernPrimaryButton(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "primary_btn_scale"
     )
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(26.dp)
     val effectiveEnabled = enabled && !isLoading
 
     // Asosiy rang: yaxlit qirollik ko'k (mockup) (gradient va qatlamli fon olib tashlandi — matn orqasida dog' chiqarardi)

@@ -151,6 +151,7 @@ import com.example.ui.screens.SuperAdminHostScreen
 import com.example.ui.screens.TestsScreen
 import com.example.ui.theme.TalimNazoratiTheme
 import com.example.ui.theme.AppBackground
+import com.example.ui.components.AppLaunchGate
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.SessionData
 import com.example.ui.viewmodel.UiState
@@ -189,12 +190,14 @@ class MainActivity : ComponentActivity() {
             val openTab by pendingOpenTab.collectAsStateWithLifecycle()
             TalimNazoratiTheme(themeMode = themeMode) {
                 AppBackground {
+                    AppLaunchGate {
                     AppContent(
                         themeMode = themeMode,
                         onSelectThemeMode = { mode -> scope.launch { prefs.saveThemeMode(mode) } },
                         pendingOpenTab = openTab,
                         onConsumeOpenTab = { pendingOpenTab.value = null }
                     )
+                    }
                 }
             }
         }
