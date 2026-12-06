@@ -138,7 +138,7 @@ import com.example.ui.screens.HomeworkScreen
 import com.example.ui.screens.JournalScreen
 import com.example.ui.screens.MenuDestination
 import com.example.ui.screens.NotificationsScreen
-import com.example.ui.screens.ChatPanel
+import com.example.ui.screens.ChatHomeScreen
 import com.example.ui.screens.staffChatIdentity
 import com.example.ui.screens.OmrScannerScreen
 import com.example.ui.screens.OnlineTestRunnerScreen
