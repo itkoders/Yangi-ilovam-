@@ -163,12 +163,24 @@ private fun chatPalette(dark: Boolean): ChatPalette =
     }
 
 /** O'qilgan xabarlar holati (xotirada: ilova ishlaguncha saqlanadi). */
+/** Har bir suhbatning oxirgi ko'rilgan vaqti. Telefonda saqlanadi (ilova qayta ochilganda ham). */
 private object ChatSeenState {
     private val sessionStart: Long = System.currentTimeMillis()
-    private val seen = HashMap<String, Long>()
-    fun seenAt(key: String): Long = seen[key] ?: sessionStart
+    private var prefs: android.content.SharedPreferences? = null
+
+    fun init(context: android.content.Context) {
+        if (prefs == null) {
+            prefs = context.applicationContext.getSharedPreferences("chat_seen", android.content.Context.MODE_PRIVATE)
+        }
+    }
+
+    fun seenAt(key: String): Long {
+        val stored = prefs?.getLong(key, 0L) ?: 0L
+        return if (stored > 0L) stored else sessionStart
+    }
+
     fun markSeen(key: String) {
-        seen[key] = System.currentTimeMillis()
+        prefs?.edit()?.putLong(key, System.currentTimeMillis())?.apply()
     }
 }
 
@@ -350,6 +362,7 @@ fun ChatHomeScreen(
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val p = remember(dark) { chatPalette(dark) }
+    ChatSeenState.init(LocalContext.current)
     var open by remember { mutableStateOf<OpenThread?>(null) }
 
     BackHandler(enabled = open != null) { open = null }
