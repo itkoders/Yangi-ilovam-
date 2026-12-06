@@ -1347,6 +1347,7 @@ private fun AuthenticatedAppShell(
                                                         scanResult = omrScanResult,
                                                         scannedBitmap = omrScannedBitmap,
                                                         onScanBitmap = viewModel::scanOmrBitmap,
+                                                        onRescanWithCorners = viewModel::rescanOmrWithCorners,
                                                         onClearScan = viewModel::clearOmrScan,
                                                         onConfirmSubmit = { attemptKey, test, student, answers, uncertain ->
                                                             viewModel.submitTestAttempt(

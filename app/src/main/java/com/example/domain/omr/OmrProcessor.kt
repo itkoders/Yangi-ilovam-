@@ -194,7 +194,8 @@ object OmrProcessor {
         bitmap: Bitmap,
         questionCount: Int,
         optionCount: Int = 4,
-        hasOpenSection: Boolean = false
+        hasOpenSection: Boolean = false,
+        manualCorners: FloatArray? = null
     ): OmrScanResult {
         val safeQuestions = questionCount.coerceIn(1, 60)
         val safeOptCount = optionCount.coerceIn(4, 5)
@@ -217,8 +218,27 @@ object OmrProcessor {
             scaledHeight = scaledHeight,
             questionCount = safeQuestions,
             optionCount = safeOptCount,
-            hasOpenSection = hasOpenSection
+            hasOpenSection = hasOpenSection,
+            manualCorners = manualCorners
         )
+    }
+
+    /**
+     * Foydalanuvchi qo'lda belgilagan 4 burchak (normallangan, tartib: TL, TR, BL, BR; jami 8 qiymat).
+     * Yaroqsiz bo'lsa null qaytaradi, shunda avtomatik aniqlash ishlaydi.
+     */
+    private fun manualQuad(corners: FloatArray, w: Int, h: Int): DetectedQuad? {
+        if (corners.size != 8) return null
+        if (corners.any { it.isNaN() || it < -0.05f || it > 1.05f }) return null
+        val tl = SheetPoint(corners[0] * w, corners[1] * h)
+        val tr = SheetPoint(corners[2] * w, corners[3] * h)
+        val bl = SheetPoint(corners[4] * w, corners[5] * h)
+        val br = SheetPoint(corners[6] * w, corners[7] * h)
+        // Tekis va o'z-o'zini kesmaydigan to'rtburchak bo'lishi kerak (oddiy tekshiruv)
+        val area = 0.5f * ((tl.x * tr.y - tr.x * tl.y) + (tr.x * br.y - br.x * tr.y) +
+            (br.x * bl.y - bl.x * br.y) + (bl.x * tl.y - tl.x * bl.y))
+        if (abs(area) < w * h * 0.05f) return null
+        return DetectedQuad(tl, tr, bl, br, lockedCorners = 4, allFourValid = true)
     }
 
     internal fun processLuminance(
@@ -227,12 +247,14 @@ object OmrProcessor {
         scaledHeight: Int,
         questionCount: Int,
         optionCount: Int = 4,
-        hasOpenSection: Boolean = false
+        hasOpenSection: Boolean = false,
+        manualCorners: FloatArray? = null
     ): OmrScanResult {
         val safeQuestions = questionCount.coerceIn(1, 60)
         val safeOptCount = optionCount.coerceIn(4, 5)
         val qualityWarnings = imageQualityWarnings(gray, scaledWidth, scaledHeight)
-        val quad = detectCornerQuad(gray, scaledWidth, scaledHeight)
+        val quad = manualCorners?.let { manualQuad(it, scaledWidth, scaledHeight) }
+            ?: detectCornerQuad(gray, scaledWidth, scaledHeight)
         // Blankaning 4 burchagi aniq topilmasa, javoblarni TAXMIN QILMAYMIZ:
         // hamma savol "noaniq" deb belgilanadi va foydalanuvchiga sabab ko'rsatiladi.
         if (!quad.allFourValid) {

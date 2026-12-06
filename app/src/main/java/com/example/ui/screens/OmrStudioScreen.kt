@@ -30,6 +30,8 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -180,6 +182,7 @@ fun OmrScannerScreen(
     scanResult: OmrScanResult?,
     scannedBitmap: Bitmap?,
     onScanBitmap: (Bitmap, Int, Int, Boolean) -> Unit,
+    onRescanWithCorners: (FloatArray) -> Unit = {},
     onClearScan: () -> Unit,
     onConfirmSubmit: (attemptKey: String, test: AssessmentTest, student: StudentRecord, answers: List<String>, uncertain: List<Int>) -> Unit,
     onCreateQuickTestAndSubmit: (
@@ -330,6 +333,12 @@ fun OmrScannerScreen(
                 onShowMessage("Tanlangan rasmni ochib bo'lmadi.")
             }
         }
+    }
+
+    // Burchaklarni qo'lda tuzatish holati (TL, TR, BL, BR; normallangan 0..1)
+    var cornerEdit by remember(scannedBitmap) { mutableStateOf(false) }
+    val cornerPts = remember(scanResult) {
+        mutableStateListOf<Offset>().apply { addAll(sheetCornersFor(scanResult)) }
     }
 
     // Teacher editable corrections for Yopiq bubbles
@@ -793,7 +802,10 @@ fun OmrScannerScreen(
                                 contentScale = ContentScale.FillBounds,
                                 modifier = Modifier.fillMaxSize()
                             )
-                            Canvas(modifier = Modifier.fillMaxSize()) {
+                            if (cornerEdit) {
+                                CornerEditOverlay(cornerPts = cornerPts)
+                            }
+                            if (!cornerEdit) Canvas(modifier = Modifier.fillMaxSize()) {
                                 val sb = scanResult.sheetBounds
                                 val quadPath = Path().apply {
                                     moveTo(sb.tlX * size.width, sb.tlY * size.height)
@@ -855,6 +867,39 @@ fun OmrScannerScreen(
                                         )
                                     }
                                 }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (!cornerEdit) {
+                                ModernSecondaryButton(
+                                    text = "Burchaklarni tuzatish",
+                                    onClick = { cornerEdit = true },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            } else {
+                                ModernSecondaryButton(
+                                    text = "Bekor",
+                                    onClick = { cornerEdit = false },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ModernPrimaryButton(
+                                    text = "Qayta o'qish",
+                                    onClick = {
+                                        val c = cornerPts
+                                        onRescanWithCorners(
+                                            floatArrayOf(
+                                                c[0].x, c[0].y, c[1].x, c[1].y,
+                                                c[2].x, c[2].y, c[3].x, c[3].y
+                                            )
+                                        )
+                                        cornerEdit = false
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                         Spacer(Modifier.height(6.dp))
@@ -2035,5 +2080,70 @@ private fun decodeBitmapFromUri(context: Context, uri: Uri): Bitmap? {
         oriented
     } catch (_: Exception) {
         null
+    }
+}
+
+/** Skaner natijasidan burchaklar (TL, TR, BL, BR). Aniqlanmagan bo'lsa, standart to'rtburchak. */
+private fun sheetCornersFor(result: OmrScanResult?): List<Offset> {
+    val sb = result?.sheetBounds
+    if (sb == null || !sb.perspectiveDetected) {
+        return listOf(Offset(0.05f, 0.05f), Offset(0.95f, 0.05f), Offset(0.05f, 0.95f), Offset(0.95f, 0.95f))
+    }
+    return listOf(
+        Offset(sb.tlX, sb.tlY),
+        Offset(sb.trX, sb.trY),
+        Offset(sb.blX, sb.blY),
+        Offset(sb.brX, sb.brY)
+    )
+}
+
+/** Burchak nuqtalarini barmoq bilan surish uchun qatlam. */
+@Composable
+private fun CornerEditOverlay(cornerPts: MutableList<Offset>) {
+    val dragIdx = remember { mutableIntStateOf(-1) }
+    Canvas(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(cornerPts) {
+                detectDragGestures(
+                    onDragStart = { start ->
+                        val nx = start.x / size.width
+                        val ny = start.y / size.height
+                        val nearest = cornerPts.indices.minByOrNull { i ->
+                            kotlin.math.hypot(cornerPts[i].x - nx, cornerPts[i].y - ny)
+                        }
+                        dragIdx.intValue = if (nearest != null &&
+                            kotlin.math.hypot(cornerPts[nearest].x - nx, cornerPts[nearest].y - ny) < 0.14f
+                        ) nearest else -1
+                    },
+                    onDrag = { change, drag ->
+                        change.consume()
+                        val i = dragIdx.intValue
+                        if (i >= 0) {
+                            val p = cornerPts[i]
+                            cornerPts[i] = Offset(
+                                (p.x + drag.x / size.width).coerceIn(0f, 1f),
+                                (p.y + drag.y / size.height).coerceIn(0f, 1f)
+                            )
+                        }
+                    },
+                    onDragEnd = { dragIdx.intValue = -1 },
+                    onDragCancel = { dragIdx.intValue = -1 }
+                )
+            }
+    ) {
+        val pts = cornerPts.map { Offset(it.x * size.width, it.y * size.height) }
+        val path = Path().apply {
+            moveTo(pts[0].x, pts[0].y)
+            lineTo(pts[1].x, pts[1].y)
+            lineTo(pts[3].x, pts[3].y)
+            lineTo(pts[2].x, pts[2].y)
+            close()
+        }
+        drawPath(path = path, color = FrostCyanGlow, style = Stroke(width = 2.dp.toPx()))
+        pts.forEach { c ->
+            drawCircle(color = Color(0xFFFBBF24), radius = 14.dp.toPx(), center = c)
+            drawCircle(color = Color.White, radius = 14.dp.toPx(), center = c, style = Stroke(width = 2.dp.toPx()))
+        }
     }
 }

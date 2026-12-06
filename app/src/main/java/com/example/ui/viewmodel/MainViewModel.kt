@@ -1344,12 +1344,34 @@ class MainViewModel(
         }
     }
 
+    private var lastOmrScanArgs: Triple<Int, Int, Boolean>? = null
+
+    /** Teacher qo'lda belgilagan burchaklar bilan oxirgi suratni qayta o'qiydi. corners: TL,TR,BL,BR (8 qiymat, 0..1). */
+    fun rescanOmrWithCorners(corners: FloatArray) {
+        val bitmap = _omrScannedBitmap.value ?: return
+        val args = lastOmrScanArgs ?: return
+        viewModelScope.launch {
+            val res = withContext(Dispatchers.Default) {
+                OmrProcessor.processBitmap(
+                    bitmap = bitmap,
+                    questionCount = args.first,
+                    optionCount = args.second,
+                    hasOpenSection = args.third,
+                    manualCorners = corners
+                )
+            }
+            _omrScanResult.value = res
+            _snackbarMessage.value = res.previewSummaryUz
+        }
+    }
+
     fun scanOmrBitmap(
         bitmap: Bitmap,
         questionCount: Int,
         optionCount: Int = 4,
         hasOpenSection: Boolean = false
     ) {
+        lastOmrScanArgs = Triple(questionCount, optionCount, hasOpenSection)
         viewModelScope.launch {
             _omrScannedBitmap.value = bitmap
             val res = withContext(Dispatchers.Default) {
