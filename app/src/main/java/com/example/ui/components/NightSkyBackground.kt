@@ -50,13 +50,29 @@ fun NightSkyBackground(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
+    // Material standart konteyner ranglari binafsha tusli bo'lgani uchun
+    // ularni shu sahna uchun ko'k-shisha ranglarga almashtiramiz.
     val nightScheme = darkColorScheme(
         primary = Color(0xFF6CB2FF),
         onPrimary = Color.White,
+        primaryContainer = Color(0xFF1E5BE0),
+        onPrimaryContainer = Color.White,
+        secondary = Color(0xFF9BD0FF),
+        onSecondary = Color(0xFF0B1F5C),
+        secondaryContainer = Color(0x33FFFFFF),
+        onSecondaryContainer = Color.White,
+        tertiary = Color(0xFFFBBF24),
+        tertiaryContainer = Color(0x33FBBF24),
+        onTertiaryContainer = Color.White,
         surface = Color(0xFF0E2A6B),
+        surfaceVariant = Color(0x26FFFFFF),
+        surfaceContainer = Color(0x1AFFFFFF),
+        surfaceContainerHigh = Color(0x26FFFFFF),
+        surfaceContainerHighest = Color(0x33FFFFFF),
         onSurface = Color.White,
         onSurfaceVariant = Color(0xFFD6E4FF),
-        outline = Color(0xFF8FB4F0)
+        outline = Color(0xFF8FB4F0),
+        outlineVariant = Color(0x668FB4F0)
     )
     val snowParticles = remember {
         val rnd = Random(21)
