@@ -543,9 +543,12 @@ app.post('/api/super-admin/login', async (req, res) => {
     }
     const candidateHash = computeSuperAdminKey(code);
     const envCode = envSuperAdminCode();
+    // Diagnostika: kodning o'zi yozilmaydi, faqat holat va uzunlik.
+    console.log(`[super-admin login] source=${envCode ? 'env' : 'cloud-or-none'} codeLen=${code.length} setupFirstTime=${setupFirstTime}`);
     if (envCode) {
       const expected = computeSuperAdminKey(envCode);
       if (!timingSafeHexEquals(candidateHash, expected)) {
+        console.log(`[super-admin login] result=bad_code_env envLen=${envCode.length} candidateLen=${code.length}`);
         return res.status(401).json({ error: "Kod noto'g'ri: Render'dagi SUPER_ADMIN_CODE qiymati bilan mos kelmadi. Render Environment'dagi qiymatni tekshiring." });
       }
       return res.json({ token: signToken({ role: 'SUPER_ADMIN' }) });
@@ -555,6 +558,7 @@ app.post('/api/super-admin/login', async (req, res) => {
     const existing = r.rows[0]?.code_hash || '';
     if (existing) {
       if (!timingSafeHexEquals(candidateHash, existing)) {
+        console.log('[super-admin login] result=bad_code_cloud');
         return res.status(401).json({ error: "Kod noto'g'ri: Render'da SUPER_ADMIN_CODE o'rnatilmagan, saqlangan master kalit bilan mos kelmadi. Web'da yaratgan kodingizni kiriting yoki SUPER_ADMIN_CODE ni qo'shing." });
       }
       return res.json({ token: signToken({ role: 'SUPER_ADMIN' }) });
