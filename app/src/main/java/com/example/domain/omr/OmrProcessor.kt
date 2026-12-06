@@ -232,6 +232,27 @@ object OmrProcessor {
         val safeQuestions = questionCount.coerceIn(1, 60)
         val safeOptCount = optionCount.coerceIn(4, 5)
         val quad = detectCornerQuad(gray, scaledWidth, scaledHeight)
+        // Blankaning 4 burchagi aniq topilmasa, javoblarni TAXMIN QILMAYMIZ:
+        // hamma savol "noaniq" deb belgilanadi va foydalanuvchiga sabab ko'rsatiladi.
+        if (!quad.allFourValid) {
+            val unknown = (1..safeQuestions).map { idx ->
+                OmrQuestionDetection(
+                    questionIndex = idx,
+                    detectedOption = null,
+                    optionConfidences = emptyMap(),
+                    uncertain = true,
+                    reasonUz = "Blanka to'liq topilmadi"
+                )
+            }
+            return OmrScanResult(
+                detections = unknown,
+                uncertainCount = safeQuestions,
+                previewSummaryUz = "Blanka to'liq topilmadi. Rasmni to'g'ri, tekis va 4 burchagi ko'rinadigan qilib, yorug' joyda qayta oling.",
+                optionCount = safeOptCount,
+                imageWidth = scaledWidth,
+                imageHeight = scaledHeight
+            )
+        }
         val homography = SheetHomography.fromQuad(quad.tl, quad.tr, quad.bl, quad.br)
 
         // Compute normalized bubble grid in canonical [0..1] x [0..1] sheet space
