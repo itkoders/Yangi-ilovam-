@@ -110,6 +110,11 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
+      - name: OMR aniqlik testi (hisobot)
+        continue-on-error: true
+        run: |
+          gradle testDebugUnitTest --tests "com.example.domain.omr.OmrAccuracyTest" --no-daemon --no-configuration-cache -i 2>&1 | grep -E "OMR_ACCURACY|FAILED|PASSED" || true
+
       - name: Build Debug APK
         run: |
           gradle assembleDebug --no-daemon --no-configuration-cache --stacktrace \
