@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
+import android.Manifest
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,6 +30,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -37,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,6 +57,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
@@ -57,7 +69,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.remote.ChatClassmate
 import com.example.data.remote.ChatIdentity
 import com.example.data.remote.ChatLast
 import com.example.data.remote.ChatMessage
@@ -334,6 +348,21 @@ private fun ChatListView(
     var showCompose by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
+    var showProfile by remember { mutableStateOf(false) }
+    var openClassmate by remember { mutableStateOf<ChatClassmate?>(null) }
+    var classmates by remember { mutableStateOf<List<ChatClassmate>>(emptyList()) }
+
+    // O'quvchi qidirganda sinfdoshlarni serverdan izlaydi (qisqa kechikish bilan).
+    LaunchedEffect(query, identity) {
+        if (!identity.isParent) return@LaunchedEffect
+        if (query.trim().isEmpty()) {
+            classmates = emptyList()
+            return@LaunchedEffect
+        }
+        delay(300)
+        ChatRepository.fetchDirectory(identity, query)
+            .onSuccess { classmates = it }
+    }
 
     LaunchedEffect(identity) {
         while (true) {
@@ -364,12 +393,20 @@ private fun ChatListView(
     Column(modifier = Modifier.fillMaxSize()) {
         Surface(color = p.header) {
             Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
-                Text(
-                    text = "Chatlar",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = p.text
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Chatlar",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = p.text,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (identity.isParent) {
+                        IconButton(onClick = { showProfile = true }) {
+                            Icon(Icons.Default.Person, contentDescription = "Mening profilim", tint = p.text)
+                        }
+                    }
+                }
                 Spacer(Modifier.size(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FolderTab("Barchasi", unreadTotal, filter == 0, p) { filter = 0 }
@@ -414,6 +451,19 @@ private fun ChatListView(
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(modifier = Modifier.fillMaxSize()) {
+                if (identity.isParent && query.trim().isNotEmpty() && classmates.isNotEmpty()) {
+                    item(key = "cm_header") {
+                        Text(
+                            text = "Sinfdoshlar",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = p.sub,
+                            modifier = Modifier.fillMaxWidth().background(p.header).padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
+                    }
+                    items(classmates, key = { "cm_${it.id}" }) { c ->
+                        ClassmateRow(c, p) { openClassmate = c }
+                    }
+                }
                 items(shownRows, key = { it.key }) { row ->
                     ChatListItem(row = row, unread = isUnread(row), p = p, onClick = {
                         onOpen(
@@ -506,6 +556,194 @@ private fun ChatListView(
             }
         )
     }
+
+    if (showProfile) {
+        ParentProfileDialog(identity = identity) { showProfile = false }
+    }
+
+    openClassmate?.let { c ->
+        AlertDialog(
+            onDismissRequest = { openClassmate = null },
+            title = { Text(c.fullName) },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    AvatarPhoto(b64 = c.avatar, name = c.fullName, size = 96.dp)
+                    Spacer(Modifier.size(10.dp))
+                    Text(
+                        text = c.bio.ifBlank { "Bio yozilmagan" },
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        color = p.text
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        text = "Hammaga yozish uchun markaz guruh chatidan foydalaning.",
+                        style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.Center,
+                        color = p.sub
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    openClassmate = null
+                    onOpen(
+                        OpenThread(
+                            key = "center",
+                            channel = ChatRepository.CHANNEL_CENTER,
+                            studentId = "",
+                            title = "Markaz guruhi",
+                            subtitle = "Markazdagi hamma",
+                            iconRes = R.drawable.chat_avatar_house,
+                            verified = false
+                        )
+                    )
+                }) { Text("Markaz chatiga o'tish") }
+            },
+            dismissButton = {
+                TextButton(onClick = { openClassmate = null }) { Text("Yopish") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ClassmateRow(c: ChatClassmate, p: ChatPalette, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AvatarPhoto(b64 = c.avatar, name = c.fullName, size = 46.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = c.fullName,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = p.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (c.bio.isNotBlank()) {
+                Text(
+                    text = c.bio,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.sub,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/** Rasm bo'lsa rasmni, bo'lmasa ism bosh harfli avatarni ko'rsatadi. */
+@Composable
+private fun AvatarPhoto(b64: String, name: String, size: Dp) {
+    val bmp = remember(b64) { base64ToImage(b64) }
+    if (bmp != null) {
+        Image(
+            bitmap = bmp,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(size).clip(CircleShape)
+        )
+    } else {
+        Avatar(text = name, size = size)
+    }
+}
+
+/** O'quvchi o'z profilini tahrirlaydi: rasm va bio (160 belgigacha). */
+@Composable
+private fun ParentProfileDialog(identity: ChatIdentity, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var name by remember { mutableStateOf("") }
+    var bio by remember { mutableStateOf("") }
+    var avatar by remember { mutableStateOf("") }
+    var avatarChanged by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
+    var saving by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            val encoded = encodeAvatar(context, uri)
+            if (encoded != null) {
+                avatar = encoded
+                avatarChanged = true
+                message = null
+            } else {
+                message = "Rasmni o'qib bo'lmadi"
+            }
+        }
+    }
+
+    LaunchedEffect(identity) {
+        ChatRepository.fetchOwnProfile(identity)
+            .onSuccess {
+                name = it.fullName
+                bio = it.bio
+                avatar = it.avatar
+            }
+            .onFailure { message = it.localizedMessage ?: "Profilni yuklab bo'lmadi" }
+        loading = false
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text("Mening profilim") },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                AvatarPhoto(b64 = avatar, name = name.ifBlank { "?" }, size = 96.dp)
+                TextButton(onClick = {
+                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }) { Text("Rasm tanlash") }
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.size(8.dp))
+                TextField(
+                    value = bio,
+                    onValueChange = { if (it.length <= 160) bio = it },
+                    placeholder = { Text("Bio: o'zingiz haqingizda qisqacha") },
+                    maxLines = 3,
+                    colors = TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = "${bio.length}/160",
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.End
+                )
+                message?.let {
+                    Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !saving && !loading,
+                onClick = {
+                    scope.launch {
+                        saving = true
+                        ChatRepository.saveOwnProfile(identity, bio, if (avatarChanged) avatar else null)
+                            .onSuccess { onDismiss() }
+                            .onFailure { message = it.localizedMessage ?: "Saqlanmadi" }
+                        saving = false
+                    }
+                }
+            ) { Text(if (saving) "Saqlanmoqda..." else "Saqlash") }
+        },
+        dismissButton = {
+            TextButton(onClick = { if (!saving) onDismiss() }) { Text("Bekor qilish") }
+        }
+    )
 }
 
 @Composable
@@ -640,6 +878,9 @@ private fun ChatThreadView(
     val canSend = !sending && draft.isNotBlank()
     var blocked by remember(thread.key) { mutableStateOf(thread.blocked) }
     val isDirect = thread.channel == ChatRepository.CHANNEL_DIRECT
+    val context = LocalContext.current
+    var showStickers by remember { mutableStateOf(false) }
+    var recorder by remember { mutableStateOf<VoiceRecorder?>(null) }
 
     LaunchedEffect(thread.key) {
         messages = emptyList()
@@ -673,6 +914,53 @@ private fun ChatThreadView(
                 .onFailure { error = it.localizedMessage ?: "Xabar yuborilmadi" }
             sending = false
         }
+    }
+
+    fun sendMedia(kind: String, body: String, media: String) {
+        scope.launch {
+            sending = true
+            ChatRepository.sendMedia(identity, thread.channel, thread.studentId, kind, body, media)
+                .onSuccess { msg ->
+                    messages = messages + msg
+                    error = null
+                    ChatSeenState.markSeen(thread.key)
+                }
+                .onFailure { error = it.localizedMessage ?: "Yuborilmadi" }
+            sending = false
+        }
+    }
+
+    fun stopRecording(sendIt: Boolean) {
+        val r = recorder ?: return
+        recorder = null
+        if (!sendIt) {
+            r.cancel()
+            return
+        }
+        val clip = r.finish()
+        if (clip == null) error = "Ovozli xabar juda qisqa"
+        else sendMedia("VOICE", "🎤 Ovozli xabar ${clip.label}", clip.base64)
+    }
+
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            recorder = VoiceRecorder.start(context)
+            if (recorder == null) error = "Ovoz yozib bo'lmadi"
+        } else {
+            error = "Mikrofon ruxsati kerak"
+        }
+    }
+
+    // Ovozli xabar 60 soniyadan oshmasin.
+    LaunchedEffect(recorder) {
+        if (recorder != null) {
+            delay(60_000)
+            if (recorder != null) stopRecording(true)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { recorder?.cancel() }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -811,39 +1099,112 @@ private fun ChatThreadView(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                TextField(
-                    value = draft,
-                    onValueChange = { if (it.length <= ChatRepository.MAX_LEN) draft = it },
-                    placeholder = { Text("Xabar") },
-                    shape = RoundedCornerShape(22.dp),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = p.inputBg,
-                        unfocusedContainerColor = p.inputBg,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        disabledIndicatorColor = Color.Transparent
-                    ),
-                    maxLines = 5,
-                    modifier = Modifier.weight(1f)
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = if (canSend) PrimaryBlue else Color.Gray.copy(alpha = 0.5f),
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clickable(enabled = canSend) { send() }
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Send,
-                            contentDescription = "Yuborish",
-                            tint = Color.White
-                        )
+                if (recorder != null) {
+                    Text(
+                        text = "● Ovoz yozilmoqda",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFFE53935),
+                        modifier = Modifier.weight(1f).padding(start = 12.dp, bottom = 12.dp)
+                    )
+                    IconButton(onClick = { stopRecording(false) }) {
+                        Icon(Icons.Default.Close, contentDescription = "Bekor qilish", tint = p.sub)
+                    }
+                    CircleAction(color = Color(0xFFE53935), enabled = !sending, description = "Ovozni yuborish") {
+                        stopRecording(true)
+                    }
+                } else {
+                    TextField(
+                        value = draft,
+                        onValueChange = { if (it.length <= ChatRepository.MAX_LEN) draft = it },
+                        placeholder = { Text("Xabar") },
+                        shape = RoundedCornerShape(22.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = p.inputBg,
+                            unfocusedContainerColor = p.inputBg,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent
+                        ),
+                        maxLines = 5,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (canSend) {
+                        CircleAction(color = PrimaryBlue, enabled = true, description = "Yuborish") { send() }
+                    } else {
+                        IconButton(onClick = { showStickers = true }) {
+                            Icon(Icons.Default.Favorite, contentDescription = "Sovg'a va stikerlar", tint = p.sub)
+                        }
+                        IconButton(onClick = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }) {
+                            Icon(Icons.Default.Mic, contentDescription = "Ovozli xabar", tint = p.sub)
+                        }
                     }
                 }
             }
         }
     }
+
+    if (showStickers) {
+        StickerDialog(
+            onDismiss = { showStickers = false },
+            onPick = { st ->
+                showStickers = false
+                sendMedia(if (st.isGift) "GIFT" else "STICKER", "${st.emoji} ${st.label}", st.code)
+            }
+        )
+    }
+}
+
+@Composable
+private fun CircleAction(color: Color, enabled: Boolean, description: String, onClick: () -> Unit) {
+    Surface(
+        shape = CircleShape,
+        color = if (enabled) color else Color.Gray.copy(alpha = 0.5f),
+        modifier = Modifier
+            .size(46.dp)
+            .clickable(enabled = enabled, onClick = onClick)
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = description, tint = Color.White)
+        }
+    }
+}
+
+@Composable
+private fun StickerDialog(onDismiss: () -> Unit, onPick: (ChatSticker) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sovg'a va stikerlar") },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                CHAT_STICKERS.chunked(4).forEach { rowItems ->
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        rowItems.forEach { st ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onPick(st) }
+                                    .padding(vertical = 8.dp, horizontal = 2.dp)
+                            ) {
+                                Text(text = st.emoji, fontSize = 30.sp)
+                                Text(
+                                    text = st.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Yopish") }
+        }
+    )
 }
 
 @Composable
@@ -929,22 +1290,86 @@ private fun Bubble(msg: ChatMessage, showName: Boolean, lastInGroup: Boolean, p:
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        text = msg.body,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (mine) Color.White else p.bubbleText,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Spacer(Modifier.width(8.dp))
+                if (msg.kind == "GIFT" || msg.kind == "STICKER" || msg.kind == "VOICE") {
+                    if (msg.kind == "VOICE") {
+                        VoiceBody(msg, mine, p)
+                    } else {
+                        val st = stickerFor(msg.media)
+                        Text(
+                            text = st.emoji,
+                            fontSize = if (msg.kind == "GIFT") 44.sp else 56.sp,
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                        Text(
+                            text = st.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (mine) Color.White else p.bubbleText
+                        )
+                    }
                     Text(
                         text = if (mine) "$timeText ✓" else timeText,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (mine) Color.White.copy(alpha = 0.8f) else p.time
+                        color = if (mine) Color.White.copy(alpha = 0.8f) else p.time,
+                        modifier = Modifier.align(Alignment.End)
                     )
+                } else {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            text = msg.body,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (mine) Color.White else p.bubbleText,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (mine) "$timeText ✓" else timeText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (mine) Color.White.copy(alpha = 0.8f) else p.time
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+/** Ovozli xabar: ijro tugmasi va davomiylik. */
+@Composable
+private fun VoiceBody(msg: ChatMessage, mine: Boolean, p: ChatPalette) {
+    val context = LocalContext.current
+    val player = remember(msg.id) { VoicePlayer() }
+    var playing by remember(msg.id) { mutableStateOf(false) }
+    DisposableEffect(msg.id) {
+        onDispose { player.stop() }
+    }
+    val tint = if (mine) Color.White else PrimaryBlue
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Surface(shape = CircleShape, color = if (mine) Color.White.copy(alpha = 0.22f) else PrimaryBlue.copy(alpha = 0.12f)) {
+            IconButton(
+                onClick = {
+                    if (playing) {
+                        player.stop()
+                        playing = false
+                    } else {
+                        playing = true
+                        player.play(context, msg.media) { playing = false }
+                    }
+                },
+                modifier = Modifier.size(40.dp)
+            ) {
+                Icon(
+                    imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (playing) "To'xtatish" else "Ijro etish",
+                    tint = tint
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = msg.body.removePrefix("🎤 ").ifBlank { "Ovozli xabar" },
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (mine) Color.White else p.bubbleText
+        )
     }
 }
 

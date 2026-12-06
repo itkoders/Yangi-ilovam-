@@ -12,10 +12,18 @@ data class ChatMessage(
     val senderName: String,
     val body: String,
     val createdAtEpoch: Long,
-    val mine: Boolean
+    val mine: Boolean,
+    val kind: String = "TEXT",
+    val media: String = ""
 )
 
 data class ChatStudent(val id: String, val fullName: String)
+
+/** Sinfdosh (o'quvchi) qidiruv natijasi. */
+data class ChatClassmate(val id: String, val fullName: String, val bio: String, val avatar: String)
+
+/** O'quvchining o'z profili. */
+data class StudentProfile(val fullName: String, val bio: String, val avatar: String)
 
 /** Suhbatdagi oxirgi xabar (ro'yxat uchun). */
 data class ChatLast(
@@ -72,7 +80,9 @@ object ChatRepository {
         senderName = optString("senderName"),
         body = optString("body"),
         createdAtEpoch = optLong("createdAtEpoch"),
-        mine = optBoolean("mine", false)
+        mine = optBoolean("mine", false),
+        kind = optString("kind", "TEXT"),
+        media = optString("media")
     )
 
     suspend fun fetchMessages(
@@ -193,5 +203,80 @@ object ChatRepository {
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    /** Xabar turi bilan yuborish: GIFT, STICKER (media = kod) yoki VOICE (media = base64 audio). */
+    suspend fun sendMedia(
+        identity: ChatIdentity,
+        channel: String,
+        studentId: String,
+        kind: String,
+        body: String,
+        media: String
+    ): Result<ChatMessage> {
+        return try {
+            val json = JSONObject().put("channel", channel).put("kind", kind).put("body", body).put("media", media)
+            if (studentId.isNotBlank()) json.put("studentId", studentId)
+            val reply = PortalApi.postWithHeaders("/api/chat/messages", identity.headers(), json)
+            val msg = reply.optJSONObject("message")
+                ?: return Result.failure(IllegalStateException("Xabar yuborilmadi."))
+            Result.success(msg.toChatMessage())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /** O'quvchi qidiruvi (sinfdoshlar). Ota-ona kaliti bilan ishlaydi. */
+    suspend fun fetchDirectory(identity: ChatIdentity, query: String): Result<List<ChatClassmate>> = try {
+        val reply = PortalApi.getWithHeaders(
+            "/api/chat/directory",
+            identity.headers(),
+            mapOf("q" to query.trim())
+        )
+        val arr = reply.optJSONArray("students") ?: JSONArray()
+        Result.success(
+            List(arr.length()) { i ->
+                val o = arr.getJSONObject(i)
+                ChatClassmate(
+                    id = o.optString("id"),
+                    fullName = o.optString("fullName"),
+                    bio = o.optString("bio"),
+                    avatar = o.optString("avatar")
+                )
+            }
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun fetchOwnProfile(identity: ChatIdentity): Result<StudentProfile> = try {
+        val reply = PortalApi.getWithHeaders("/api/student/profile", identity.headers())
+        Result.success(
+            StudentProfile(
+                fullName = reply.optString("fullName"),
+                bio = reply.optString("bio"),
+                avatar = reply.optString("avatar")
+            )
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    /** Bio va (o'zgargan bo'lsa) rasmni saqlaydi. avatar = null bo'lsa rasm o'zgarmaydi. */
+    suspend fun saveOwnProfile(identity: ChatIdentity, bio: String, avatar: String?): Result<Unit> = try {
+        val json = JSONObject().put("bio", bio.trim())
+        if (avatar != null) json.put("avatar", avatar)
+        PortalApi.putWithHeaders("/api/student/profile", identity.headers(), json)
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 }

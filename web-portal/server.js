@@ -64,6 +64,10 @@ const SCHEMA_STATEMENTS = [
   )`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'ACTIVE'`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT FALSE`,
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'TEXT'`,
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE students ADD COLUMN IF NOT EXISTS avatar TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE students ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT ''`,
   `CREATE TABLE IF NOT EXISTS chat_thread_blocks (
     center_id TEXT NOT NULL,
     thread_key TEXT NOT NULL,
@@ -1885,9 +1889,15 @@ function chatRowToJson(r, user) {
     senderId: r.sender_id,
     senderName: r.sender_name,
     body: r.body,
+    kind: r.kind || 'TEXT',
+    media: r.kind && r.kind !== 'TEXT' ? (r.media || '') : '',
     createdAtEpoch: Number(r.created_at_epoch || 0),
   };
 }
+
+const CHAT_KINDS = new Set(['TEXT', 'GIFT', 'STICKER', 'VOICE']);
+const CHAT_MAX_VOICE_B64 = 600000; // ~450 KB audio
+const CHAT_MAX_STICKER_LEN = 40;
 
 function chatNormalizeBody(raw) {
   const text = String(raw || '').replace(/\r/g, '').trim();
@@ -2027,8 +2037,23 @@ app.post('/api/chat/messages', chatAuth, async (req, res) => {
     const channel = String(req.body?.channel || 'center');
     const access = await chatCheckAccess(user, channel, req.body?.studentId);
     if (!access.ok) return res.status(access.status).json({ error: access.error });
-    const body = chatNormalizeBody(req.body?.body);
-    if (body.error) return res.status(400).json({ error: body.error });
+    const kind = String(req.body?.kind || 'TEXT').toUpperCase();
+    if (!CHAT_KINDS.has(kind)) return res.status(400).json({ error: "Xabar turi noto'g'ri." });
+    let text = '';
+    let media = '';
+    if (kind === 'VOICE') {
+      media = String(req.body?.media || '');
+      if (!media || media.length > CHAT_MAX_VOICE_B64) return res.status(400).json({ error: "Ovozli xabar juda uzun yoki bo'sh." });
+      text = String(req.body?.body || '').slice(0, 60) || 'Ovozli xabar';
+    } else if (kind === 'GIFT' || kind === 'STICKER') {
+      text = String(req.body?.body || '').trim().slice(0, 60);
+      media = String(req.body?.media || '').trim().slice(0, CHAT_MAX_STICKER_LEN);
+      if (!media) return res.status(400).json({ error: "Sovg'a yoki stiker tanlanmagan." });
+    } else {
+      const body = chatNormalizeBody(req.body?.body);
+      if (body.error) return res.status(400).json({ error: body.error });
+      text = body.text;
+    }
     const threadId = channel === 'direct' ? (user.kind === 'PARENT' ? user.studentId : String(req.body.studentId || '')) : '';
     const blockKey = channel === 'direct' ? `direct:${threadId}` : 'center';
     const blocked = (await pool.query(
@@ -2038,11 +2063,11 @@ app.post('/api/chat/messages', chatAuth, async (req, res) => {
     const id = `msg_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
     const now = Date.now();
     await pool.query(
-      `INSERT INTO chat_messages (id, center_id, channel, thread_student_id, sender_kind, sender_id, sender_name, body, created_at_epoch)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [id, user.centerId, channel, threadId, user.kind, user.id, user.name.slice(0, 120), body.text, now]
+      `INSERT INTO chat_messages (id, center_id, channel, thread_student_id, sender_kind, sender_id, sender_name, body, created_at_epoch, kind, media)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      [id, user.centerId, channel, threadId, user.kind, user.id, user.name.slice(0, 120), text, now, kind, media]
     );
-    res.status(201).json({ message: chatRowToJson({ id, channel, thread_student_id: threadId, sender_kind: user.kind, sender_id: user.id, sender_name: user.name, body: body.text, created_at_epoch: now }, user) });
+    res.status(201).json({ message: chatRowToJson({ id, channel, thread_student_id: threadId, sender_kind: user.kind, sender_id: user.id, sender_name: user.name, body: text, kind, media, created_at_epoch: now }, user) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2088,6 +2113,58 @@ app.post('/api/chat/broadcast', chatAuth, chatStaffOnly, async (req, res) => {
       );
     }
     res.status(201).json({ sent: students.length });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// O'quvchi profili: bio va rasm. Faqat o'quvchi o'z kaliti bilan o'zgartiradi.
+app.get('/api/student/profile', async (req, res) => {
+  try {
+    await ensureSchema();
+    const found = await studentByPortalKey(String(req.get('x-portal-key') || '').trim());
+    if (!found) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const st = found.student;
+    res.json({ fullName: st.full_name || '', bio: st.bio || '', avatar: st.avatar || '' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/student/profile', async (req, res) => {
+  try {
+    await ensureSchema();
+    const found = await studentByPortalKey(String(req.get('x-portal-key') || '').trim());
+    if (!found) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const bio = String(req.body?.bio ?? '').replace(/\r/g, '').trim().slice(0, 160);
+    const avatar = req.body?.avatar == null ? null : String(req.body.avatar);
+    if (avatar !== null && avatar.length > 200000) return res.status(400).json({ error: "Rasm juda katta." });
+    if (avatar === null) {
+      await pool.query('UPDATE students SET bio = $1 WHERE id = $2', [bio, found.student.id]);
+    } else {
+      await pool.query('UPDATE students SET bio = $1, avatar = $2 WHERE id = $3', [bio, avatar, found.student.id]);
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Markaz o'quvchilari qidiruvi (sinfdoshlar). Rasm va bio bilan.
+app.get('/api/chat/directory', chatAuth, async (req, res) => {
+  try {
+    await ensureSchema();
+    const u = req.chatUser;
+    const q = String(req.query.q || '').trim().slice(0, 60);
+    const rows = (await pool.query(
+      `SELECT id, full_name, bio, avatar FROM students
+       WHERE center_id = $1 AND ($2 = '' OR LOWER(full_name) LIKE '%' || LOWER($2) || '%')
+       ORDER BY full_name ASC LIMIT 50`,
+      [u.centerId, q]
+    )).rows;
+    res.json({
+      students: rows.map((r) => ({ id: r.id, fullName: r.full_name, bio: r.bio || '', avatar: r.avatar || '' })),
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

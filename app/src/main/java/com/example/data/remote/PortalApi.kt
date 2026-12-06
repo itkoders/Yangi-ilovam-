@@ -197,6 +197,18 @@ object PortalApi {
         executeJson(builder.build())
     }
 
+    suspend fun putWithHeaders(
+        path: String,
+        headers: Map<String, String>,
+        body: JSONObject
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val builder = Request.Builder()
+            .url(baseUrl() + path)
+            .put(body.toString().toRequestBody(jsonType))
+        headers.forEach { (k, v) -> builder.header(k, v) }
+        executeJson(builder.build())
+    }
+
     private fun executeJson(request: Request): JSONObject =
         client.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
