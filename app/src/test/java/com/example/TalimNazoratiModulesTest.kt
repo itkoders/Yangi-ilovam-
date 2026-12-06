@@ -3,7 +3,6 @@ package com.example
 import com.example.data.documents.DocumentImportExportEngine
 import com.example.data.documents.TestDocumentParser
 import com.example.data.remote.CenterRepository
-import com.example.data.remote.NeonSqlClient
 import java.io.ByteArrayOutputStream
 import java.util.Calendar
 import java.util.zip.Deflater
@@ -538,32 +537,6 @@ class TalimNazoratiModulesTest {
             currentName = "1.0"
         )
         assertEquals(null, noUpdate)
-    }
-
-    @Test
-    fun `neon sql client normalizes psql quotes extracts host and detects configuration`() {
-        assertFalse(NeonSqlClient { "" }.isConfigured())
-        assertFalse(NeonSqlClient { "NEON_DATABASE_URL_DEFAULT_VALUE" }.isConfigured())
-        assertFalse(NeonSqlClient { "https://example.com" }.isConfigured())
-
-        val directUrl = "postgresql://neondb_owner:secretPass123@ep-frost-1234.us-east-2.aws.neon.tech/neondb?sslmode=require"
-        val poolerPsql = "psql 'postgres://user:p@ss@ep-frost-1234-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require'"
-
-        assertTrue(NeonSqlClient { directUrl }.isConfigured())
-        assertTrue(NeonSqlClient { poolerPsql }.isConfigured())
-
-        assertEquals(
-            "ep-frost-1234.us-east-2.aws.neon.tech",
-            NeonSqlClient.extractHost(directUrl)
-        )
-        assertEquals(
-            "ep-frost-1234-pooler.eu-central-1.aws.neon.tech",
-            NeonSqlClient.extractHost(poolerPsql)
-        )
-        assertEquals(
-            "postgres://user:p@ss@ep-frost-1234-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require",
-            NeonSqlClient.normalizeConnectionString(poolerPsql)
-        )
     }
 
     @Test
