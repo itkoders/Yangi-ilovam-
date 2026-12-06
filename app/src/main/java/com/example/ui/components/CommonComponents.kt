@@ -205,9 +205,9 @@ fun Modifier.softNeumorphic(
 ): Modifier {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.25f
     val surfaceColor = MaterialTheme.colorScheme.surface
-    val bottomSurface = if (isDark) Color(0xFF0C1425) else Color(0xFFF9FBFF)
-    val shadowColor = if (isDark) NeuDarkShadow else NeuLightShadow
-    val baseBorder = if (isDark) SurfaceBorderDark else SurfaceBorderLight
+    val bottomSurface = if (isDark) Color(0xFF0C1425) else Color(0xFFFFFFFF)
+    val shadowColor = if (isDark) NeuDarkShadow else Color(0xFF1E5BE0)
+    val baseBorder = if (isDark) SurfaceBorderDark else Color(0xFFD5E3FA)
     val effectiveBorder = if (accentGlow != null) {
         accentGlow.copy(alpha = if (isDark) 0.42f else 0.30f)
     } else {
@@ -222,7 +222,7 @@ fun Modifier.softNeumorphic(
 
         // Clean ambient bottom shadow
         drawRoundRect(
-            color = shadowColor.copy(alpha = if (isDark) 0.48f else 0.22f),
+            color = shadowColor.copy(alpha = if (isDark) 0.48f else 0.12f),
             topLeft = Offset(0f, dropY),
             size = Size(size.width, size.height + dropSpread * 0.4f),
             cornerRadius = cr
