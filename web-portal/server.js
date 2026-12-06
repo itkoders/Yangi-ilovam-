@@ -1894,6 +1894,67 @@ app.get('/api/chat/messages', chatAuth, async (req, res) => {
   }
 });
 
+// Chatlar ro'yxati: markaz, shaxsiy suhbat va (xodim uchun) o'quvchilar bo'yicha oxirgi xabar.
+app.get('/api/chat/threads', chatAuth, async (req, res) => {
+  try {
+    await ensureSchema();
+    const u = req.chatUser;
+    const lastCols = `m.body AS last_body, m.sender_kind AS last_kind, m.sender_id AS last_sender_id,
+      m.sender_name AS last_name, m.created_at_epoch AS last_at`;
+    const lastOf = (r) => {
+      if (!r || r.last_at == null) return null;
+      return {
+        body: r.last_body,
+        senderName: r.last_name,
+        mine: r.last_kind === u.kind && r.last_sender_id === u.id,
+        at: Number(r.last_at || 0),
+      };
+    };
+    const centerRow = (await pool.query(
+      `SELECT body AS last_body, sender_kind AS last_kind, sender_id AS last_sender_id,
+         sender_name AS last_name, created_at_epoch AS last_at
+       FROM chat_messages WHERE center_id = $1 AND channel = 'center' AND thread_student_id = ''
+       ORDER BY created_at_epoch DESC LIMIT 1`,
+      [u.centerId]
+    )).rows[0];
+
+    if (u.kind === 'PARENT') {
+      const self = (await pool.query(
+        `SELECT s.id, s.full_name, ${lastCols} FROM students s
+         LEFT JOIN LATERAL (
+           SELECT body, sender_kind, sender_id, sender_name, created_at_epoch FROM chat_messages
+           WHERE center_id = s.center_id AND channel = 'direct' AND thread_student_id = s.id
+           ORDER BY created_at_epoch DESC LIMIT 1
+         ) m ON TRUE
+         WHERE s.id = $1 AND s.center_id = $2 LIMIT 1`,
+        [u.studentId, u.centerId]
+      )).rows[0];
+      return res.json({ center: lastOf(centerRow), direct: lastOf(self), students: [] });
+    }
+
+    const isTeacher = u.kind === 'TEACHER';
+    if (isTeacher && !u.teacherUid) return res.json({ center: lastOf(centerRow), direct: null, students: [] });
+    const rows = (await pool.query(
+      `SELECT s.id, s.full_name, ${lastCols} FROM students s
+       LEFT JOIN LATERAL (
+         SELECT body, sender_kind, sender_id, sender_name, created_at_epoch FROM chat_messages
+         WHERE center_id = s.center_id AND channel = 'direct' AND thread_student_id = s.id
+         ORDER BY created_at_epoch DESC LIMIT 1
+       ) m ON TRUE
+       WHERE s.center_id = $1 AND ($2::boolean = FALSE OR s.teacher_uid = $3)
+       ORDER BY m.created_at_epoch DESC NULLS LAST, s.full_name ASC`,
+      [u.centerId, isTeacher, u.teacherUid]
+    )).rows;
+    res.json({
+      center: lastOf(centerRow),
+      direct: null,
+      students: rows.map((r) => ({ id: r.id, fullName: r.full_name, last: lastOf(r) })),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Xabar yuborish.
 app.post('/api/chat/messages', chatAuth, async (req, res) => {
   try {

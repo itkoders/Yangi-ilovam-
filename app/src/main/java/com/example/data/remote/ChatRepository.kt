@@ -17,6 +17,24 @@ data class ChatMessage(
 
 data class ChatStudent(val id: String, val fullName: String)
 
+/** Suhbatdagi oxirgi xabar (ro'yxat uchun). */
+data class ChatLast(
+    val body: String,
+    val senderName: String,
+    val mine: Boolean,
+    val atEpoch: Long
+)
+
+/** Ro'yxatdagi bitta o'quvchi qatori. */
+data class ChatStudentRow(val id: String, val fullName: String, val last: ChatLast?)
+
+/** Chatlar ro'yxatining to'liq ma'lumoti. */
+data class ChatThreads(
+    val center: ChatLast?,
+    val direct: ChatLast?,
+    val students: List<ChatStudentRow>
+)
+
 /**
  * Kim yozayotgani. Ota-ona: portal kaliti. Admin: admin kaliti (accessKey).
  * Ustoz: ustoz UID'i (teacherUid). Markaz ID'si har doim kerak (ota-ona uchun server kalitdan oladi).
@@ -94,6 +112,35 @@ object ChatRepository {
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    suspend fun fetchThreads(identity: ChatIdentity): Result<ChatThreads> = try {
+        val reply = PortalApi.getWithHeaders("/api/chat/threads", identity.headers())
+        fun JSONObject?.toLast(): ChatLast? = if (this == null) null else ChatLast(
+            body = optString("body"),
+            senderName = optString("senderName"),
+            mine = optBoolean("mine", false),
+            atEpoch = optLong("at")
+        )
+        val students = reply.optJSONArray("students") ?: JSONArray()
+        Result.success(
+            ChatThreads(
+                center = reply.optJSONObject("center").toLast(),
+                direct = reply.optJSONObject("direct").toLast(),
+                students = List(students.length()) { i ->
+                    val o = students.getJSONObject(i)
+                    ChatStudentRow(
+                        id = o.optString("id"),
+                        fullName = o.optString("fullName"),
+                        last = o.optJSONObject("last").toLast()
+                    )
+                }
+            )
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 
     /** Ustoz/admin: o'quvchilar ro'yxati (ustoz uchun faqat o'zining o'quvchilari). */

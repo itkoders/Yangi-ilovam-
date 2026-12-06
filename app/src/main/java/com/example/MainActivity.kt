@@ -1230,7 +1230,7 @@ private fun AuthenticatedAppShell(
                                                 }
                                                 composable(BottomTab.CHAT.route) {
                                                     Column(modifier = Modifier.fillMaxSize()) {
-                                                        ChatPanel(
+                                                        ChatHomeScreen(
                                                             identity = staffChatIdentity(data),
                                                             isStaff = true,
                                                             modifier = Modifier.weight(1f)

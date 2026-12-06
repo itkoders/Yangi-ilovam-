@@ -487,7 +487,7 @@ fun ParentPortalContent(
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(8.dp))
-                ChatPanel(
+                ChatHomeScreen(
                     identity = ChatIdentity(portalKey = portalKey),
                     isStaff = false,
                     modifier = Modifier.height(460.dp)

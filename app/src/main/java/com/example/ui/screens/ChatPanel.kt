@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,11 +24,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -43,14 +48,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.remote.ChatIdentity
+import com.example.data.remote.ChatLast
 import com.example.data.remote.ChatMessage
 import com.example.data.remote.ChatRepository
-import com.example.data.remote.ChatStudent
+import com.example.data.remote.ChatThreads
 import com.example.ui.theme.PrimaryBlue
 import com.example.ui.viewmodel.SessionData
 import kotlinx.coroutines.delay
@@ -60,14 +68,13 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
-private const val CHAT_POLL_MS = 4000L
+private const val THREAD_POLL_MS = 4000L
+private const val LIST_POLL_MS = 6000L
 private const val DAY_MS = 86_400_000L
 
-private val BubbleMine = Color(0xFF2B6FE0)
-private val BubbleOther = Color.White
-private val BubbleText = Color(0xFF1A1A1A)
-private val ChatBgTop = Color(0xFFDCEAFB)
-private val ChatBgBottom = Color(0xFFC4DBF6)
+private val TagGreen = Color(0xFF3E9B54)
+private val TagPurple = Color(0xFF7C6CF0)
+private val TagBlue = Color(0xFF3A8BE0)
 private val NameColors = listOf(
     Color(0xFFE17055),
     Color(0xFF00A88A),
@@ -75,6 +82,93 @@ private val NameColors = listOf(
     Color(0xFFD63031),
     Color(0xFF0984E3),
     Color(0xFFD63384)
+)
+
+/** Telegram uslubidagi ranglar: qorong'i va yorug' rejim uchun. */
+private data class ChatPalette(
+    val bg: Color,
+    val header: Color,
+    val text: Color,
+    val sub: Color,
+    val time: Color,
+    val unreadTime: Color,
+    val badge: Color,
+    val mine: Color,
+    val other: Color,
+    val bubbleText: Color,
+    val threadTop: Color,
+    val threadBottom: Color,
+    val inputBg: Color,
+    val dayChip: Color,
+    val divider: Color
+)
+
+private fun chatPalette(dark: Boolean): ChatPalette =
+    if (dark) {
+        ChatPalette(
+            bg = Color(0xFF17212B),
+            header = Color(0xFF17212B),
+            text = Color(0xFFFFFFFF),
+            sub = Color(0xFF8D9AA6),
+            time = Color(0xFF8D9AA6),
+            unreadTime = Color(0xFF4EA4F6),
+            badge = Color(0xFF4EA4F6),
+            mine = Color(0xFF2B5278),
+            other = Color(0xFF182533),
+            bubbleText = Color(0xFFFFFFFF),
+            threadTop = Color(0xFF0E1621),
+            threadBottom = Color(0xFF0E1621),
+            inputBg = Color(0xFF242F3D),
+            dayChip = Color.Black.copy(alpha = 0.35f),
+            divider = Color(0xFF0E1621)
+        )
+    } else {
+        ChatPalette(
+            bg = Color(0xFFFFFFFF),
+            header = Color(0xFFFFFFFF),
+            text = Color(0xFF000000),
+            sub = Color(0xFF707579),
+            time = Color(0xFF707579),
+            unreadTime = Color(0xFF2A7BD6),
+            badge = Color(0xFF2A7BD6),
+            mine = Color(0xFF2B6FE0),
+            other = Color(0xFFFFFFFF),
+            bubbleText = Color(0xFF1A1A1A),
+            threadTop = Color(0xFFDCEAFB),
+            threadBottom = Color(0xFFC4DBF6),
+            inputBg = Color(0xFFF0F2F5),
+            dayChip = Color.Black.copy(alpha = 0.18f),
+            divider = Color(0xFFE7E7E7)
+        )
+    }
+
+/** O'qilgan xabarlar holati (xotirada: ilova ishlaguncha saqlanadi). */
+private object ChatSeenState {
+    private val sessionStart: Long = System.currentTimeMillis()
+    private val seen = HashMap<String, Long>()
+    fun seenAt(key: String): Long = seen[key] ?: sessionStart
+    fun markSeen(key: String) {
+        seen[key] = System.currentTimeMillis()
+    }
+}
+
+private data class OpenThread(
+    val key: String,
+    val channel: String,
+    val studentId: String,
+    val title: String,
+    val subtitle: String
+)
+
+private data class ListRow(
+    val key: String,
+    val title: String,
+    val subtitle: String,
+    val last: ChatLast?,
+    val channel: String,
+    val studentId: String,
+    val primaryTag: String,
+    val primaryTagColor: Color
 )
 
 private sealed interface ChatRow {
@@ -87,15 +181,25 @@ private fun dayKey(epoch: Long): String =
 
 private fun dayLabel(epoch: Long): String {
     val now = System.currentTimeMillis()
-    val key = dayKey(epoch)
-    return when (key) {
+    return when (dayKey(epoch)) {
         dayKey(now) -> "Bugun"
         dayKey(now - DAY_MS) -> "Kecha"
         else -> SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(epoch))
     }
 }
 
-/** Xabarlarni ko'rinish tartibida (yangisi pastda) sun'iy sana ajratgichlari va guruhlar bilan tayyorlaydi. */
+/** Ro'yxat uchun vaqt: bugun soat, kecha yoki sana. */
+private fun listTime(epoch: Long): String {
+    if (epoch <= 0L) return ""
+    val now = System.currentTimeMillis()
+    return when (dayKey(epoch)) {
+        dayKey(now) -> SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(epoch))
+        dayKey(now - DAY_MS) -> "Kecha"
+        else -> SimpleDateFormat("dd.MM", Locale.getDefault()).format(Date(epoch))
+    }
+}
+
+/** Xabarlarni ko'rinish tartibida sana ajratgichlari va guruhlar bilan tayyorlaydi. */
 private fun buildRows(messages: List<ChatMessage>): List<ChatRow> {
     val out = ArrayList<ChatRow>()
     var lastDay = ""
@@ -113,8 +217,57 @@ private fun buildRows(messages: List<ChatMessage>): List<ChatRow> {
             next.senderName == m.senderName && dayKey(next.createdAtEpoch) == day
         out.add(ChatRow.Line(m, showName = !m.mine && !sameAsPrev, lastInGroup = !sameAsNext))
     }
-    // Pastki qism birinchi bo'lishi uchun teskari tartib (reverseLayout bilan)
     return out.asReversed()
+}
+
+private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
+    val rows = ArrayList<ListRow>()
+    rows.add(
+        ListRow(
+            key = "center",
+            title = "Markaz guruhi",
+            subtitle = "Markazdagi hamma",
+            last = t?.center,
+            channel = ChatRepository.CHANNEL_CENTER,
+            studentId = "",
+            primaryTag = "MARKAZ",
+            primaryTagColor = TagGreen
+        )
+    )
+    if (!isStaff) {
+        rows.add(
+            ListRow(
+                key = "direct",
+                title = "Ustoz bilan",
+                subtitle = "Ustoz va markaz",
+                last = t?.direct,
+                channel = ChatRepository.CHANNEL_DIRECT,
+                studentId = "",
+                primaryTag = "SHAXSIY",
+                primaryTagColor = TagPurple
+            )
+        )
+    }
+    t?.students?.forEach { st ->
+        rows.add(
+            ListRow(
+                key = "direct:${st.id}",
+                title = st.fullName.ifBlank { "Noma'lum o'quvchi" },
+                subtitle = "Shaxsiy suhbat",
+                last = st.last,
+                channel = ChatRepository.CHANNEL_DIRECT,
+                studentId = st.id,
+                primaryTag = "SHAXSIY",
+                primaryTagColor = TagPurple
+            )
+        )
+    }
+    return rows.sortedByDescending { it.last?.atEpoch ?: 0L }
+}
+
+private fun isUnread(row: ListRow): Boolean {
+    val last = row.last ?: return false
+    return !last.mine && last.atEpoch > ChatSeenState.seenAt(row.key)
 }
 
 private fun nameColor(name: String): Color =
@@ -124,66 +277,337 @@ private fun initialOf(text: String): String =
     text.trim().firstOrNull()?.uppercase() ?: "?"
 
 /**
- * Telegram uslubidagi chat paneli.
- * - Ota-ona: "Markaz guruhi" va "Ustoz bilan".
- * - O'qituvchi/admin: "Markaz guruhi" va "O'quvchilar" (alohida yoki hammasiga birdaniga).
- * Xabarlar har 4 soniyada yangilanadi.
+ * Chat bo'limi: avval suhbatlar ro'yxati (Telegram kabi), so'ng tanlangan suhbat.
+ * Ota-ona: markaz guruhi va ustoz bilan. O'qituvchi/admin: markaz, har bir o'quvchi
+ * va "Hammaga" xabar yuborish.
  */
 @Composable
-fun ChatPanel(
+fun ChatHomeScreen(
     identity: ChatIdentity,
     isStaff: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val p = remember(dark) { chatPalette(dark) }
+    var open by remember { mutableStateOf<OpenThread?>(null) }
+
+    BackHandler(enabled = open != null) { open = null }
+
+    Box(modifier = modifier.fillMaxWidth().background(p.bg)) {
+        val thread = open
+        if (thread == null) {
+            ChatListView(identity = identity, isStaff = isStaff, p = p, onOpen = { open = it })
+        } else {
+            ChatThreadView(identity = identity, thread = thread, p = p, onBack = { open = null })
+        }
+    }
+}
+
+@Composable
+private fun ChatListView(
+    identity: ChatIdentity,
+    isStaff: Boolean,
+    p: ChatPalette,
+    onOpen: (OpenThread) -> Unit
+) {
     val scope = rememberCoroutineScope()
-    var mode by remember { mutableIntStateOf(0) } // 0 = markaz, 1 = shaxsiy
-    var students by remember { mutableStateOf<List<ChatStudent>>(emptyList()) }
-    var selectedStudent by remember { mutableStateOf<ChatStudent?>(null) }
+    var threads by remember { mutableStateOf<ChatThreads?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var info by remember { mutableStateOf<String?>(null) }
+    var filter by remember { mutableIntStateOf(0) } // 0 barchasi, 1 shaxsiy, 2 markaz
+    var showCompose by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+
+    LaunchedEffect(identity) {
+        while (true) {
+            ChatRepository.fetchThreads(identity)
+                .onSuccess {
+                    threads = it
+                    error = null
+                }
+                .onFailure { error = it.localizedMessage ?: "Chatlarni yuklab bo'lmadi" }
+            delay(LIST_POLL_MS)
+        }
+    }
+
+    val allRows = remember(threads, isStaff) { buildListRows(threads, isStaff) }
+    val shownRows = remember(allRows, filter) {
+        when (filter) {
+            1 -> allRows.filter { it.primaryTag == "SHAXSIY" }
+            2 -> allRows.filter { it.primaryTag == "MARKAZ" }
+            else -> allRows
+        }
+    }
+    val unreadTotal = allRows.count { isUnread(it) }
+    val unreadDirect = allRows.count { it.primaryTag == "SHAXSIY" && isUnread(it) }
+    val unreadCenter = allRows.count { it.primaryTag == "MARKAZ" && isUnread(it) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Surface(color = p.header) {
+            Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
+                Text(
+                    text = "Chatlar",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = p.text
+                )
+                Spacer(Modifier.size(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FolderTab("Barchasi", unreadTotal, filter == 0, p) { filter = 0 }
+                    FolderTab("Shaxsiy", unreadDirect, filter == 1, p) { filter = 1 }
+                    FolderTab("Markaz", unreadCenter, filter == 2, p) { filter = 2 }
+                }
+            }
+        }
+
+        info?.let {
+            Text(
+                text = it,
+                color = PrimaryBlue,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth().background(p.header).padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
+        error?.let {
+            Text(
+                text = it,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth().background(p.header).padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                items(shownRows, key = { it.key }) { row ->
+                    ChatListItem(row = row, unread = isUnread(row), p = p, onClick = {
+                        onOpen(
+                            OpenThread(
+                                key = row.key,
+                                channel = row.channel,
+                                studentId = row.studentId,
+                                title = row.title,
+                                subtitle = row.subtitle
+                            )
+                        )
+                    })
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 84.dp)
+                            .height(1.dp)
+                            .background(p.divider)
+                    )
+                }
+                if (shownRows.isEmpty()) {
+                    item {
+                        Text(
+                            text = "Hozircha suhbatlar yo'q.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = p.sub,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(24.dp)
+                        )
+                    }
+                }
+            }
+
+            if (isStaff) {
+                FloatingActionButton(
+                    onClick = { showCompose = true },
+                    containerColor = PrimaryBlue,
+                    contentColor = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(16.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Hammaga xabar")
+                }
+            }
+        }
+    }
+
+    if (showCompose) {
+        AlertDialog(
+            onDismissRequest = { if (!sending) showCompose = false },
+            title = { Text("Hammaga xabar") },
+            text = {
+                TextField(
+                    value = draft,
+                    onValueChange = { if (it.length <= ChatRepository.MAX_LEN) draft = it },
+                    placeholder = { Text("Barcha o'quvchilarga yuboriladigan xabar") },
+                    maxLines = 5,
+                    colors = TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !sending && draft.isNotBlank(),
+                    onClick = {
+                        val text = draft
+                        scope.launch {
+                            sending = true
+                            ChatRepository.broadcast(identity, text)
+                                .onSuccess { count ->
+                                    draft = ""
+                                    showCompose = false
+                                    info = "$count ta o'quvchiga yuborildi"
+                                }
+                                .onFailure { error = it.localizedMessage ?: "Yuborilmadi" }
+                            sending = false
+                        }
+                    }
+                ) { Text("Yuborish") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCompose = false }) { Text("Bekor qilish") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun FolderTab(label: String, unread: Int, selected: Boolean, p: ChatPalette, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = if (selected) p.unreadTime.copy(alpha = 0.22f) else Color.Transparent,
+        modifier = Modifier.clickable { onClick() }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (selected) p.unreadTime else p.sub,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+            )
+            if (unread > 0) {
+                Spacer(Modifier.width(6.dp))
+                Surface(shape = RoundedCornerShape(50), color = p.badge) {
+                    Text(
+                        text = unread.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatListItem(row: ListRow, unread: Boolean, p: ChatPalette, onClick: () -> Unit) {
+    val last = row.last
+    val preview = when {
+        last == null -> "Hali xabar yo'q"
+        last.mine -> "Siz: ${last.body}"
+        row.primaryTag == "MARKAZ" && last.senderName.isNotBlank() -> "${last.senderName}: ${last.body}"
+        else -> last.body
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Avatar(text = row.title, size = 54.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = row.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = p.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = listTime(last?.atEpoch ?: 0L),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (unread) p.unreadTime else p.time
+                )
+            }
+            Spacer(Modifier.size(3.dp))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = preview,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = p.sub,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (unread) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(p.badge)
+                    )
+                }
+            }
+            Spacer(Modifier.size(5.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Tag(row.primaryTag, row.primaryTagColor)
+                if (unread) Tag("O'QILMAGAN", TagBlue)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Tag(text: String, color: Color) {
+    Surface(shape = RoundedCornerShape(4.dp), color = color.copy(alpha = 0.2f)) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = color,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun ChatThreadView(
+    identity: ChatIdentity,
+    thread: OpenThread,
+    p: ChatPalette,
+    onBack: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var info by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
-
-    val channel = if (mode == 0) ChatRepository.CHANNEL_CENTER else ChatRepository.CHANNEL_DIRECT
-    val studentId = if (isStaff) selectedStudent?.id.orEmpty() else ""
-    val showStudentList = isStaff && mode == 1 && selectedStudent == null
-    val showThread = !showStudentList
     val rows = remember(messages) { buildRows(messages) }
+    val canSend = !sending && draft.isNotBlank()
 
-    val title = when {
-        showStudentList -> "O'quvchilar"
-        mode == 0 -> "Markaz guruhi"
-        isStaff -> selectedStudent?.fullName?.ifBlank { "O'quvchi" } ?: ""
-        else -> "Ustoz bilan"
-    }
-    val subtitle = when {
-        showStudentList -> "${students.size} ta o'quvchi"
-        mode == 0 -> "Markazdagi hamma"
-        isStaff -> "Shaxsiy suhbat"
-        else -> "Ustoz va markaz"
-    }
-
-    LaunchedEffect(identity, isStaff) {
-        if (isStaff) {
-            ChatRepository.fetchStudents(identity)
-                .onSuccess { students = it }
-                .onFailure { error = it.localizedMessage ?: "O'quvchilarni yuklab bo'lmadi" }
-        }
-    }
-
-    LaunchedEffect(identity, channel, studentId, showThread) {
+    LaunchedEffect(thread.key) {
         messages = emptyList()
-        if (!showThread) return@LaunchedEffect
         while (true) {
-            ChatRepository.fetchMessages(identity, channel, studentId)
+            ChatRepository.fetchMessages(identity, thread.channel, thread.studentId)
                 .onSuccess {
                     messages = it
                     error = null
+                    ChatSeenState.markSeen(thread.key)
                 }
                 .onFailure { error = it.localizedMessage ?: "Xabarlarni yuklab bo'lmadi" }
-            delay(CHAT_POLL_MS)
+            delay(THREAD_POLL_MS)
         }
     }
 
@@ -195,139 +619,70 @@ fun ChatPanel(
         val text = draft
         scope.launch {
             sending = true
-            ChatRepository.send(identity, channel, studentId, text)
+            ChatRepository.send(identity, thread.channel, thread.studentId, text)
                 .onSuccess { msg ->
                     messages = messages + msg
                     draft = ""
                     error = null
+                    ChatSeenState.markSeen(thread.key)
                 }
                 .onFailure { error = it.localizedMessage ?: "Xabar yuborilmadi" }
             sending = false
         }
     }
 
-    fun broadcast() {
-        val text = draft
-        scope.launch {
-            sending = true
-            ChatRepository.broadcast(identity, text)
-                .onSuccess { count ->
-                    draft = ""
-                    error = null
-                    info = "$count ta o'quvchiga yuborildi"
-                }
-                .onFailure { error = it.localizedMessage ?: "Yuborilmadi" }
-            sending = false
-        }
-    }
-
-    val canBack = isStaff && mode == 1 && selectedStudent != null
-    val canSend = !sending && draft.isNotBlank()
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        // Sarlavha
-        Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Surface(color = p.header, shadowElevation = 1.dp) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (canBack) {
-                    IconButton(onClick = { selectedStudent = null }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Orqaga")
-                    }
-                } else {
-                    Spacer(Modifier.width(12.dp))
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Orqaga",
+                        tint = p.text
+                    )
                 }
-                Avatar(text = title, size = 42.dp)
-                Spacer(Modifier.width(12.dp))
+                Avatar(text = thread.title, size = 40.dp)
+                Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        text = thread.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = p.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = subtitle,
+                        text = thread.subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = p.sub,
                         maxLines = 1
                     )
                 }
             }
         }
 
-        // Rejim tugmalari
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            PillTab(text = "Markaz guruhi", selected = mode == 0) {
-                mode = 0
-                selectedStudent = null
-            }
-            PillTab(text = if (isStaff) "O'quvchilar" else "Ustoz bilan", selected = mode == 1) {
-                mode = 1
-                selectedStudent = null
-            }
-        }
-
-        // Asosiy qism: fon bilan
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(ChatBgTop, ChatBgBottom)))
+                .background(Brush.verticalGradient(listOf(p.threadTop, p.threadBottom)))
         ) {
-            if (showStudentList) {
-                if (students.isEmpty()) {
-                    EmptyHint("O'quvchilar topilmadi.")
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(students, key = { it.id }) { student ->
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { selectedStudent = student }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Avatar(text = student.fullName.ifBlank { "?" }, size = 44.dp)
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = student.fullName.ifBlank { "Noma'lum o'quvchi" },
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "Shaxsiy suhbatni ochish",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        }
+            if (rows.isEmpty()) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(24.dp)) {
+                    Surface(shape = RoundedCornerShape(16.dp), color = p.header.copy(alpha = 0.8f)) {
+                        Text(
+                            text = "Hali xabar yo'q. Birinchi xabarni yozing 👋",
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                            color = p.text,
+                            modifier = Modifier.padding(16.dp)
+                        )
                     }
                 }
-            } else if (rows.isEmpty()) {
-                EmptyHint("Hali xabar yo'q. Birinchi xabarni yozing 👋")
             } else {
                 LazyColumn(
                     state = listState,
@@ -345,8 +700,8 @@ fun ChatPanel(
                         }
                     ) { row ->
                         when (row) {
-                            is ChatRow.Header -> DayChip(row.label)
-                            is ChatRow.Line -> Bubble(row.msg, row.showName, row.lastInGroup)
+                            is ChatRow.Header -> DayChip(row.label, p)
+                            is ChatRow.Line -> Bubble(row.msg, row.showName, row.lastInGroup, p)
                         }
                     }
                 }
@@ -358,74 +713,44 @@ fun ChatPanel(
                 text = it,
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
-            )
-        }
-        info?.let {
-            Text(
-                text = it,
-                color = PrimaryBlue,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                modifier = Modifier.fillMaxWidth().background(p.header).padding(horizontal = 12.dp, vertical = 4.dp)
             )
         }
 
-        // Yozish paneli
-        Surface(color = MaterialTheme.colorScheme.surface) {
-            if (showStudentList) {
-                Row(
+        Surface(color = p.header) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TextField(
+                    value = draft,
+                    onValueChange = { if (it.length <= ChatRepository.MAX_LEN) draft = it },
+                    placeholder = { Text("Xabar") },
+                    shape = RoundedCornerShape(22.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = p.inputBg,
+                        unfocusedContainerColor = p.inputBg,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent
+                    ),
+                    maxLines = 5,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = if (canSend) PrimaryBlue else Color.Gray.copy(alpha = 0.5f),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .size(46.dp)
+                        .clickable(enabled = canSend) { send() }
                 ) {
-                    ComposerField(
-                        value = draft,
-                        placeholder = "Hammaga xabar",
-                        modifier = Modifier.weight(1f),
-                        onChange = { draft = it }
-                    )
-                    PillButton(
-                        text = "Hammaga",
-                        enabled = canSend,
-                        onClick = { broadcast() }
-                    )
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ComposerField(
-                        value = draft,
-                        placeholder = "Xabar",
-                        modifier = Modifier.weight(1f),
-                        onChange = { draft = it }
-                    )
-                    Surface(
-                        shape = CircleShape,
-                        color = if (canSend) PrimaryBlue else Color.Gray.copy(alpha = 0.5f),
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clickable(enabled = canSend) { send() }
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.Send,
-                                contentDescription = "Yuborish",
-                                tint = Color.White
-                            )
-                        }
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Yuborish",
+                            tint = Color.White
+                        )
                     }
                 }
             }
@@ -434,63 +759,7 @@ fun ChatPanel(
 }
 
 @Composable
-private fun PillTab(text: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = if (selected) PrimaryBlue else MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.clickable { onClick() }
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-        )
-    }
-}
-
-@Composable
-private fun PillButton(text: String, enabled: Boolean, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = if (enabled) PrimaryBlue else Color.Gray.copy(alpha = 0.5f),
-        modifier = Modifier.clickable(enabled = enabled) { onClick() }
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = Color.White,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-        )
-    }
-}
-
-@Composable
-private fun ComposerField(
-    value: String,
-    placeholder: String,
-    modifier: Modifier = Modifier,
-    onChange: (String) -> Unit
-) {
-    TextField(
-        value = value,
-        onValueChange = { if (it.length <= ChatRepository.MAX_LEN) onChange(it) },
-        placeholder = { Text(placeholder) },
-        shape = RoundedCornerShape(24.dp),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent
-        ),
-        maxLines = 5,
-        modifier = modifier
-    )
-}
-
-@Composable
-private fun Avatar(text: String, size: androidx.compose.ui.unit.Dp) {
+private fun Avatar(text: String, size: Dp) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -508,17 +777,9 @@ private fun Avatar(text: String, size: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-private fun DayChip(label: String) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp)
-    ) {
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = Color.Black.copy(alpha = 0.18f)
-        ) {
+private fun DayChip(label: String, p: ChatPalette) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Surface(shape = RoundedCornerShape(50), color = p.dayChip) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
@@ -530,25 +791,7 @@ private fun DayChip(label: String) {
 }
 
 @Composable
-private fun EmptyHint(text: String) {
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(24.dp)) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = Color.White.copy(alpha = 0.75f)
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                color = BubbleText,
-                modifier = Modifier.padding(16.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun Bubble(msg: ChatMessage, showName: Boolean, lastInGroup: Boolean) {
+private fun Bubble(msg: ChatMessage, showName: Boolean, lastInGroup: Boolean, p: ChatPalette) {
     val mine = msg.mine
     val timeText = remember(msg.createdAtEpoch) {
         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(msg.createdAtEpoch))
@@ -561,14 +804,12 @@ private fun Bubble(msg: ChatMessage, showName: Boolean, lastInGroup: Boolean) {
         RoundedCornerShape(topStart = round, topEnd = round, bottomStart = if (lastInGroup) tail else round, bottomEnd = round)
     }
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = if (lastInGroup) 8.dp else 2.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = if (lastInGroup) 8.dp else 2.dp),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
     ) {
         Surface(
             shape = shape,
-            color = if (mine) BubbleMine else BubbleOther,
+            color = if (mine) p.mine else p.other,
             shadowElevation = 1.dp,
             modifier = Modifier.widthIn(max = 290.dp)
         ) {
@@ -587,14 +828,14 @@ private fun Bubble(msg: ChatMessage, showName: Boolean, lastInGroup: Boolean) {
                     Text(
                         text = msg.body,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (mine) Color.White else BubbleText,
+                        color = if (mine) Color.White else p.bubbleText,
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = if (mine) "$timeText ✓" else timeText,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (mine) Color.White.copy(alpha = 0.8f) else Color.Gray
+                        color = if (mine) Color.White.copy(alpha = 0.8f) else p.time
                     )
                 }
             }
