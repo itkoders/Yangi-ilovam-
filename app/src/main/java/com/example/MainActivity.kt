@@ -1091,9 +1091,6 @@ private fun AuthenticatedAppShell(
                                                          activeStudentDetailId = null
                                                      },
                                                      onRegeneratePortalCode = viewModel::regenerateStudentPortalCredentials,
-                                                     onPreviewParentPortal = { targetAnalytics ->
-                                                         activePortalPreview = targetAnalytics
-                                                     },
                                                      onBuildInviteText = { st ->
                                                          viewModel.buildParentInviteText(st, data.center.name)
                                                      },
@@ -1157,9 +1154,6 @@ private fun AuthenticatedAppShell(
                                                                              if (activeStudentDetailId == id) activeStudentDetailId = null
                                                                          },
                                                                          onRegeneratePortalCode = viewModel::regenerateStudentPortalCredentials,
-                                                                         onPreviewParentPortal = { targetAnalytics ->
-                                                                             activePortalPreview = targetAnalytics
-                                                                         },
                                                                          onBuildInviteText = { st ->
                                                                              viewModel.buildParentInviteText(st, data.center.name)
                                                                          },

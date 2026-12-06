@@ -551,7 +551,6 @@ fun StudentDetailScreen(
     data: SessionData,
     onDelete: (String) -> Unit,
     onRegeneratePortalCode: (StudentRecord) -> Unit,
-    onPreviewParentPortal: (StudentAnalytics) -> Unit,
     onBuildInviteText: (StudentRecord) -> String,
     onTransferStudent: (StudentRecord, StudyGroup) -> Unit = { _, _ -> },
     onShowMessage: (String) -> Unit
@@ -717,13 +716,6 @@ fun StudentDetailScreen(
                             modifier = Modifier.testTag("regenerate_portal_code_button")
                         )
                     }
-                    ModernToolbarButton(
-                        text = "Kabinetni ko'rish",
-                        icon = Icons.Default.Visibility,
-                        tone = ToolbarButtonTone.TONAL,
-                        onClick = { onPreviewParentPortal(analytics) },
-                        modifier = Modifier.testTag("preview_parent_portal_button")
-                    )
                 }
             }
         }
