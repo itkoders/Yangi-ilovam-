@@ -63,6 +63,15 @@ const SCHEMA_STATEMENTS = [
     updated_at_epoch BIGINT NOT NULL DEFAULT 0
   )`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'ACTIVE'`,
+  `ALTER TABLE centers ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT FALSE`,
+  `CREATE TABLE IF NOT EXISTS chat_thread_blocks (
+    center_id TEXT NOT NULL,
+    thread_key TEXT NOT NULL,
+    blocked_by_kind TEXT NOT NULL DEFAULT '',
+    blocked_by_name TEXT NOT NULL DEFAULT '',
+    created_at_epoch BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (center_id, thread_key)
+  )`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'PRO'`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS max_students BIGINT NOT NULL DEFAULT 500`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS render_portal_url TEXT NOT NULL DEFAULT ''`,
@@ -598,7 +607,8 @@ app.get('/api/super-admin/overview', requireRole('SUPER_ADMIN'), async (_req, re
         latestAppVersionName: c.latest_app_version_name || '',
         updateDownloadUrl: c.update_download_url || '',
         githubUpdateRepo: c.github_update_repo || '',
-        createdAtEpoch: Number(c.created_at_epoch || 0)
+        createdAtEpoch: Number(c.created_at_epoch || 0),
+        verified: !!c.verified
       },
       studentCount: stuMap[c.id] || 0,
       teacherCount: teachMap[c.id] || 0,
@@ -692,6 +702,20 @@ app.patch('/api/super-admin/centers/:id', requireRole('SUPER_ADMIN'), async (req
       [status, plan, maxStudents, renderPortalUrl, latestVerCode, latestVerName, updateDownloadUrl, githubRepo, nowEpoch(), centerId]
     );
     res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Super admin: markazga ko'k tasdiqlash belgisi (galichka) qo'yish yoki olib tashlash.
+app.post('/api/super-admin/centers/:id/verify', requireRole('SUPER_ADMIN'), async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  try {
+    await ensureSchema();
+    const verified = req.body?.verified === true;
+    const r = await pool.query('UPDATE centers SET verified = $2 WHERE id = $1 RETURNING id, verified', [req.params.id, verified]);
+    if (!r.rows[0]) return res.status(404).json({ error: 'Markaz topilmadi.' });
+    res.json({ ok: true, centerId: r.rows[0].id, verified: r.rows[0].verified });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1910,6 +1934,10 @@ app.get('/api/chat/threads', chatAuth, async (req, res) => {
         at: Number(r.last_at || 0),
       };
     };
+    const blockRows = (await pool.query('SELECT thread_key FROM chat_thread_blocks WHERE center_id = $1', [u.centerId])).rows;
+    const blockedKeys = new Set(blockRows.map((r) => r.thread_key));
+    const centerInfo = (await pool.query('SELECT verified FROM centers WHERE id = $1 LIMIT 1', [u.centerId])).rows[0];
+    const centerVerified = !!(centerInfo && centerInfo.verified);
     const centerRow = (await pool.query(
       `SELECT body AS last_body, sender_kind AS last_kind, sender_id AS last_sender_id,
          sender_name AS last_name, created_at_epoch AS last_at
@@ -1929,11 +1957,17 @@ app.get('/api/chat/threads', chatAuth, async (req, res) => {
          WHERE s.id = $1 AND s.center_id = $2 LIMIT 1`,
         [u.studentId, u.centerId]
       )).rows[0];
-      return res.json({ center: lastOf(centerRow), direct: lastOf(self), students: [] });
+      return res.json({
+        centerVerified,
+        center: lastOf(centerRow),
+        direct: lastOf(self),
+        directBlocked: blockedKeys.has(`direct:${u.studentId}`),
+        students: [],
+      });
     }
 
     const isTeacher = u.kind === 'TEACHER';
-    if (isTeacher && !u.teacherUid) return res.json({ center: lastOf(centerRow), direct: null, students: [] });
+    if (isTeacher && !u.teacherUid) return res.json({ centerVerified, center: lastOf(centerRow), direct: null, students: [] });
     const rows = (await pool.query(
       `SELECT s.id, s.full_name, ${lastCols} FROM students s
        LEFT JOIN LATERAL (
@@ -1946,10 +1980,40 @@ app.get('/api/chat/threads', chatAuth, async (req, res) => {
       [u.centerId, isTeacher, u.teacherUid]
     )).rows;
     res.json({
+      centerVerified,
       center: lastOf(centerRow),
       direct: null,
-      students: rows.map((r) => ({ id: r.id, fullName: r.full_name, last: lastOf(r) })),
+      students: rows.map((r) => ({ id: r.id, fullName: r.full_name, last: lastOf(r), blocked: blockedKeys.has(`direct:${r.id}`) })),
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Chatni bloklash yoki blokdan chiqarish. Markaz guruhini bloklab bo'lmaydi.
+app.post('/api/chat/block', chatAuth, async (req, res) => {
+  try {
+    await ensureSchema();
+    const user = req.chatUser;
+    const channel = String(req.body?.channel || '');
+    if (channel !== 'direct') return res.status(400).json({ error: "Faqat shaxsiy chatni bloklash mumkin." });
+    const access = await chatCheckAccess(user, channel, req.body?.studentId);
+    if (!access.ok) return res.status(access.status).json({ error: access.error });
+    const targetId = user.kind === 'PARENT' ? user.studentId : String(req.body.studentId || '');
+    const key = `direct:${targetId}`;
+    if (req.body?.blocked === true) {
+      await pool.query(
+        `INSERT INTO chat_thread_blocks (center_id, thread_key, blocked_by_kind, blocked_by_name, created_at_epoch)
+         VALUES ($1,$2,$3,$4,$5) ON CONFLICT (center_id, thread_key) DO NOTHING`,
+        [user.centerId, key, user.kind, user.name.slice(0, 120), Date.now()]
+      );
+    } else {
+      await pool.query('DELETE FROM chat_thread_blocks WHERE center_id = $1 AND thread_key = $2', [user.centerId, key]);
+    }
+    const row = (await pool.query(
+      'SELECT blocked_by_name FROM chat_thread_blocks WHERE center_id = $1 AND thread_key = $2', [user.centerId, key]
+    )).rows[0];
+    res.json({ blocked: !!row, blockedByName: row ? row.blocked_by_name : '' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1966,6 +2030,11 @@ app.post('/api/chat/messages', chatAuth, async (req, res) => {
     const body = chatNormalizeBody(req.body?.body);
     if (body.error) return res.status(400).json({ error: body.error });
     const threadId = channel === 'direct' ? (user.kind === 'PARENT' ? user.studentId : String(req.body.studentId || '')) : '';
+    const blockKey = channel === 'direct' ? `direct:${threadId}` : 'center';
+    const blocked = (await pool.query(
+      'SELECT blocked_by_name FROM chat_thread_blocks WHERE center_id = $1 AND thread_key = $2', [user.centerId, blockKey]
+    )).rows[0];
+    if (blocked) return res.status(403).json({ error: `Bu chat bloklangan (${blocked.blocked_by_name}). Xabar yuborib bo'lmaydi.` });
     const id = `msg_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
     const now = Date.now();
     await pool.query(

@@ -449,7 +449,20 @@ fun SuperAdminHostScreen(
                                                     }
                                                 },
                                                 onEdit = { editingCenter = overview },
-                                                onResetKey = { resetKeyTarget = overview }
+                                                onResetKey = { resetKeyTarget = overview },
+                                                onToggleVerified = { v ->
+                                                    scope.launch {
+                                                        isMutating = true
+                                                        val res = repository.setCenterVerifiedBySuperAdmin(overview.center.id, v)
+                                                        isMutating = false
+                                                        res.onSuccess {
+                                                            showMessage("${overview.center.name}: ${if (v) "tasdiqlandi (galichka)" else "belgi olib tashlandi"}.")
+                                                            refreshTick++
+                                                        }.onFailure { err ->
+                                                            showMessage(err.localizedMessage ?: "Xatolik")
+                                                        }
+                                                    }
+                                                }
                                             )
                                         }
                                     }
@@ -489,7 +502,20 @@ fun SuperAdminHostScreen(
                                         }
                                     },
                                     onEdit = { editingCenter = overview },
-                                    onResetKey = { resetKeyTarget = overview }
+                                    onResetKey = { resetKeyTarget = overview },
+                                    onToggleVerified = { v ->
+                                        scope.launch {
+                                            isMutating = true
+                                            val res = repository.setCenterVerifiedBySuperAdmin(overview.center.id, v)
+                                            isMutating = false
+                                            res.onSuccess {
+                                                showMessage("${overview.center.name}: ${if (v) "tasdiqlandi (galichka)" else "belgi olib tashlandi"}.")
+                                                refreshTick++
+                                            }.onFailure { err ->
+                                                showMessage(err.localizedMessage ?: "Xatolik")
+                                            }
+                                        }
+                                    }
                                 )
                             }
                         }
@@ -971,7 +997,8 @@ private fun SuperAdminCenterCard(
     isMutating: Boolean,
     onToggleActive: (Boolean) -> Unit,
     onEdit: () -> Unit,
-    onResetKey: () -> Unit
+    onResetKey: () -> Unit,
+    onToggleVerified: (Boolean) -> Unit = {}
 ) {
     val c = overview.center
     val isActive = !c.status.equals("SUSPENDED", ignoreCase = true)
@@ -1005,6 +1032,23 @@ private fun SuperAdminCenterCard(
                     containerColor = if (isActive) SuccessContainer else ErrorContainer,
                     contentColor = if (isActive) SuccessGreen else ErrorRed
                 )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = if (overview.verified) "✓ Tasdiqlangan markaz (ko'k belgi)" else "Tasdiqlanmagan",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (overview.verified) PrimaryBlue else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(
+                onClick = { onToggleVerified(!overview.verified) },
+                enabled = !isMutating
+            ) {
+                Text(if (overview.verified) "Belgini olib tashlash" else "Tasdiqlash (galichka)")
             }
         }
         Spacer(Modifier.height(10.dp))

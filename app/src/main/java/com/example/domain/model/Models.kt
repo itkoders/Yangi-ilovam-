@@ -647,7 +647,8 @@ data class CenterGlobalOverview(
     val groupCount: Int = 0,
     val attemptCount: Int = 0,
     val collectedRevenue: Double = 0.0,
-    val debtAmount: Double = 0.0
+    val debtAmount: Double = 0.0,
+    val verified: Boolean = false
 )
 
 data class SuperAdminGlobalStats(

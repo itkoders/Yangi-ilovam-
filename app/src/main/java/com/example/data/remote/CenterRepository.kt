@@ -1772,6 +1772,24 @@ class CenterRepository(
         }
     }
 
+    /** Super Admin: markazga ko'k tasdiqlash belgisini qo'yish yoki olib tashlash. */
+    suspend fun setCenterVerifiedBySuperAdmin(centerId: String, verified: Boolean): Result<Unit> {
+        return try {
+            PortalApi.superRequest(
+                "POST",
+                "/api/super-admin/centers/$centerId/verify",
+                JSONObject().put("verified", verified)
+            )
+            notifyCenterUpdated(centerId)
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logNeonError(e, NeonOperationType.UPDATE, "super_admin/verify/$centerId")
+            Result.failure(e)
+        }
+    }
+
     suspend fun resetCenterAdminKeyBySuperAdmin(
         centerId: String,
         centerName: String,
@@ -1945,7 +1963,8 @@ private fun JSONObject.toCenterOverviewFromPortal(): CenterGlobalOverview {
         teacherCount = optInt("teacherCount"),
         groupCount = optInt("groupCount"),
         attemptCount = optInt("attemptCount"),
-        collectedRevenue = optDouble("collectedRevenue", 0.0)
+        collectedRevenue = optDouble("collectedRevenue", 0.0),
+        verified = c.optBoolean("verified", false)
     )
 }
 

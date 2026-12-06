@@ -162,7 +162,9 @@ private data class OpenThread(
     val studentId: String,
     val title: String,
     val subtitle: String,
-    val iconRes: Int? = null
+    val iconRes: Int? = null,
+    val blocked: Boolean = false,
+    val verified: Boolean = false
 )
 
 private data class ListRow(
@@ -174,7 +176,9 @@ private data class ListRow(
     val studentId: String,
     val primaryTag: String,
     val primaryTagColor: Color,
-    val iconRes: Int? = null
+    val iconRes: Int? = null,
+    val blocked: Boolean = false,
+    val verified: Boolean = false
 )
 
 private sealed interface ChatRow {
@@ -238,7 +242,8 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
             studentId = "",
             primaryTag = "MARKAZ",
             primaryTagColor = TagGreen,
-            iconRes = R.drawable.chat_avatar_house
+            iconRes = R.drawable.chat_avatar_house,
+            verified = t?.centerVerified == true
         )
     )
     if (!isStaff) {
@@ -252,7 +257,8 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
                 studentId = "",
                 primaryTag = "SHAXSIY",
                 primaryTagColor = TagPurple,
-                iconRes = R.drawable.chat_header_owl
+                iconRes = R.drawable.chat_header_owl,
+                blocked = t?.directBlocked == true
             )
         )
     }
@@ -266,7 +272,8 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
                 channel = ChatRepository.CHANNEL_DIRECT,
                 studentId = st.id,
                 primaryTag = "SHAXSIY",
-                primaryTagColor = TagPurple
+                primaryTagColor = TagPurple,
+                blocked = st.blocked
             )
         )
     }
@@ -323,6 +330,7 @@ private fun ChatListView(
     var error by remember { mutableStateOf<String?>(null) }
     var info by remember { mutableStateOf<String?>(null) }
     var filter by remember { mutableIntStateOf(0) } // 0 barchasi, 1 shaxsiy, 2 markaz
+    var query by remember { mutableStateOf("") }
     var showCompose by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
@@ -340,12 +348,14 @@ private fun ChatListView(
     }
 
     val allRows = remember(threads, isStaff) { buildListRows(threads, isStaff) }
-    val shownRows = remember(allRows, filter) {
-        when (filter) {
+    val shownRows = remember(allRows, filter, query) {
+        val byTab = when (filter) {
             1 -> allRows.filter { it.primaryTag == "SHAXSIY" }
             2 -> allRows.filter { it.primaryTag == "MARKAZ" }
             else -> allRows
         }
+        val q = query.trim()
+        if (q.isEmpty()) byTab else byTab.filter { it.title.contains(q, ignoreCase = true) }
     }
     val unreadTotal = allRows.count { isUnread(it) }
     val unreadDirect = allRows.count { it.primaryTag == "SHAXSIY" && isUnread(it) }
@@ -366,6 +376,22 @@ private fun ChatListView(
                     FolderTab("Shaxsiy", unreadDirect, filter == 1, p) { filter = 1 }
                     FolderTab("Markaz", unreadCenter, filter == 2, p) { filter = 2 }
                 }
+                Spacer(Modifier.size(8.dp))
+                TextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(if (isStaff) "O'quvchi qidirish" else "Qidirish") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(22.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = p.inputBg,
+                        unfocusedContainerColor = p.inputBg,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 
@@ -397,7 +423,9 @@ private fun ChatListView(
                                 studentId = row.studentId,
                                 title = row.title,
                                 subtitle = row.subtitle,
-                                iconRes = row.iconRes
+                                iconRes = row.iconRes,
+                                blocked = row.blocked,
+                                verified = row.verified
                             )
                         )
                     })
@@ -541,6 +569,10 @@ private fun ChatListItem(row: ListRow, unread: Boolean, p: ChatPalette, onClick:
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+                if (row.verified) {
+                    VerifiedBadge()
+                    Spacer(Modifier.width(4.dp))
+                }
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = listTime(last?.atEpoch ?: 0L),
@@ -572,6 +604,7 @@ private fun ChatListItem(row: ListRow, unread: Boolean, p: ChatPalette, onClick:
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Tag(row.primaryTag, row.primaryTagColor)
                 if (unread) Tag("O'QILMAGAN", TagBlue)
+                if (row.blocked) Tag("BLOK", Color(0xFFE53935))
             }
         }
     }
@@ -605,6 +638,8 @@ private fun ChatThreadView(
     val listState = rememberLazyListState()
     val rows = remember(messages) { buildRows(messages) }
     val canSend = !sending && draft.isNotBlank()
+    var blocked by remember(thread.key) { mutableStateOf(thread.blocked) }
+    val isDirect = thread.channel == ChatRepository.CHANNEL_DIRECT
 
     LaunchedEffect(thread.key) {
         messages = emptyList()
@@ -670,6 +705,26 @@ private fun ChatThreadView(
                         color = p.sub,
                         maxLines = 1
                     )
+                }
+                if (thread.verified) {
+                    VerifiedBadge()
+                    Spacer(Modifier.width(6.dp))
+                }
+                if (isDirect) {
+                    PillTextButton(
+                        text = if (blocked) "Blokdan chiqarish" else "Bloklash",
+                        color = if (blocked) Color(0xFF16A34A) else Color(0xFFE53935)
+                    ) {
+                        scope.launch {
+                            ChatRepository.setBlocked(identity, thread.studentId, !blocked)
+                                .onSuccess {
+                                    blocked = it
+                                    error = null
+                                }
+                                .onFailure { error = it.localizedMessage ?: "Bloklashda xatolik" }
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
                 }
             }
         }
@@ -742,7 +797,15 @@ private fun ChatThreadView(
             )
         }
 
-        Surface(color = p.header) {
+        if (blocked) {
+            Text(
+                text = "Bu chat bloklangan. Blokdan chiqarib yozishingiz mumkin.",
+                style = MaterialTheme.typography.bodySmall,
+                color = p.sub,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().background(p.header).padding(12.dp)
+            )
+        } else Surface(color = p.header) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(8.dp),
                 verticalAlignment = Alignment.Bottom,
@@ -893,4 +956,39 @@ fun staffChatIdentity(data: SessionData): ChatIdentity {
         accessKey = if (isAdmin) com.example.data.remote.PortalApi.adminKey.orEmpty() else "",
         teacherUid = if (isAdmin) "" else data.profile.userId
     )
+}
+
+@Composable
+private fun VerifiedBadge() {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(16.dp)
+            .clip(CircleShape)
+            .background(PrimaryBlue)
+    ) {
+        Text(
+            text = "✓",
+            color = Color.White,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun PillTextButton(text: String, color: Color, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = color.copy(alpha = 0.18f),
+        modifier = Modifier.clickable { onClick() }
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            color = color,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+        )
+    }
 }

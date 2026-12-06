@@ -26,13 +26,15 @@ data class ChatLast(
 )
 
 /** Ro'yxatdagi bitta o'quvchi qatori. */
-data class ChatStudentRow(val id: String, val fullName: String, val last: ChatLast?)
+data class ChatStudentRow(val id: String, val fullName: String, val last: ChatLast?, val blocked: Boolean = false)
 
 /** Chatlar ro'yxatining to'liq ma'lumoti. */
 data class ChatThreads(
     val center: ChatLast?,
     val direct: ChatLast?,
-    val students: List<ChatStudentRow>
+    val students: List<ChatStudentRow>,
+    val centerVerified: Boolean = false,
+    val directBlocked: Boolean = false
 )
 
 /**
@@ -132,9 +134,12 @@ object ChatRepository {
                     ChatStudentRow(
                         id = o.optString("id"),
                         fullName = o.optString("fullName"),
-                        last = o.optJSONObject("last").toLast()
+                        last = o.optJSONObject("last").toLast(),
+                        blocked = o.optBoolean("blocked", false)
                     )
-                }
+                },
+                centerVerified = reply.optBoolean("centerVerified", false),
+                directBlocked = reply.optBoolean("directBlocked", false)
             )
         )
     } catch (e: CancellationException) {
@@ -153,6 +158,18 @@ object ChatRepository {
                 ChatStudent(id = o.optString("id"), fullName = o.optString("fullName"))
             }
         )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    /** Shaxsiy chatni bloklash yoki blokdan chiqarish. Qaytaradi: hozirgi holat (blokda bo'lsa true). */
+    suspend fun setBlocked(identity: ChatIdentity, studentId: String, blocked: Boolean): Result<Boolean> = try {
+        val body = JSONObject().put("channel", CHANNEL_DIRECT).put("blocked", blocked)
+        if (studentId.isNotBlank()) body.put("studentId", studentId)
+        val reply = PortalApi.postWithHeaders("/api/chat/block", identity.headers(), body)
+        Result.success(reply.optBoolean("blocked", false))
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
