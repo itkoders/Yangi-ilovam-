@@ -105,7 +105,7 @@ private enum class AuthEntryMode(
 ) {
     ADMIN_CENTER(
         titleUz = "Admin",
-        subtitleUz = "Markaz boshqaruvi",
+        subtitleUz = "Boshqaruv",
         imageRes = R.drawable.img_auth_hero
     ),
     TEACHER_CODE(
@@ -388,7 +388,7 @@ fun AuthScreen(
                                     ) {
                                         listOf(
                                             false to Pair("Kod bilan kirish", "admin_mode_existing"),
-                                            true to Pair("Yangi markaz ochish", "admin_mode_new_center")
+                                            true to Pair("Yangi markaz", "admin_mode_new_center")
                                         ).forEach { (targetNewCenter, labelAndTag) ->
                                             val selectedTab = isNewCenterMode == targetNewCenter
                                             Surface(
@@ -447,7 +447,7 @@ fun AuthScreen(
                                             text = if (isNewCenterMode) {
                                                 "Markazingiz nomini va o‘zingiz xohlagan maxfiy Admin kodini kiriting. Keyin ustoz va ota-onalarga login-kod berasiz."
                                             } else {
-                                                "O‘zingiz belgilagan Admin kirish kodini kiriting — markazingiz Neon bulut bazasidan darhol yuklanadi."
+                                                "O‘zingiz belgilagan Admin kirish kodini kiriting — markazingiz bulutdan darhol yuklanadi."
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurface
@@ -886,7 +886,7 @@ fun AuthScreen(
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             text = if (needsFirstSetup) {
-                                                "Birinchi marta Super Admin master kalitini o'rnatish: kamida 6 ta belgidan iborat maxfiy kalit yarating — u Neon bazasida SHA-256 shaklida xavfsiz saqlanadi."
+                                                "Birinchi marta Super Admin master kalitini o'rnatish: kamida 6 ta belgidan iborat maxfiy kalit yarating — u xavfsiz (SHA-256) shaklida serverda saqlanadi."
                                             } else {
                                                 "Tizim egasining maxfiy Super Admin kalitini kiriting (kamida 6 ta belgi)."
                                             },
