@@ -177,7 +177,7 @@ enum class BottomTab(
     PROFILE("tab_profile", "Profil", Icons.Default.Person),
     RANKING("tab_ranking", "Reyting", Icons.Default.EmojiEvents),
     MESSAGES("tab_messages", "Xabarlar", Icons.Default.Notifications),
-    CHAT("tab_chat", "Chat", Icons.Default.Chat),
+    CHAT("tab_chat", "Chat", Icons.Default.Email),
     REPORT("tab_report", "Hisobot", Icons.Default.Assessment)
 }
 
