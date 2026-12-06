@@ -48,7 +48,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,7 +67,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -88,10 +86,7 @@ import com.example.data.local.AppThemeMode
 import com.example.ui.components.CleanCard
 import com.example.ui.components.ModernPrimaryButton
 import com.example.ui.components.ThemeSwitcherButton
-import com.example.ui.components.NightSkyBackground
-import com.example.ui.components.GlassCard
-import com.example.ui.components.snowCap
-import com.example.ui.components.glassFieldColors
+import com.example.ui.components.WinterFrostBackdrop
 import com.example.ui.components.softNeumorphic
 import com.example.ui.theme.ErrorContainer
 import com.example.ui.theme.ErrorRed
@@ -167,7 +162,7 @@ fun AuthScreen(
         }
     }
 
-    NightSkyBackground(
+    WinterFrostBackdrop(
         modifier = Modifier
             .fillMaxSize()
             .safeDrawingPadding()
@@ -187,14 +182,8 @@ fun AuthScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(216.dp)
-                    .snowCap()
+                    .softNeumorphic(cornerRadius = 28.dp, accentGlow = FrostCyanGlow)
                     .clip(RoundedCornerShape(28.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.06f))
-                        )
-                    )
-                    .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ill_owl_scene),
@@ -327,14 +316,6 @@ fun AuthScreen(
                         Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
                     label = { Text("Asosiy Super Admin") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = Color.White.copy(alpha = 0.14f),
-                        labelColor = Color.White,
-                        iconColor = Color.White,
-                        selectedContainerColor = Color(0xFF6CB2FF).copy(alpha = 0.35f),
-                        selectedLabelColor = Color.White,
-                        selectedLeadingIconColor = Color.White
-                    ),
                     modifier = Modifier.testTag("auth_mode_SUPER_ADMIN")
                 )
             }
@@ -342,8 +323,9 @@ fun AuthScreen(
             Spacer(Modifier.height(14.dp))
 
             // 3. Smooth Animated Code-Only Auth Card
-            GlassCard(
-                modifier = Modifier.fillMaxWidth()
+            CleanCard(
+                modifier = Modifier.fillMaxWidth(),
+                accentGlow = if (entryMode == AuthEntryMode.ADMIN_CENTER) PrimaryBlue else FrostCyanGlow
             ) {
                 AnimatedContent(
                     targetState = entryMode,
@@ -476,7 +458,6 @@ fun AuthScreen(
                                 if (isNewCenterMode) {
                                     Spacer(Modifier.height(12.dp))
                                     OutlinedTextField(
-                                        colors = glassFieldColors(),
                                         value = newCenterName,
                                         onValueChange = { newCenterName = it },
                                         label = { Text("O‘quv markazi nomi") },
@@ -493,7 +474,6 @@ fun AuthScreen(
                                 Spacer(Modifier.height(12.dp))
 
                                 OutlinedTextField(
-                                    colors = glassFieldColors(),
                                     value = adminCode,
                                     onValueChange = { adminCode = it },
                                     label = {
@@ -634,7 +614,6 @@ fun AuthScreen(
                                 Spacer(Modifier.height(14.dp))
 
                                 OutlinedTextField(
-                                    colors = glassFieldColors(),
                                     value = teacherLogin,
                                     onValueChange = { teacherLogin = it },
                                     label = { Text("O‘qituvchi logini") },
@@ -648,7 +627,6 @@ fun AuthScreen(
                                 )
                                 Spacer(Modifier.height(10.dp))
                                 OutlinedTextField(
-                                    colors = glassFieldColors(),
                                     value = teacherCode,
                                     onValueChange = { teacherCode = it },
                                     label = { Text("Kirish kodi") },
@@ -781,7 +759,6 @@ fun AuthScreen(
                                 Spacer(Modifier.height(14.dp))
 
                                 OutlinedTextField(
-                                    colors = glassFieldColors(),
                                     value = parentLogin,
                                     onValueChange = { parentLogin = it },
                                     label = { Text("Shaxsiy login") },
@@ -795,7 +772,6 @@ fun AuthScreen(
                                 )
                                 Spacer(Modifier.height(10.dp))
                                 OutlinedTextField(
-                                    colors = glassFieldColors(),
                                     value = parentCode,
                                     onValueChange = { parentCode = it },
                                     label = { Text("Maxsus kirish kodi") },
@@ -923,7 +899,6 @@ fun AuthScreen(
                                 Spacer(Modifier.height(14.dp))
 
                                 OutlinedTextField(
-                                    colors = glassFieldColors(),
                                     value = superAdminCode,
                                     onValueChange = { superAdminCode = it },
                                     label = {
@@ -1032,17 +1007,11 @@ private fun AuthRoleSelectorCard(
                 scaleX = scale
                 scaleY = scale
             }
-            .snowCap()
-            .clip(RoundedCornerShape(22.dp))
+            .softNeumorphic(cornerRadius = 18.dp, pressed = pressed, accentGlow = accent)
+            .clip(RoundedCornerShape(18.dp))
             .background(
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.08f))
-                )
-            )
-            .border(
-                1.dp,
-                if (selected) Color(0xFF6CB2FF) else Color.White.copy(alpha = 0.35f),
-                RoundedCornerShape(22.dp)
+                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+                else Color.Transparent
             )
             .clickable(
                 interactionSource = interactionSource,
