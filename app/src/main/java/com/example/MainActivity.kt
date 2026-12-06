@@ -152,6 +152,7 @@ import com.example.ui.screens.SuperAdminHostScreen
 import com.example.ui.screens.TestsScreen
 import com.example.ui.theme.TalimNazoratiTheme
 import com.example.ui.theme.AppBackground
+import com.example.ui.theme.PrimaryBlue
 import com.example.ui.components.AppLaunchGate
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.SessionData
@@ -832,9 +833,9 @@ private fun AuthenticatedAppShell(
                                         selected = selected,
                                         onClick = { navigateBottomTab(tab) },
                                         colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                                            indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
+                                            selectedIconColor = Color.White,
+                                            selectedTextColor = PrimaryBlue,
+                                            indicatorColor = PrimaryBlue,
                                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                         ),
