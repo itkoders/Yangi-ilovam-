@@ -54,7 +54,7 @@ fun WinterBottomBar(
     items: List<WinterNavItem>,
     modifier: Modifier = Modifier
 ) {
-    val barShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    val barShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -66,19 +66,11 @@ fun WinterBottomBar(
                 )
             )
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.nav_garland),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(34.dp)
-        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 6.dp, vertical = 2.dp),
+                .padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.Bottom
         ) {
@@ -97,18 +89,18 @@ private fun WinterNavButton(
     Column(
         modifier = modifier
             .clickable(onClick = item.onClick)
-            .padding(bottom = 6.dp),
+            .padding(bottom = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier.size(width = 64.dp, height = 56.dp),
+            modifier = Modifier.size(width = 56.dp, height = 44.dp),
             contentAlignment = Alignment.Center
         ) {
             if (item.selected) {
                 Box(
                     modifier = Modifier
-                        .size(width = 62.dp, height = 56.dp)
-                        .clip(RoundedCornerShape(22.dp))
+                        .size(width = 54.dp, height = 44.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(Color(0xFFE9C978), Color(0xFFB98A36))
@@ -116,7 +108,7 @@ private fun WinterNavButton(
                         )
                 )
             }
-            Box(modifier = Modifier.size(40.dp)) {
+            Box(modifier = Modifier.size(32.dp)) {
                 Image(
                     painter = painterResource(id = item.icon),
                     contentDescription = item.label,
@@ -151,7 +143,7 @@ private fun WinterNavButton(
         Text(
             text = item.label,
             color = if (item.selected) Color.White else Color(0xFF1E2A44),
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = if (item.selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

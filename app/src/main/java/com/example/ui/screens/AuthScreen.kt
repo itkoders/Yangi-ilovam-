@@ -186,6 +186,7 @@ fun AuthScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(216.dp)
+                    .snowCap()
                     .clip(RoundedCornerShape(28.dp))
                     .background(
                         Brush.verticalGradient(
@@ -193,7 +194,6 @@ fun AuthScreen(
                         )
                     )
                     .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
-                    .snowCap()
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ill_owl_scene),
@@ -1024,6 +1024,7 @@ private fun AuthRoleSelectorCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .snowCap()
             .clip(RoundedCornerShape(22.dp))
             .background(
                 Brush.verticalGradient(
@@ -1035,7 +1036,6 @@ private fun AuthRoleSelectorCard(
                 if (selected) Color(0xFF6CB2FF) else Color.White.copy(alpha = 0.35f),
                 RoundedCornerShape(22.dp)
             )
-            .snowCap()
             .clickable(
                 interactionSource = interactionSource,
                 indication = androidx.compose.foundation.LocalIndication.current,
