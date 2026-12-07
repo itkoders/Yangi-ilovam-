@@ -616,7 +616,7 @@ app.get('/api/super-admin/overview', requireRole('SUPER_ADMIN'), async (_req, re
         latestAppVersionCode: Number(c.latest_app_version_code || 0),
         latestAppVersionName: c.latest_app_version_name || '',
         updateDownloadUrl: c.update_download_url || '',
-        githubUpdateRepo: c.github_update_repo || '',
+        githubUpdateRepo: c.github_update_repo || 'itkoders/Yangi-ilovam-',
         createdAtEpoch: Number(c.created_at_epoch || 0),
         verified: !!c.verified
       },
