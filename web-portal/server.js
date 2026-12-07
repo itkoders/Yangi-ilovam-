@@ -2025,6 +2025,22 @@ app.get('/api/parent/test-pdf-meta', resolveParent, async (req, res) => {
   }
 });
 
+// O'qituvchi/admin: test ishlayotganda savollar PDF'ini ko'radi (chat sarlavhalari bilan)
+app.get('/api/chat/test-pdf', chatAuth, chatStaffOnly, async (req, res) => {
+  try {
+    await ensureSchema();
+    const testId = sanitizeShort(req.query?.testId, 64);
+    const r = (await pool.query(
+      'SELECT file_name, data_b64 FROM test_pdfs WHERE test_id = $1 AND center_id = $2 LIMIT 1',
+      [testId, req.chatUser.centerId]
+    )).rows[0];
+    if (!r) return res.status(404).json({ error: "Bu testda PDF yuklanmagan." });
+    res.json({ fileName: r.file_name, dataBase64: r.data_b64 });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/parent/test-pdf', resolveParent, async (req, res) => {
   try {
     await ensureSchema();

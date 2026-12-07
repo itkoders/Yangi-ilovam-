@@ -51,6 +51,16 @@ object TestPdfRepository {
         Result.failure(e)
     }
 
+    /** O'qituvchi/admin: test savollari PDF'ini ko'radi. */
+    suspend fun fetchForStaff(identity: ChatIdentity, testId: String): Result<StoredPdf> = try {
+        val j = PortalApi.getWithHeaders("/api/chat/test-pdf", identity.headers(), mapOf("testId" to testId))
+        Result.success(StoredPdf(fileName = j.optString("fileName"), dataBase64 = j.optString("dataBase64")))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
     /**
      * O'quvchi: testning PDF'ini oladi. Avval yengil meta so'raladi; agar bu versiya qurilmada
      * saqlangan bo'lsa, tarmoqdan qayta yuklanmaydi (Neon trafigi tejaladi).

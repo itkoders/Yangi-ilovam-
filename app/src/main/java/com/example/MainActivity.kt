@@ -1087,6 +1087,7 @@ private fun AuthenticatedAppShell(
                                                 OnlineTestRunnerScreen(
                                                     test = test,
                                                     student = student,
+                                                    onFetchQuestionPdf = viewModel::fetchTestPdfForStaff,
                                                     onSubmit = { attemptKey, answers ->
                                                         viewModel.submitTestAttempt(
                                                             attemptKey = attemptKey,

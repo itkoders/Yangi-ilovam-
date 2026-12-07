@@ -1004,6 +1004,12 @@ class MainViewModel(
         }
     }
 
+    suspend fun fetchTestPdfForStaff(testId: String): Result<TestPdfRepository.StoredPdf> {
+        val data = (sessionState.value as? UiState.Success)?.data
+            ?: return Result.failure(IllegalStateException("Ma'lumot yuklanmagan. Internetni tekshiring."))
+        return TestPdfRepository.fetchForStaff(staffChatIdentity(data), testId)
+    }
+
     fun saveJournalCell(
         student: StudentRecord,
         date: String,

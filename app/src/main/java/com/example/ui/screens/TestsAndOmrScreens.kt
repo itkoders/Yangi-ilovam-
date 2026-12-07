@@ -1471,7 +1471,8 @@ private fun parseWindowDateTimeEpoch(dateStr: String, timeStr: String): Long? {
 fun OnlineTestRunnerScreen(
     test: AssessmentTest,
     student: StudentRecord,
-    onSubmit: (attemptKey: String, answers: List<String>) -> Unit
+    onSubmit: (attemptKey: String, answers: List<String>) -> Unit,
+    onFetchQuestionPdf: suspend (String) -> Result<TestPdfRepository.StoredPdf> = { Result.failure(IllegalStateException("Mavjud emas")) }
 ) {
     val questions = remember(test) { test.questions.sortedBy { it.index } }
     val attemptKey = remember(test.id, student.id) { MainViewModel.newAttemptKey() }
@@ -1491,7 +1492,41 @@ fun OnlineTestRunnerScreen(
         }
     }
 
+    // Test ishlayotganda savollar PDF'ini ko'rish (o'qituvchi testni o'zi ko'radi)
+    val pdfScope = rememberCoroutineScope()
+    var pdfLoading by remember { mutableStateOf(false) }
+    var pdfOpen by remember { mutableStateOf<TestPdfRepository.StoredPdf?>(null) }
+    var pdfNotice by remember { mutableStateOf<String?>(null) }
+    pdfOpen?.let { doc ->
+        TestPdfDialog(dataBase64 = doc.dataBase64, title = test.title, onDismiss = { pdfOpen = null })
+    }
+    pdfNotice?.let { notice ->
+        AlertDialog(
+            onDismissRequest = { pdfNotice = null },
+            text = { Text(notice) },
+            confirmButton = { TextButton(onClick = { pdfNotice = null }) { Text("Tushunarli") } }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
+        OutlinedButton(
+            onClick = {
+                if (!pdfLoading) {
+                    pdfLoading = true
+                    pdfScope.launch {
+                        onFetchQuestionPdf(test.id)
+                            .onSuccess { pdfOpen = it }
+                            .onFailure { pdfNotice = it.localizedMessage ?: "Bu testda savollar PDF'i yo'q." }
+                        pdfLoading = false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("online_test_view_pdf")
+        ) {
+            Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(if (pdfLoading) "Yuklanmoqda..." else "Savollarni ko'rish")
+        }
         Surface(
             color = PrimaryContainerBlue,
             contentColor = OnPrimaryContainerBlue,
