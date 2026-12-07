@@ -1815,6 +1815,40 @@ function stripCorrectAnswers(test) {
   return { ...test, questions_json: qs };
 }
 
+// O'qituvchi/admin: mavjud testni boshqa sinfga (guruhga) biriktiradi. groupId bo'sh bo'lsa barcha guruhlar.
+app.post('/api/center/tests/assign-group', chatAuth, chatStaffOnly, async (req, res) => {
+  try {
+    await ensureSchema();
+    const centerId = req.chatUser.centerId;
+    const testId = sanitizeShort(req.body?.testId, 64);
+    const groupId = sanitizeShort(req.body?.groupId, 64);
+    if (!testId) return res.status(400).json({ error: "Test ID kerak." });
+    const t = (await pool.query(
+      'SELECT id, teacher_uid FROM assessment_tests WHERE id = $1 AND center_id = $2 LIMIT 1',
+      [testId, centerId]
+    )).rows[0];
+    if (!t) return res.status(404).json({ error: 'Test topilmadi.' });
+    if (req.chatUser.kind === 'TEACHER' && t.teacher_uid !== req.chatUser.teacherUid) {
+      return res.status(403).json({ error: "Faqat o'zingiz yaratgan testni biriktira olasiz." });
+    }
+    if (groupId) {
+      const g = (await pool.query(
+        'SELECT id FROM study_groups WHERE id = $1 AND center_id = $2 LIMIT 1',
+        [groupId, centerId]
+      )).rows[0];
+      if (!g) return res.status(404).json({ error: 'Sinf topilmadi.' });
+    }
+    await pool.query(
+      `UPDATE assessment_tests SET group_id = $1, version = version + 1, updated_at_epoch = $2
+       WHERE id = $3 AND center_id = $4`,
+      [groupId, nowEpoch(), testId, centerId]
+    );
+    res.json({ ok: true, groupId });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Ota-ona uchun auth: x-portal-key sarlavhasi yoki PARENT JWT
 async function resolveParent(req, res, next) {
   const pk = String(req.get('x-portal-key') || '').trim();

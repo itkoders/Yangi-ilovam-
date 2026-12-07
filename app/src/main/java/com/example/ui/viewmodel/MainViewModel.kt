@@ -18,6 +18,7 @@ import com.example.data.local.TelegramConfig
 import com.example.data.remote.CenterRepository
 import com.example.data.remote.TelegramService
 import com.example.data.remote.TestPdfRepository
+import com.example.data.remote.TestGroupRepository
 import com.example.ui.screens.staffChatIdentity
 import com.example.domain.model.AdminFinanceSummary
 import com.example.domain.model.AssessmentTest
@@ -1251,6 +1252,22 @@ class MainViewModel(
             TestPdfRepository.upload(staffChatIdentity(data), test.id, fileName, dataBase64)
                 .onSuccess { _snackbarMessage.value = "PDF testga biriktirildi: $fileName" }
                 .onFailure { _snackbarMessage.value = it.localizedMessage ?: "PDF yuklashda xatolik" }
+        }
+    }
+
+    fun assignTestGroup(test: AssessmentTest, groupId: String) {
+        val data = requireOnlineAndData() ?: return
+        if (!data.isAdmin && data.myTeacherRecord?.canManageTests == false) {
+            _snackbarMessage.value = "Testni sinfga biriktirish huquqi cheklangan."
+            return
+        }
+        viewModelScope.launch {
+            TestGroupRepository.assign(staffChatIdentity(data), test.id, groupId)
+                .onSuccess {
+                    val name = data.groups.firstOrNull { it.id == groupId }?.name ?: "Barcha guruhlar"
+                    _snackbarMessage.value = "\"${test.title}\" testi \"$name\" sinfiga biriktirildi."
+                }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Sinfga biriktirishda xatolik." }
         }
     }
 

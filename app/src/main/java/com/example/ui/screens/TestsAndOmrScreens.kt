@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.example.data.remote.TestPdfRepository
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
@@ -66,6 +67,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -149,6 +152,7 @@ fun TestsScreen(
     onPrintCustomBlankPdf: suspend (OmrBlankSheetConfig) -> Result<File> = { Result.failure(IllegalStateException("Mavjud emas")) },
     onDuplicateTest: (AssessmentTest) -> Unit = {},
     onAttachTestPdf: (AssessmentTest, String, String) -> Unit = { _, _, _ -> },
+    onAssignTestGroup: (AssessmentTest, String) -> Unit = { _, _ -> },
     onDeleteTest: (String) -> Unit = {},
     onShowMessage: (String) -> Unit = {}
 ) {
@@ -157,6 +161,8 @@ fun TestsScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     // Test kartasidagi "PDF" tugmasi: fayl tanlanadi, so'ng testga yuklanadi
     var pdfTargetTest by remember { mutableStateOf<AssessmentTest?>(null) }
+    // Test kartasidagi "Sinf" tugmasi: test qaysi sinfga biriktirilishini tanlaydi
+    var groupTargetTest by remember { mutableStateOf<AssessmentTest?>(null) }
     val pdfContext = LocalContext.current
     val pdfScope = rememberCoroutineScope()
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -465,6 +471,14 @@ fun TestsScreen(
                             }
                             if (canManageTests) {
                                 ModernToolbarButton(
+                                    text = "Sinf",
+                                    icon = Icons.Default.Group,
+                                    tone = ToolbarButtonTone.OUTLINED,
+                                    onClick = { groupTargetTest = test }
+                                )
+                            }
+                            if (canManageTests) {
+                                ModernToolbarButton(
                                     text = "PDF",
                                     icon = Icons.Default.Description,
                                     tone = ToolbarButtonTone.OUTLINED,
@@ -496,6 +510,41 @@ fun TestsScreen(
             onDismiss = { showCustomBlankDialog = false },
             onGeneratePdf = onPrintCustomBlankPdf,
             onShowMessage = onShowMessage
+        )
+    }
+
+    groupTargetTest?.let { targetTest ->
+        AlertDialog(
+            onDismissRequest = { groupTargetTest = null },
+            title = { Text("Testni sinfga biriktirish") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "\"${targetTest.title}\" testi qaysi sinf o'quvchilariga ko'rinsin?",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    val options = listOf("" to "Barcha guruhlar") +
+                        data.groups.map { it.id to it.name }
+                    options.forEach { (id, label) ->
+                        val current = targetTest.groupId.ifBlank { "" }
+                        TextButton(
+                            onClick = {
+                                groupTargetTest = null
+                                if (id != current) onAssignTestGroup(targetTest, id)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = if (id == current) "✓ $label" else label,
+                                fontWeight = if (id == current) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { groupTargetTest = null }) { Text("Yopish") }
+            }
         )
     }
 
@@ -765,6 +814,7 @@ private fun CreateTestDialog(
     var fastClosedCount by remember { mutableIntStateOf(20) }
     var fastOptionCount by remember { mutableIntStateOf(4) }
     var fastOpenCount by remember { mutableIntStateOf(0) }
+    var fastClosedInput by remember { mutableStateOf("20") }
     val fastClosedKeys = remember { mutableStateMapOf<Int, String>() }
     val fastOpenKeys = remember { mutableStateMapOf<Int, String>() }
 
@@ -1176,6 +1226,21 @@ private fun CreateTestDialog(
                         style = MaterialTheme.typography.labelLarge,
                         color = PrimaryBlue
                     )
+                    OutlinedTextField(
+                        value = fastClosedInput,
+                        onValueChange = { raw ->
+                            val digits = raw.filter { it.isDigit() }.take(3)
+                            fastClosedInput = digits
+                            digits.toIntOrNull()?.let { n ->
+                                if (n in 1..200) fastClosedCount = n
+                            }
+                        },
+                        label = { Text("Yopiq savollar soni (qo'lda, 1–200)") },
+                        singleLine = true,
+                        isError = fastClosedInput.toIntOrNull()?.let { it !in 1..200 } ?: true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1183,7 +1248,10 @@ private fun CreateTestDialog(
                         listOf(10, 15, 20, 30, 40, 50).forEach { cnt ->
                             FilterChip(
                                 selected = fastClosedCount == cnt,
-                                onClick = { fastClosedCount = cnt },
+                                onClick = {
+                                    fastClosedCount = cnt
+                                    fastClosedInput = cnt.toString()
+                                },
                                 label = { Text("$cnt yopiq") }
                             )
                         }
