@@ -1,5 +1,6 @@
 package com.example.data.remote
 
+import android.content.Context
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -8,6 +9,33 @@ import java.net.URLEncoder
  * Test bloklash: test vaqtida ilovadan chiqqan o'quvchi testdan bloklanadi.
  * O'quvchi tomoni x-portal-key bilan, o'qituvchi tomoni chat sarlavhalari bilan ishlaydi.
  */
+/**
+ * Ilova fonga o'tganda blok avval telefonda sinxron belgilanadi (tarmoq so'rovi uzilsa ham yo'qolmaydi).
+ * Serverga muvaffaqiyatli yetgach belgi o'chiriladi. Keyingi ochilishda kutilayotgan bloklar qayta yuboriladi.
+ */
+object TestBlockPending {
+    private const val PREFS = "test_block_pending"
+
+    private fun key(portalKey: String, testId: String) = "${portalKey.take(16)}|$testId"
+
+    fun mark(context: Context, portalKey: String, testId: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(key(portalKey, testId), true).commit()
+    }
+
+    fun clear(context: Context, portalKey: String, testId: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove(key(portalKey, testId)).apply()
+    }
+
+    fun pending(context: Context, portalKey: String): List<String> {
+        val prefix = "${portalKey.take(16)}|"
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.keys
+            .filter { it.startsWith(prefix) }
+            .map { it.removePrefix(prefix) }
+    }
+}
+
 object TestBlockRepository {
 
     data class StudentBlockState(val blocked: Boolean, val reason: String, val message: String)
@@ -34,6 +62,19 @@ object TestBlockRepository {
         throw e
     } catch (e: Exception) {
         Result.failure(e)
+    }
+
+    /** Kutilayotgan (serverga yetmagan) bloklarni yuboradi. Qaytaradi: kamida bitta blok yozildimi. */
+    suspend fun flushPending(context: Context, portalKey: String): Boolean {
+        var anyBlocked = false
+        for (testId in TestBlockPending.pending(context, portalKey)) {
+            val res = reportLeftApp(portalKey, testId)
+            if (res.isSuccess) {
+                TestBlockPending.clear(context, portalKey, testId)
+                anyBlocked = true
+            }
+        }
+        return anyBlocked
     }
 
     /** Ilova fonga o'tganda chaqiriladi. Server blokni yozadi va sababini qaytaradi. */

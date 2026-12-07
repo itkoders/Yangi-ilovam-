@@ -34,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import com.example.data.remote.ChatIdentity
 import com.example.data.remote.TestBlockRepository
+import com.example.data.remote.TestBlockPending
 import com.example.data.remote.TestPdfRepository
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -221,6 +222,7 @@ fun ParentPortalHostScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var activePortalTest by remember { mutableStateOf<AssessmentTest?>(null) }
     var testBlockNotice by remember { mutableStateOf<String?>(null) }
+    val blockContext = LocalContext.current
     testBlockNotice?.let { notice ->
         AlertDialog(
             onDismissRequest = { testBlockNotice = null },
@@ -374,6 +376,7 @@ fun ParentPortalHostScreen(
                                 activePortalTest = null
                                 scope.launch {
                                     val st = TestBlockRepository.reportLeftApp(portalKey, runningTest.id).getOrNull()
+                                    if (st != null) TestBlockPending.clear(blockContext, portalKey, runningTest.id)
                                     val message = st?.message?.ifBlank { null }
                                         ?: "Siz testni topshirish vaqtida ilovadan chiqqansiz, shu sababli bu testdan bloklandingiz."
                                     val reason = st?.reason?.ifBlank { null } ?: "Test vaqtida ilovadan chiqildi."
@@ -410,6 +413,8 @@ fun ParentPortalHostScreen(
                             onRefreshTests = onRefreshTests,
                             onStartPortalTest = { test ->
                                 scope.launch {
+                                    // Avval kutilayotgan (serverga yetmagan) bloklarni yuboramiz
+                                    TestBlockRepository.flushPending(blockContext, portalKey)
                                     val st = TestBlockRepository.fetchStudentBlock(portalKey, test.id).getOrNull()
                                     if (st != null && st.blocked) {
                                         testBlockNotice = "${st.message}\n\nSabab: ${st.reason}"
@@ -1345,10 +1350,15 @@ private fun PortalOnlineTestRunner(
 
     // Ilova fonga o'tsa (ON_STOP) va test hali topshirilmagan bo'lsa: bloklash
     val lifecycleOwner = LocalLifecycleOwner.current
+    val runnerContext = LocalContext.current
     val currentOnLeftApp by rememberUpdatedState(onLeftApp)
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && !submitted) currentOnLeftApp()
+            if (event == Lifecycle.Event.ON_STOP && !submitted) {
+                // Belgi telefonda darhol yoziladi, server so'rovi uzilsa ham keyingi ochilishda yuboriladi
+                TestBlockPending.mark(runnerContext, portalKey, test.id)
+                currentOnLeftApp()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
