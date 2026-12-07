@@ -207,7 +207,8 @@ private data class ListRow(
     val primaryTagColor: Color,
     val iconRes: Int? = null,
     val blocked: Boolean = false,
-    val verified: Boolean = false
+    val verified: Boolean = false,
+    val avatar: String = ""
 )
 
 private sealed interface ChatRow {
@@ -332,7 +333,8 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
                 primaryTag = "SHAXSIY",
                 primaryTagColor = PrimaryBlue,
                 iconRes = null,
-                verified = false
+                verified = false,
+                avatar = peer.avatar
             )
         )
     }
@@ -852,7 +854,11 @@ private fun ChatListItem(row: ListRow, unread: Boolean, p: ChatPalette, onClick:
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Avatar(text = row.title, size = 54.dp, iconRes = row.iconRes)
+        if (row.avatar.isNotBlank()) {
+            AvatarPhoto(b64 = row.avatar, name = row.title, size = 54.dp)
+        } else {
+            Avatar(text = row.title, size = 54.dp, iconRes = row.iconRes)
+        }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -899,7 +905,6 @@ private fun ChatListItem(row: ListRow, unread: Boolean, p: ChatPalette, onClick:
             Spacer(Modifier.size(5.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Tag(row.primaryTag, row.primaryTagColor)
-                if (unread) Tag("O'QILMAGAN", TagBlue)
                 if (row.blocked) Tag("BLOK", Color(0xFFE53935))
             }
         }
