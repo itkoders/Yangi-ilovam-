@@ -788,7 +788,8 @@ class CenterRepository(
         monthlyFee: Double,
         discountPercent: Double,
         portalLogin: String = "",
-        portalCode: String = ""
+        portalCode: String = "",
+        staffIdentity: ChatIdentity? = null
     ): Result<StudentRecord> {
         val id = existingStudent?.id?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString().replace("-", "").take(20)
         return try {
@@ -811,9 +812,7 @@ class CenterRepository(
             val savedVersion = if (existingStudent == null) 1L else existingStudent.version + 1L
             val now = nowEpochSec()
 
-            PortalApi.postAdmin(
-                "/api/center/students/save",
-                JSONObject()
+            val studentPayload = JSONObject()
                     .put("centerId", center.id)
                     .put("id", id)
                     .put("teacherUid", resolvedTeacherUid)
@@ -830,7 +829,12 @@ class CenterRepository(
                     .put("portalCode", finalCode)
                     .put("version", savedVersion)
                     .put("oldPortalKey", existingStudent?.portalKey.orEmpty())
-            )
+            // O'qituvchi o'z identifikatori bilan yuboradi (admin kaliti uning qo'lida yo'q)
+            if (staffIdentity != null) {
+                PortalApi.postWithHeaders("/api/center/students/save-staff", staffIdentity.headers(), studentPayload)
+            } else {
+                PortalApi.postAdmin("/api/center/students/save", studentPayload)
+            }
 
             notifyCenterUpdated(center.id)
             Result.success(

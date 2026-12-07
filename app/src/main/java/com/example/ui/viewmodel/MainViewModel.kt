@@ -708,7 +708,8 @@ class MainViewModel(
                 monthlyFee = monthlyFee,
                 discountPercent = discountPercent,
                 portalLogin = portalLogin,
-                portalCode = portalCode
+                portalCode = portalCode,
+                staffIdentity = if (data.isAdmin) null else staffChatIdentity(data)
             ).onSuccess { savedStudent ->
                 syncStudentPortalSnapshot(data, savedStudent)
                 _snackbarMessage.value = if (existing == null) {

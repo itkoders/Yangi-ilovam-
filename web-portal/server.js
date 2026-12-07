@@ -612,8 +612,10 @@ const RESPONSE_CACHE_TTL_MS = 15000;
 const RESPONSE_CACHE_MAX = 300;
 const RESPONSE_CACHE_SKIP = /test-pdf|test-pdf-meta|\/api\/super-admin|\/api\/announcements/;
 const responseCache = new Map();
+let cacheGeneration = 0; // har bir yozuvda oshadi: yozuvdan oldin boshlangan o'qish keshga yozilmaydi
 app.use((req, res, next) => {
   if (req.method !== 'GET' || !req.path.startsWith('/api/') || RESPONSE_CACHE_SKIP.test(req.path)) return next();
+  const generationAtStart = cacheGeneration;
   const key = [
     req.originalUrl,
     req.headers.authorization || '',
@@ -626,7 +628,7 @@ app.use((req, res, next) => {
   if (hit && Date.now() - hit.at < RESPONSE_CACHE_TTL_MS) return res.json(hit.body);
   const originalJson = res.json.bind(res);
   res.json = (body) => {
-    if (res.statusCode === 200) {
+    if (res.statusCode === 200 && generationAtStart === cacheGeneration) {
       if (responseCache.size >= RESPONSE_CACHE_MAX) responseCache.clear();
       responseCache.set(key, { at: Date.now(), body });
     }
@@ -636,8 +638,11 @@ app.use((req, res, next) => {
 });
 app.use((req, res, next) => {
   if (req.method === 'GET') return next();
+  cacheGeneration++;
+  responseCache.clear();
   res.on('finish', () => {
-    if (res.statusCode < 400) responseCache.clear();
+    cacheGeneration++;
+    responseCache.clear();
   });
   next();
 });
@@ -1106,6 +1111,81 @@ app.post('/api/center/attendance/save', async (req, res) => {
 });
 
 // --- ADMIN YOZISH: talabalar ---
+// O'qituvchi yoki admin: o'quvchi qo'shadi/tahrirlaydi (x-center-id + x-teacher-uid yoki admin kaliti).
+// O'qituvchi faqat o'z sinfiga va o'z o'quvchisiga tegishi mumkin; teacher_uid serverda majburan belgilanadi.
+app.post('/api/center/students/save-staff', chatAuth, chatStaffOnly, async (req, res) => {
+  try {
+    await ensureSchema();
+    const b = req.body || {};
+    const centerId = req.chatUser.centerId;
+    const isTeacher = req.chatUser.kind === 'TEACHER';
+    const id = sanitizeShort(b.id, 64);
+    const fullName = String(b.fullName || '').trim().slice(0, 120);
+    const portalLogin = normalizeLogin(b.portalLogin).slice(0, 64);
+    const portalCode = normalizeCode(b.portalCode).slice(0, 32);
+    if (!id || !fullName || !portalLogin || !portalCode) {
+      return res.status(400).json({ error: "O'quvchi ma'lumotlari to'liq emas." });
+    }
+    const center = (await pool.query('SELECT owner_uid, member_uids FROM centers WHERE id = $1 LIMIT 1', [centerId])).rows[0];
+    if (!center) return res.status(404).json({ error: 'Markaz topilmadi.' });
+
+    const groupId = sanitizeShort(b.groupId, 64);
+    let groupName = String(b.groupName || '').slice(0, 120);
+    if (groupId) {
+      const g = (await pool.query(
+        'SELECT name, teacher_uid FROM study_groups WHERE id = $1 AND center_id = $2 LIMIT 1',
+        [groupId, centerId]
+      )).rows[0];
+      if (!g) return res.status(404).json({ error: 'Sinf topilmadi.' });
+      if (isTeacher && g.teacher_uid !== req.chatUser.teacherUid) {
+        return res.status(403).json({ error: "Bu sinf sizga biriktirilmagan." });
+      }
+      groupName = g.name;
+    }
+
+    const existing = (await pool.query('SELECT center_id, teacher_uid FROM students WHERE id = $1 LIMIT 1', [id])).rows[0];
+    if (existing && existing.center_id !== centerId) return res.status(403).json({ error: "Ruxsat yo'q." });
+    if (existing && isTeacher && existing.teacher_uid !== req.chatUser.teacherUid) {
+      return res.status(403).json({ error: "Bu o'quvchi boshqa o'qituvchiga tegishli." });
+    }
+
+    const teacherUid = isTeacher
+      ? req.chatUser.teacherUid
+      : (String(b.teacherUid || '').trim() || center.owner_uid || `admin_${centerId}`);
+    const members = [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, teacherUid].filter(Boolean))].slice(0, 50);
+    const portalKey = computePortalKey(portalLogin, portalCode);
+    const version = Math.max(1, Number(b.version || 1));
+    const now = nowEpoch();
+
+    await pool.query(
+      `INSERT INTO students (
+        id, center_id, owner_uid, teacher_uid, member_uids, full_name, phone, parent_phone,
+        group_id, group_name, subject, enrolled_date, monthly_fee, discount_percent,
+        portal_login, portal_code, portal_key, version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$19)
+      ON CONFLICT (id) DO UPDATE SET
+        teacher_uid = EXCLUDED.teacher_uid, member_uids = EXCLUDED.member_uids,
+        full_name = EXCLUDED.full_name, phone = EXCLUDED.phone, parent_phone = EXCLUDED.parent_phone,
+        group_id = EXCLUDED.group_id, group_name = EXCLUDED.group_name, subject = EXCLUDED.subject,
+        enrolled_date = EXCLUDED.enrolled_date, monthly_fee = EXCLUDED.monthly_fee,
+        discount_percent = EXCLUDED.discount_percent, portal_login = EXCLUDED.portal_login,
+        portal_code = EXCLUDED.portal_code, portal_key = EXCLUDED.portal_key,
+        version = EXCLUDED.version, updated_at_epoch = EXCLUDED.updated_at_epoch`,
+      [
+        id, centerId, center.owner_uid || '', teacherUid, JSON.stringify(members),
+        fullName, String(b.phone || '').trim().slice(0, 40), String(b.parentPhone || '').trim().slice(0, 40),
+        groupId, groupName,
+        String(b.subject || 'Umumiy').trim().slice(0, 100), String(b.enrolledDate || '').trim().slice(0, 32),
+        Math.max(0, Number(b.monthlyFee || 0)), Math.min(100, Math.max(0, Number(b.discountPercent || 0))),
+        portalLogin, portalCode, portalKey, version, now
+      ]
+    );
+    res.json({ ok: true, id, teacherUid, portalKey });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/center/students/save', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const b = req.body || {};
