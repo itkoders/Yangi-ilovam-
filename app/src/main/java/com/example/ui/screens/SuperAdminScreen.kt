@@ -144,6 +144,7 @@ fun SuperAdminHostScreen(
     var editingCenter by remember { mutableStateOf<CenterGlobalOverview?>(null) }
     var resetKeyTarget by remember { mutableStateOf<CenterGlobalOverview?>(null) }
     var showSuperChat by remember { mutableStateOf(false) }
+    var showBilling by remember { mutableStateOf(false) }
 
     // Global OTA & Render Portal state
     var otaVerCode by remember { mutableStateOf("") }
@@ -210,6 +211,13 @@ fun SuperAdminHostScreen(
     if (showSuperChat) {
         SuperAdminChatScreen(onBack = { showSuperChat = false })
     } else WinterFrostBackdrop(showSnow = true) {
+        if (showBilling) {
+            SuperBillingDialog(
+                onDismiss = { showBilling = false },
+                onShowMessage = ::showMessage
+            )
+        }
+
         Scaffold(
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground,
@@ -314,6 +322,12 @@ fun SuperAdminHostScreen(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
+                                        OutlinedButton(
+                                            onClick = { showBilling = true },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) {
+                                            Text("Tariflar va to'lov", maxLines = 1)
+                                        }
                                         Button(
                                             onClick = { showCreateCenterDialog = true },
                                             colors = ButtonDefaults.buttonColors(

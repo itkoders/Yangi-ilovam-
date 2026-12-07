@@ -243,6 +243,8 @@ object PortalApi {
                 "GET" -> builder.get()
                 "POST" -> builder.post(payload ?: "{}".toRequestBody(jsonType))
                 "PATCH" -> builder.patch(payload ?: "{}".toRequestBody(jsonType))
+                "PUT" -> builder.put(payload ?: "{}".toRequestBody(jsonType))
+                "DELETE" -> if (payload != null) builder.delete(payload) else builder.delete()
                 else -> throw IllegalArgumentException("Noto'g'ri so'rov turi: $method")
             }
             client.newCall(builder.build()).execute().use { response ->

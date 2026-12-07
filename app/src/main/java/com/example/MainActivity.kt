@@ -135,6 +135,7 @@ import com.example.ui.components.TalimTopBar
 import com.example.ui.components.WinterFrostBackdrop
 import com.example.ui.screens.AdminPanelScreen
 import com.example.ui.screens.CenterProfileScreen
+import com.example.ui.screens.staffChatIdentity
 import com.example.ui.screens.AttendanceScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.DashboardScreen
@@ -144,7 +145,6 @@ import com.example.ui.screens.JournalScreen
 import com.example.ui.screens.MenuDestination
 import com.example.ui.screens.NotificationsScreen
 import com.example.ui.screens.ChatHomeScreen
-import com.example.ui.screens.staffChatIdentity
 import com.example.ui.screens.OmrScannerScreen
 import com.example.ui.screens.OnlineTestRunnerScreen
 import com.example.ui.screens.ParentPortalContent
@@ -1193,6 +1193,8 @@ private fun AuthenticatedAppShell(
                                                  composable(CENTER_PROFILE_ROUTE) {
                                                      CenterProfileScreen(
                                                          data = data,
+                                                         identity = staffChatIdentity(data),
+                                                         onShowMessage = viewModel::showMessage,
                                                          onSaveCenter = { name, portal ->
                                                              viewModel.updateSettingsWeights(
                                                                  name,

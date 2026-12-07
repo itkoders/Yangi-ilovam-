@@ -129,6 +129,41 @@ const SCHEMA_STATEMENTS = [
   )`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'PRO'`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS max_students BIGINT NOT NULL DEFAULT 500`,
+  `ALTER TABLE centers ADD COLUMN IF NOT EXISTS plan_id TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE centers ADD COLUMN IF NOT EXISTS plan_expires_at_epoch BIGINT NOT NULL DEFAULT 0`,
+  `CREATE TABLE IF NOT EXISTS tariff_plans (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    price_uzs BIGINT NOT NULL DEFAULT 0,
+    max_students BIGINT NOT NULL DEFAULT 30,
+    duration_days BIGINT NOT NULL DEFAULT 0,
+    features TEXT NOT NULL DEFAULT '',
+    is_free BOOLEAN NOT NULL DEFAULT false,
+    active BOOLEAN NOT NULL DEFAULT true,
+    created_at_epoch BIGINT NOT NULL DEFAULT 0,
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `INSERT INTO tariff_plans (id, name, price_uzs, max_students, duration_days, features, is_free, active, created_at_epoch, updated_at_epoch)
+   SELECT 'tariff_free', 'FREE', 0, 30, 0, 'Bepul tarif', true, true, 0, 0
+   WHERE NOT EXISTS (SELECT 1 FROM tariff_plans WHERE is_free = true)`,
+  `CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL DEFAULT '',
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS payment_requests (
+    id TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    plan_id TEXT NOT NULL,
+    plan_name TEXT NOT NULL,
+    amount_uzs BIGINT NOT NULL DEFAULT 0,
+    reference TEXT NOT NULL DEFAULT '',
+    receipt_data TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'PENDING',
+    decided_at_epoch BIGINT NOT NULL DEFAULT 0,
+    created_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE INDEX IF NOT EXISTS payment_requests_center_idx ON payment_requests (center_id, status)`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS render_portal_url TEXT NOT NULL DEFAULT ''`,
   `CREATE TABLE IF NOT EXISTS admin_portals (
     admin_key TEXT PRIMARY KEY,
@@ -552,8 +587,10 @@ app.use(cors());
 // Qolgan so'rovlar uchun oldingi 1 MB chegarasi saqlanadi.
 const PDF_UPLOAD_PATH = '/api/center/tests/pdf';
 const PDF_MAX_BYTES = 10 * 1024 * 1024;
+const BILLING_REQUEST_PATH = '/api/center/billing/request';
+const RECEIPT_MAX_CHARS = 1_400_000;
 app.use((req, res, next) => {
-  if (req.path === PDF_UPLOAD_PATH) return express.json({ limit: '16mb' })(req, res, next);
+  if (req.path === PDF_UPLOAD_PATH || req.path === BILLING_REQUEST_PATH) return express.json({ limit: '16mb' })(req, res, next);
   return express.json({ limit: '1mb' })(req, res, next);
 });
 // --- Baho jadvali muzlatilishi: o'tgan kunlar Toshkent vaqti bilan har kuni 00:00 da qulflanadi.
@@ -3537,10 +3574,262 @@ app.post('/api/parent/submit-test', resolveParent, async (req, res) => {
   }
 });
 
+
+// ===================== TARIFLAR VA TO'LOV (chek orqali) =====================
+
+// Tarif muddati tugagan markazlarni bepul (FREE) tarifga qaytaradi.
+async function sweepExpiredPlans() {
+  await ensureSchema();
+  const freeRes = await pool.query('SELECT id, name, max_students FROM tariff_plans WHERE is_free = true AND active = true ORDER BY created_at_epoch LIMIT 1');
+  const free = freeRes.rows[0];
+  if (!free) return 0;
+  const now = nowEpoch();
+  const r = await pool.query(
+    `UPDATE centers SET plan = $1, max_students = $2, plan_id = $3, plan_expires_at_epoch = 0,
+       version = version + 1, updated_at_epoch = $4
+     WHERE plan_expires_at_epoch > 0 AND plan_expires_at_epoch <= $4`,
+    [free.name, Number(free.max_students), free.id, now]
+  );
+  return r.rowCount || 0;
+}
+
+function billingCardView(rows) {
+  const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  return { number: map.uzum_card_number || '', holder: map.uzum_card_holder || '' };
+}
+
+function tariffView(r) {
+  return {
+    id: r.id,
+    name: r.name,
+    priceUzs: Number(r.price_uzs),
+    maxStudents: Number(r.max_students),
+    durationDays: Number(r.duration_days),
+    features: r.features || '',
+    isFree: !!r.is_free,
+    active: !!r.active
+  };
+}
+
+// Markaz admini: tarif, karta ma'lumoti va o'z to'lov so'rovlari
+app.get('/api/center/billing', chatAuth, chatStaffOnly, async (req, res) => {
+  try {
+    await ensureSchema();
+    if (req.chatUser.kind !== 'ADMIN') return res.status(403).json({ error: "Faqat markaz admini ko'ra oladi." });
+    const centerId = req.chatUser.centerId;
+    const [centerRes, tariffRes, settingsRes, reqRes] = await Promise.all([
+      pool.query('SELECT plan, max_students, plan_expires_at_epoch, status FROM centers WHERE id = $1', [centerId]),
+      pool.query('SELECT * FROM tariff_plans WHERE active = true AND is_free = false ORDER BY price_uzs ASC, created_at_epoch ASC'),
+      pool.query("SELECT key, value FROM app_settings WHERE key IN ('uzum_card_number', 'uzum_card_holder')"),
+      pool.query(
+        'SELECT id, plan_name, amount_uzs, reference, status, created_at_epoch, decided_at_epoch FROM payment_requests WHERE center_id = $1 ORDER BY created_at_epoch DESC LIMIT 20',
+        [centerId]
+      )
+    ]);
+    const c = centerRes.rows[0];
+    if (!c) return res.status(404).json({ error: 'Markaz topilmadi.' });
+    res.json({
+      plan: c.plan,
+      maxStudents: Number(c.max_students),
+      planExpiresAt: Number(c.plan_expires_at_epoch),
+      status: c.status,
+      tariffs: tariffRes.rows.map(tariffView),
+      card: billingCardView(settingsRes.rows),
+      requests: reqRes.rows.map((r) => ({
+        id: r.id,
+        planName: r.plan_name,
+        amountUzs: Number(r.amount_uzs),
+        reference: r.reference,
+        status: r.status,
+        createdAt: Number(r.created_at_epoch),
+        decidedAt: Number(r.decided_at_epoch)
+      })),
+      hasPending: reqRes.rows.some((r) => r.status === 'PENDING')
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Markaz admini: to'lov cheki bilan so'rov yuborish (bir vaqtda faqat bitta PENDING)
+app.post(BILLING_REQUEST_PATH, chatAuth, chatStaffOnly, async (req, res) => {
+  try {
+    await ensureSchema();
+    if (req.chatUser.kind !== 'ADMIN') return res.status(403).json({ error: "Faqat markaz admini to'lov yuborishi mumkin." });
+    const centerId = req.chatUser.centerId;
+    const planId = sanitizeShort(req.body?.planId, 64);
+    const reference = sanitizeShort(req.body?.reference, 120);
+    const receipt = String(req.body?.receiptDataUrl || '');
+    if (receipt && (receipt.length > RECEIPT_MAX_CHARS || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(receipt))) {
+      return res.status(400).json({ error: "Chek rasmi noto'g'ri yoki juda katta (1 MB gacha)." });
+    }
+    if (!reference && !receipt) return res.status(400).json({ error: "Chek rasmi yoki tranzaksiya raqamini kiriting." });
+
+    const planRes = await pool.query('SELECT * FROM tariff_plans WHERE id = $1 AND active = true AND is_free = false', [planId]);
+    const plan = planRes.rows[0];
+    if (!plan) return res.status(400).json({ error: "Tanlangan tarif topilmadi." });
+
+    const pending = await pool.query("SELECT 1 FROM payment_requests WHERE center_id = $1 AND status = 'PENDING' LIMIT 1", [centerId]);
+    if (pending.rows.length) return res.status(409).json({ error: "Oldingi to'lov so'rovi hali tekshirilmoqda." });
+
+    const id = `pay_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    await pool.query(
+      `INSERT INTO payment_requests (id, center_id, plan_id, plan_name, amount_uzs, reference, receipt_data, status, created_at_epoch)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING', $8)`,
+      [id, centerId, plan.id, plan.name, Number(plan.price_uzs), reference, receipt, nowEpoch()]
+    );
+    res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Super admin: tarif, karta va to'lov so'rovlari ro'yxati
+app.get('/api/super-admin/billing', requireRole('SUPER_ADMIN'), async (_req, res) => {
+  try {
+    await ensureSchema();
+    const [tariffRes, settingsRes, reqRes] = await Promise.all([
+      pool.query('SELECT * FROM tariff_plans ORDER BY is_free DESC, active DESC, price_uzs ASC, created_at_epoch ASC'),
+      pool.query("SELECT key, value FROM app_settings WHERE key IN ('uzum_card_number', 'uzum_card_holder')"),
+      pool.query(
+        `SELECT p.id, p.center_id, c.name AS center_name, p.plan_name, p.amount_uzs, p.reference, p.status,
+                p.created_at_epoch, p.decided_at_epoch, (p.receipt_data <> '') AS has_receipt
+         FROM payment_requests p LEFT JOIN centers c ON c.id = p.center_id
+         ORDER BY (p.status = 'PENDING') DESC, p.created_at_epoch DESC LIMIT 100`
+      )
+    ]);
+    res.json({
+      tariffs: tariffRes.rows.map(tariffView),
+      card: billingCardView(settingsRes.rows),
+      requests: reqRes.rows.map((r) => ({
+        id: r.id,
+        centerId: r.center_id,
+        centerName: r.center_name || r.center_id,
+        planName: r.plan_name,
+        amountUzs: Number(r.amount_uzs),
+        reference: r.reference,
+        status: r.status,
+        hasReceipt: !!r.has_receipt,
+        createdAt: Number(r.created_at_epoch),
+        decidedAt: Number(r.decided_at_epoch)
+      }))
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Super admin: chekni ko'rish uchun (rasm faqat so'ralganda yuboriladi)
+app.get('/api/super-admin/billing/requests/:id/receipt', requireRole('SUPER_ADMIN'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const r = await pool.query('SELECT receipt_data FROM payment_requests WHERE id = $1', [sanitizeShort(req.params.id, 64)]);
+    res.json({ receiptDataUrl: r.rows[0]?.receipt_data || '' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Super admin: tarifni qo'shish yoki tahrirlash
+app.post('/api/super-admin/tariffs', requireRole('SUPER_ADMIN'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const id = sanitizeShort(req.body?.id, 64) || `tariff_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    const name = sanitizeShort(req.body?.name, 40).toUpperCase();
+    const isFree = req.body?.isFree === true;
+    const active = req.body?.active !== false;
+    const priceUzs = Math.min(1_000_000_000_000, Math.max(0, Math.floor(Number(req.body?.priceUzs || 0))));
+    const maxStudents = Math.min(100000, Math.max(1, Math.floor(Number(req.body?.maxStudents || 30))));
+    const durationDays = Math.min(3650, Math.max(0, Math.floor(Number(req.body?.durationDays || 0))));
+    const features = sanitizeShort(req.body?.features, 2000);
+    if (!name) return res.status(400).json({ error: "Tarif nomi kiritilishi shart." });
+    if (!isFree && durationDays < 1) return res.status(400).json({ error: "Pulli tarif uchun muddat (kun) kiritilishi shart." });
+    const now = nowEpoch();
+    if (isFree) await pool.query('UPDATE tariff_plans SET is_free = false WHERE id <> $1', [id]);
+    await pool.query(
+      `INSERT INTO tariff_plans (id, name, price_uzs, max_students, duration_days, features, is_free, active, created_at_epoch, updated_at_epoch)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, price_uzs = EXCLUDED.price_uzs,
+         max_students = EXCLUDED.max_students, duration_days = EXCLUDED.duration_days,
+         features = EXCLUDED.features, is_free = EXCLUDED.is_free, active = EXCLUDED.active,
+         updated_at_epoch = EXCLUDED.updated_at_epoch`,
+      [id, name, priceUzs, maxStudents, isFree ? 0 : durationDays, features, isFree, isFree ? true : active, now]
+    );
+    res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Super admin: tarifni o'chirish (faqat yashirish; bepul tarif o'chirilmaydi)
+app.delete('/api/super-admin/tariffs/:id', requireRole('SUPER_ADMIN'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const r = await pool.query('UPDATE tariff_plans SET active = false, updated_at_epoch = $2 WHERE id = $1 AND is_free = false', [sanitizeShort(req.params.id, 64), nowEpoch()]);
+    if (!r.rowCount) return res.status(400).json({ error: "Bepul tarifni o'chirib bo'lmaydi yoki tarif topilmadi." });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Super admin: Uzum karta ma'lumotini saqlash
+app.put('/api/super-admin/payment-settings', requireRole('SUPER_ADMIN'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const number = String(req.body?.cardNumber || '').replace(/\s+/g, '');
+    const holder = sanitizeShort(req.body?.cardHolder, 80);
+    if (!/^\d{16}$/.test(number)) return res.status(400).json({ error: "Karta raqami 16 ta raqamdan iborat bo'lishi kerak." });
+    const now = nowEpoch();
+    await pool.query(
+      `INSERT INTO app_settings (key, value, updated_at_epoch) VALUES ('uzum_card_number', $1, $3), ('uzum_card_holder', $2, $3)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at_epoch = EXCLUDED.updated_at_epoch`,
+      [number, holder, now]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Super admin: to'lovni tasdiqlash (tarif muddati boshlanadi) yoki rad etish
+app.post('/api/super-admin/payment-requests/:id/decide', requireRole('SUPER_ADMIN'), async (req, res) => {
+  try {
+    await ensureSchema();
+    const id = sanitizeShort(req.params.id, 64);
+    const approve = req.body?.approve === true;
+    const reqRes = await pool.query("SELECT * FROM payment_requests WHERE id = $1 AND status = 'PENDING'", [id]);
+    const pr = reqRes.rows[0];
+    if (!pr) return res.status(400).json({ error: "So'rov topilmadi yoki allaqachon ko'rib chiqilgan." });
+    const now = nowEpoch();
+    if (!approve) {
+      await pool.query("UPDATE payment_requests SET status = 'REJECTED', decided_at_epoch = $2 WHERE id = $1", [id, now]);
+      return res.json({ ok: true, status: 'REJECTED' });
+    }
+    const planRes = await pool.query('SELECT * FROM tariff_plans WHERE id = $1', [pr.plan_id]);
+    const plan = planRes.rows[0];
+    if (!plan) return res.status(400).json({ error: "Tarif topilmadi." });
+    const expiresAt = Number(plan.duration_days) > 0 ? now + Number(plan.duration_days) * 86400 : 0;
+    await pool.query(
+      `UPDATE centers SET plan = $2, max_students = $3, plan_id = $4, plan_expires_at_epoch = $5,
+         version = version + 1, updated_at_epoch = $6 WHERE id = $1`,
+      [pr.center_id, plan.name, Number(plan.max_students), plan.id, expiresAt, now]
+    );
+    await pool.query("UPDATE payment_requests SET status = 'APPROVED', decided_at_epoch = $2 WHERE id = $1", [id, now]);
+    res.json({ ok: true, status: 'APPROVED', expiresAt });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('*', (_req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 app.listen(PORT, () => {
   console.log(`Ta'lim Nazorati Render Web Portal listening on port ${PORT}`);
+  sweepExpiredPlans().catch((e) => console.error('Tarif muddatini tekshirishda xato:', e.message));
+  setInterval(() => {
+    sweepExpiredPlans().catch((e) => console.error('Tarif muddatini tekshirishda xato:', e.message));
+  }, 10 * 60 * 1000);
 });
