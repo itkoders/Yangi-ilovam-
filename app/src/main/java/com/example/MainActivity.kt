@@ -218,6 +218,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Ilova sozlamadan (o'rnatish ruxsati) qaytganda, to'xtatilgan o'rnatishni davom ettiradi
+        AppUpdateInstaller.resumePendingInstall(this)
         checkForcedUpdate()
     }
 
@@ -240,6 +242,7 @@ class MainActivity : ComponentActivity() {
             val openTab by pendingOpenTab.collectAsStateWithLifecycle()
             val forced by forcedUpdate.collectAsStateWithLifecycle()
             val updateChecked by updateCheckDone.collectAsStateWithLifecycle()
+            val updateProgress by AppUpdateInstaller.progress.collectAsStateWithLifecycle()
             TalimNazoratiTheme(themeMode = themeMode) {
                 val pendingForced = forced
                 when {
@@ -251,7 +254,8 @@ class MainActivity : ComponentActivity() {
                     }
                     pendingForced != null -> ForcedUpdateScreen(
                         info = pendingForced,
-                        onUpdate = { AppUpdateInstaller.startAppUpdate(context, pendingForced.downloadUrl) }
+                        progress = updateProgress,
+                        onUpdate = { AppUpdateInstaller.onUserTap(context, pendingForced.downloadUrl) }
                     )
                     else -> AppBackground {
                         AppLaunchGate {

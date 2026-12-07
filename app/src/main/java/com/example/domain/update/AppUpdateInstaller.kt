@@ -9,7 +9,12 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -18,9 +23,19 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
+/** Yangilanish holati: yuklash foizi, ruxsat kutish, xato yoki o'rnatish. */
+sealed interface UpdateProgress {
+    data object Idle : UpdateProgress
+    /** percent = -1 bo'lsa hajm noma'lum (aniq foiz ko'rsatilmaydi). */
+    data class Downloading(val percent: Int) : UpdateProgress
+    data object NeedsPermission : UpdateProgress
+    data object Installing : UpdateProgress
+    data class Failed(val message: String) : UpdateProgress
+}
+
 /**
  * Yangi APK ni ilovaning o'zi yuklab oladi va o'rnatishni boshlaydi.
- * Foydalanuvchi har safar brauzerdan APK yuklab olmaydi.
+ * Holat (foiz, ruxsat, xato) StateFlow orqali ekranga uzatiladi.
  */
 object AppUpdateInstaller {
     private val client: OkHttpClient = OkHttpClient.Builder()
@@ -31,34 +46,79 @@ object AppUpdateInstaller {
         .build()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var job: Job? = null
 
-    /** Yangilanishni fonda yuklab, o'rnatishni boshlaydi. Xato bo'lsa brauzer orqali yuklashga o'tadi. */
-    fun startAppUpdate(context: Context, url: String) {
+    private val _progress = MutableStateFlow<UpdateProgress>(UpdateProgress.Idle)
+    val progress: StateFlow<UpdateProgress> = _progress.asStateFlow()
+
+    /** Foydalanuvchi "Yangilash" tugmasini bosganda. Ruxsat kutilayotgan bo'lsa, davom ettiradi. */
+    fun onUserTap(context: Context, url: String) {
         val appContext = context.applicationContext
-        Toast.makeText(appContext, "Yangilanish yuklanmoqda...", Toast.LENGTH_SHORT).show()
-        scope.launch {
-            val result = downloadApk(appContext, url)
-            result.onSuccess { apk ->
-                if (canInstallPackages(appContext)) {
-                    installApk(appContext, apk).onFailure {
-                        Toast.makeText(appContext, "O'rnatishni boshlab bo'lmadi.", Toast.LENGTH_LONG).show()
-                    }
-                } else {
-                    Toast.makeText(
-                        appContext,
-                        "Ilovaga o'rnatish ruxsatini bering, so'ng qayta bosing.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    openInstallPermissionSettings(appContext)
+        if (_progress.value == UpdateProgress.NeedsPermission) {
+            if (canInstallPackages(appContext)) {
+                val apk = pendingApk(appContext)
+                if (apk.exists()) {
+                    finishInstall(appContext, apk)
+                    return
                 }
-            }.onFailure {
-                Toast.makeText(appContext, "Yuklab bo'lmadi. Brauzer orqali ochilmoqda.", Toast.LENGTH_LONG).show()
-                AppUpdateChecker.openUpdateInBrowser(appContext, url)
+            } else {
+                openInstallPermissionSettings(appContext)
+                return
             }
+        }
+        startAppUpdate(appContext, url)
+    }
+
+    /** Yuklashni boshlaydi. Yuklanayotgan bo'lsa qayta boshlamaydi. */
+    fun startAppUpdate(context: Context, url: String) {
+        if (job?.isActive == true) return
+        val appContext = context.applicationContext
+        job = scope.launch {
+            _progress.value = UpdateProgress.Downloading(0)
+            val result = downloadApk(appContext, url) { pct ->
+                _progress.value = UpdateProgress.Downloading(pct)
+            }
+            result.onSuccess { apk -> finishInstall(appContext, apk) }
+                .onFailure { e ->
+                    _progress.value = UpdateProgress.Failed(
+                        "Yuklab bo'lmadi: ${e.localizedMessage ?: "internetni tekshiring"}. Qayta urinib ko'ring."
+                    )
+                }
         }
     }
 
-    suspend fun downloadApk(context: Context, url: String): Result<File> = withContext(Dispatchers.IO) {
+    /** Ruxsat berilgach (ilovaga qaytganda) yuklangan APK o'rnatiladi. */
+    fun resumePendingInstall(context: Context) {
+        val appContext = context.applicationContext
+        if (_progress.value != UpdateProgress.NeedsPermission) return
+        if (!canInstallPackages(appContext)) return
+        val apk = pendingApk(appContext)
+        if (apk.exists()) finishInstall(appContext, apk)
+    }
+
+    private fun finishInstall(context: Context, apk: File) {
+        if (!canInstallPackages(context)) {
+            _progress.value = UpdateProgress.NeedsPermission
+            openInstallPermissionSettings(context)
+            return
+        }
+        _progress.value = UpdateProgress.Installing
+        installApk(context, apk).onFailure {
+            _progress.value = UpdateProgress.Failed("O'rnatishni boshlab bo'lmadi. Qayta bosing.")
+        }
+    }
+
+    private fun pendingApk(context: Context): File =
+        File(File(context.cacheDir, "updates"), "talim-nazorati-update.apk")
+
+    /**
+     * APK ni yuklaydi. [onProgress] yuklangan foizni (0..100) beradi; hajm noma'lum bo'lsa -1.
+     */
+    suspend fun downloadApk(
+        context: Context,
+        url: String,
+        onProgress: (Int) -> Unit = {}
+    ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             require(AppUpdateChecker.isSafeHttpsUrl(url)) { "Yangilanish havolasi xavfsiz emas." }
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
@@ -69,10 +129,29 @@ object AppUpdateInstaller {
                 .header("User-Agent", "TalimNazorati-Android")
                 .build()
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) throw IOException("Yuklab olish xatosi: HTTP ${response.code}")
+                if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
                 val body = response.body ?: throw IOException("Bo'sh javob keldi.")
+                val total = body.contentLength()
+                onProgress(if (total > 0) 0 else -1)
                 body.byteStream().use { input ->
-                    partial.outputStream().use { output -> input.copyTo(output) }
+                    partial.outputStream().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var done = 0L
+                        var lastPct = -2
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            output.write(buffer, 0, read)
+                            done += read
+                            if (total > 0) {
+                                val pct = (done * 100 / total).toInt().coerceIn(0, 100)
+                                if (pct != lastPct) {
+                                    lastPct = pct
+                                    onProgress(pct)
+                                }
+                            }
+                        }
+                    }
                 }
             }
             if (target.exists()) target.delete()

@@ -11,10 +11,12 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,21 +51,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.domain.update.AppUpdateInfo
+import com.example.domain.update.UpdateProgress
+import java.util.Calendar
 
 /**
- * Majburiy yangilanish ekrani: rasm butun ekranni to'ldiradi (telefon markazda ko'rinadi),
- * pastda shaffof kartada matn va tugma turadi.
- * Animatsiyalar: kirish (fade), sekin zoom, yuqoridagi belgi nuri, miltillovchi yulduzlar,
- * tugma pulsi va yuklanish chizig'i.
+ * Majburiy yangilanish ekrani: rasm butun ekranni to'ldiradi, pastda shisha effektli kartada
+ * matn, "nimalar yangi" kartochkalari va yuklash holati (foiz, xato, ruxsat) turadi.
+ * Kun/tun vaqtiga qarab rang ohangi o'zgaradi.
  */
 @Composable
-fun ForcedUpdateScreen(info: AppUpdateInfo, onUpdate: () -> Unit) {
+fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: () -> Unit) {
     // Orqaga tugmasi bilan ekrandan chiqib bo'lmaydi
     BackHandler(enabled = true) { }
 
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
-    var started by remember { mutableStateOf(false) }
 
     val heroAlpha by animateFloatAsState(
         targetValue = if (entered) 1f else 0f,
@@ -107,8 +109,13 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, onUpdate: () -> Unit) {
         label = "twinkle"
     )
 
+    // Kun/tun ohangi: kechqurun binafsharang, kunduz ko'k
+    val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+    val isNight = hour < 7 || hour >= 19
+    val tint = if (isNight) Color(0x552B0B6E) else Color(0x553DA5FF)
+
     Box(modifier = Modifier.fillMaxSize().background(Color(0xFF060C2A))) {
-        // 1) Rasm butun ekranni to'ldiradi. Telefon (o'ng-markaz) ekranda qolishi uchun markaz siljitilgan.
+        // 1) Rasm butun ekranni to'ldiradi. Telefon ekranda qolishi uchun markaz siljitilgan.
         Image(
             painter = painterResource(R.drawable.update_hero),
             contentDescription = "Yangilanish",
@@ -120,14 +127,14 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, onUpdate: () -> Unit) {
                 .scale(zoom)
         )
 
-        // 2) Pastki qism qorong'ilashadi: matn o'qilishi uchun
+        // 2) Kun/tun ohangi (yuqorida) va pastki qorong'ilashuv
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.42f to Color.Transparent,
+                        0f to tint,
+                        0.4f to Color.Transparent,
                         0.72f to Color(0xCC050B22),
                         1f to Color(0xF2050B22)
                     )
@@ -169,7 +176,7 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, onUpdate: () -> Unit) {
             )
         }
 
-        // 5) Pastda: matn va tugma kartasi
+        // 5) Pastda: shisha effektli karta (matn, yangiliklar, tugma)
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -178,6 +185,7 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, onUpdate: () -> Unit) {
                 .offset(y = cardSlide)
                 .alpha(cardAlpha)
                 .background(Color(0xB30B1A4A), RoundedCornerShape(24.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(24.dp))
                 .padding(horizontal = 20.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -202,36 +210,90 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, onUpdate: () -> Unit) {
                 color = Color.White.copy(alpha = 0.75f),
                 textAlign = TextAlign.Center
             )
-            if (info.releaseNotes.isNotBlank()) {
+
+            // "Nimalar yangi": har bir qator alohida kartochka
+            val notes = info.releaseNotes.lines().map { it.trim().trimStart('-', '*', '•').trim() }.filter { it.isNotBlank() }
+            if (notes.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    text = info.releaseNotes,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.9f),
-                    textAlign = TextAlign.Center
-                )
+                notes.take(4).forEach { line ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("✨", fontSize = 14.sp)
+                        Spacer(Modifier.size(8.dp))
+                        Text(
+                            text = line,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.92f)
+                        )
+                    }
+                }
             }
-            Spacer(Modifier.height(14.dp))
+
+            Spacer(Modifier.height(12.dp))
+
+            // Holatga qarab tugma va yuklash ko'rsatkichi
+            val busy = progress is UpdateProgress.Downloading || progress is UpdateProgress.Installing
+            val label = when (val p = progress) {
+                UpdateProgress.Idle -> "Hozir yangilash"
+                is UpdateProgress.Downloading ->
+                    if (p.percent >= 0) "Yuklanmoqda... ${p.percent}%" else "Yuklanmoqda..."
+                UpdateProgress.NeedsPermission -> "Ruxsat berib, qayta bosing"
+                UpdateProgress.Installing -> "O'rnatilmoqda..."
+                is UpdateProgress.Failed -> "Qayta urinish"
+            }
             Button(
-                onClick = {
-                    started = true
-                    onUpdate()
-                },
+                onClick = onUpdate,
+                enabled = !busy,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .scale(if (started) 1f else pulse)
+                    .scale(if (progress == UpdateProgress.Idle) pulse else 1f)
             ) {
-                Text(
-                    text = if (started) "Yuklanmoqda..." else "Hozir yangilash",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp
-                )
+                Text(text = label, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             }
-            if (started) {
-                Spacer(Modifier.height(10.dp))
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+
+            when (val p = progress) {
+                is UpdateProgress.Downloading -> {
+                    Spacer(Modifier.height(10.dp))
+                    if (p.percent >= 0) {
+                        LinearProgressIndicator(
+                            progress = { p.percent / 100f },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
+                UpdateProgress.Installing -> {
+                    Spacer(Modifier.height(10.dp))
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                is UpdateProgress.Failed -> {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = p.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFFFB4B4),
+                        textAlign = TextAlign.Center
+                    )
+                }
+                UpdateProgress.NeedsPermission -> {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Ilovalarni o'rnatish ruxsatini yoqing. Qaytgach, yangilanish avtomatik davom etadi.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF9ED3FF),
+                        textAlign = TextAlign.Center
+                    )
+                }
+                UpdateProgress.Idle -> Unit
             }
+
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "Yangilanish o'rnatilgunga qadar ilovadan foydalanib bo'lmaydi.",
