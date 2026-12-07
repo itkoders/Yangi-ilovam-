@@ -1,9 +1,8 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -62,6 +61,10 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, onUpdate: () -> Unit) {
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
     var started by remember { mutableStateOf(false) }
+    val heroAlpha by animateFloatAsState(targetValue = if (entered) 1f else 0f, animationSpec = tween(700), label = "heroAlpha")
+    val heroSlide by animateDpAsState(targetValue = if (entered) 0.dp else 60.dp, animationSpec = tween(700), label = "heroSlide")
+    val heroScale by animateFloatAsState(targetValue = if (entered) 1f else 0.9f, animationSpec = tween(700), label = "heroScale")
+    val textAlpha by animateFloatAsState(targetValue = if (entered) 1f else 0f, animationSpec = tween(900), label = "textAlpha")
 
     val transition = rememberInfiniteTransition(label = "forced_update")
     val float by transition.animateFloat(
@@ -134,26 +137,25 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, onUpdate: () -> Unit) {
                             CircleShape
                         )
                 )
-                AnimatedVisibility(
-                    visible = entered,
-                    enter = fadeIn(tween(700)) + slideInVertically(tween(700)) { it / 3 }
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.update_hero),
-                        contentDescription = "Yangilanish",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .offset(y = float.dp)
-                            .scale(if (entered) 1f else 0.9f)
-                    )
-                }
+                Image(
+                    painter = painterResource(R.drawable.update_hero),
+                    contentDescription = "Yangilanish",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .alpha(heroAlpha)
+                        .offset(y = float.dp + heroSlide)
+                        .scale(heroScale)
+                )
             }
 
             Spacer(Modifier.height(18.dp))
 
-            AnimatedVisibility(visible = entered, enter = fadeIn(tween(900))) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                modifier = Modifier.alpha(textAlpha),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                run {
                     Text(
                         text = "Yangilanish majburiy",
                         style = MaterialTheme.typography.headlineSmall,
