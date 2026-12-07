@@ -716,7 +716,7 @@ object OmrProcessor {
             finalBl.y - finalTl.y > h * 0.38f &&
             finalBr.y - finalTr.y > h * 0.38f
 
-        return if (geometryValid && rawFoundCount >= 3) {
+        return if (geometryValid && rawFoundCount == 4) {
             DetectedQuad(
                 tl = finalTl,
                 tr = finalTr,
