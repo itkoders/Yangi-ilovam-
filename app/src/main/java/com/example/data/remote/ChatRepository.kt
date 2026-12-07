@@ -64,7 +64,7 @@ data class ChatThreads(
 )
 
 /** O'quvchi-sinfdosh suhbati (ro'yxat uchun). */
-data class ChatPeer(val key: String, val studentId: String, val title: String, val last: ChatLast?)
+data class ChatPeer(val key: String, val studentId: String, val title: String, val last: ChatLast?, val avatar: String = "")
 
 /**
  * Kim yozayotgani. Ota-ona: portal kaliti. Admin: admin kaliti (accessKey).
@@ -231,7 +231,8 @@ object ChatRepository {
                             key = o.optString("key"),
                             studentId = o.optString("studentId"),
                             title = o.optString("title"),
-                            last = o.optJSONObject("last").toLast()
+                            last = o.optJSONObject("last").toLast(),
+                            avatar = o.optString("avatar")
                         )
                     }
                 }

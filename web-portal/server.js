@@ -2021,13 +2021,14 @@ async function peerThreadsFor(u) {
   }).filter((x) => x.includes && x.other);
   if (!mine.length) return [];
   const ids = mine.map((x) => x.other);
-  const names = new Map((await pool.query(
-    'SELECT id, full_name FROM students WHERE center_id = $1 AND id = ANY($2::text[])', [u.centerId, ids]
-  )).rows.map((x) => [x.id, x.full_name]));
+  const people = new Map((await pool.query(
+    'SELECT id, full_name, avatar FROM students WHERE center_id = $1 AND id = ANY($2::text[])', [u.centerId, ids]
+  )).rows.map((x) => [x.id, x]));
   return mine.map(({ r, other }) => ({
     key: r.key,
     studentId: other,
-    title: names.get(other) || "O'quvchi",
+    title: people.get(other)?.full_name || "O'quvchi",
+    avatar: people.get(other)?.avatar || '',
     last: {
       body: r.body,
       senderName: r.sender_name,
