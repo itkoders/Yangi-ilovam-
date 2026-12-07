@@ -88,6 +88,12 @@ jobs:
             fi
           fi
 
+          # Asosiy branch'ga har bir push: avtomatik versiya (v1.<run_number>) va GitHub Release,
+          # shunda ilova yangi versiyani topadi va versionCode har safar oshadi.
+          if [[ -z "$TAG" && "${{ github.ref }}" == "refs/heads/main" ]]; then
+            TAG="v1.${{ github.run_number }}"
+          fi
+
           if [[ -n "$TAG" ]]; then
             VER_NAME="${TAG#v}"
             IFS='.' read -r MAJOR MINOR PATCH <<< "${VER_NAME//[^0-9.]/}"
