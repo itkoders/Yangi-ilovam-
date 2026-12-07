@@ -1,5 +1,9 @@
 package com.example
 
+import com.example.domain.update.AppUpdateInfo
+import com.example.ui.screens.ForcedUpdateScreen
+import kotlinx.coroutines.cancel
+import androidx.compose.foundation.background
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -192,6 +196,35 @@ private fun BottomTab.navIconRes(): Int = when (this) {
 }
 
 class MainActivity : ComponentActivity() {
+    // Majburiy yangilanish: yangi versiya bo'lsa, ilova ochilmaydi (to'liq ekran yangilanish oynasi)
+    private val forcedUpdate = MutableStateFlow<AppUpdateInfo?>(null)
+    private val updateCheckDone = MutableStateFlow(false)
+    private val updateScope = kotlinx.coroutines.MainScope()
+
+    private fun checkForcedUpdate() {
+        updateScope.launch {
+            val info = kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                AppUpdateChecker.checkGithubLatestRelease(
+                    AppUpdateChecker.DEFAULT_UPDATE_REPO,
+                    BuildConfig.VERSION_CODE,
+                    BuildConfig.VERSION_NAME
+                ).getOrNull()
+            }
+            // Tarmoq xatosida oldingi holat saqlanadi (yangilanish bo'lsa blok davom etadi)
+            if (info != null) forcedUpdate.value = if (info.hasUpdate) info else null
+            updateCheckDone.value = true
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        checkForcedUpdate()
+    }
+
+    override fun onDestroy() {
+        updateScope.cancel()
+        super.onDestroy()
+    }
     private val pendingOpenTab = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -205,15 +238,30 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val themeMode by prefs.themeMode.collectAsStateWithLifecycle(initialValue = AppThemeMode.SYSTEM)
             val openTab by pendingOpenTab.collectAsStateWithLifecycle()
+            val forced by forcedUpdate.collectAsStateWithLifecycle()
+            val updateChecked by updateCheckDone.collectAsStateWithLifecycle()
             TalimNazoratiTheme(themeMode = themeMode) {
-                AppBackground {
-                    AppLaunchGate {
-                    AppContent(
-                        themeMode = themeMode,
-                        onSelectThemeMode = { mode -> scope.launch { prefs.saveThemeMode(mode) } },
-                        pendingOpenTab = openTab,
-                        onConsumeOpenTab = { pendingOpenTab.value = null }
+                val pendingForced = forced
+                when {
+                    !updateChecked -> Box(
+                        modifier = Modifier.fillMaxSize().background(Color(0xFF060C2A)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = Color.White)
+                    }
+                    pendingForced != null -> ForcedUpdateScreen(
+                        info = pendingForced,
+                        onUpdate = { AppUpdateInstaller.startAppUpdate(context, pendingForced.downloadUrl) }
                     )
+                    else -> AppBackground {
+                        AppLaunchGate {
+                            AppContent(
+                                themeMode = themeMode,
+                                onSelectThemeMode = { mode -> scope.launch { prefs.saveThemeMode(mode) } },
+                                pendingOpenTab = openTab,
+                                onConsumeOpenTab = { pendingOpenTab.value = null }
+                            )
+                        }
                     }
                 }
             }
