@@ -1,19 +1,19 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
@@ -50,8 +51,10 @@ import com.example.R
 import com.example.domain.update.AppUpdateInfo
 
 /**
- * Majburiy yangilanish ekrani: yangi versiya bor bo'lsa, ilovaning qolgan qismi ochilmaydi.
- * Animatsiyalar: kirish (fade + slide), rasmning suzib yurishi, nur (glow), yulduzchalar va tugma pulsi.
+ * Majburiy yangilanish ekrani: rasm butun ekranni to'ldiradi (telefon markazda ko'rinadi),
+ * pastda shaffof kartada matn va tugma turadi.
+ * Animatsiyalar: kirish (fade), sekin zoom, yuqoridagi belgi nuri, miltillovchi yulduzlar,
+ * tugma pulsi va yuklanish chizig'i.
  */
 @Composable
 fun ForcedUpdateScreen(info: AppUpdateInfo, onUpdate: () -> Unit) {
@@ -61,21 +64,33 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, onUpdate: () -> Unit) {
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
     var started by remember { mutableStateOf(false) }
-    val heroAlpha by animateFloatAsState(targetValue = if (entered) 1f else 0f, animationSpec = tween(700), label = "heroAlpha")
-    val heroSlide by animateDpAsState(targetValue = if (entered) 0.dp else 60.dp, animationSpec = tween(700), label = "heroSlide")
-    val heroScale by animateFloatAsState(targetValue = if (entered) 1f else 0.9f, animationSpec = tween(700), label = "heroScale")
-    val textAlpha by animateFloatAsState(targetValue = if (entered) 1f else 0f, animationSpec = tween(900), label = "textAlpha")
+
+    val heroAlpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(900),
+        label = "heroAlpha"
+    )
+    val cardAlpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(1000),
+        label = "cardAlpha"
+    )
+    val cardSlide by animateDpAsState(
+        targetValue = if (entered) 0.dp else 80.dp,
+        animationSpec = tween(900),
+        label = "cardSlide"
+    )
 
     val transition = rememberInfiniteTransition(label = "forced_update")
-    val float by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = -16f,
-        animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "float"
+    val zoom by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(tween(9000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "zoom"
     )
     val glow by transition.animateFloat(
         initialValue = 0.25f,
-        targetValue = 0.75f,
+        targetValue = 0.7f,
         animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse),
         label = "glow"
     )
@@ -92,22 +107,40 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, onUpdate: () -> Unit) {
         label = "twinkle"
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF060C2A), Color(0xFF0B1A4A), Color(0xFF050B22))
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF060C2A))) {
+        // 1) Rasm butun ekranni to'ldiradi. Telefon (o'ng-markaz) ekranda qolishi uchun markaz siljitilgan.
+        Image(
+            painter = painterResource(R.drawable.update_hero),
+            contentDescription = "Yangilanish",
+            contentScale = ContentScale.Crop,
+            alignment = BiasAlignment(0.43f, -0.2f),
+            modifier = Modifier
+                .fillMaxSize()
+                .alpha(heroAlpha)
+                .scale(zoom)
+        )
+
+        // 2) Pastki qism qorong'ilashadi: matn o'qilishi uchun
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.42f to Color.Transparent,
+                        0.72f to Color(0xCC050B22),
+                        1f to Color(0xF2050B22)
+                    )
                 )
-            )
-    ) {
-        // Yulduzchalar (miltillaydi)
+        )
+
+        // 3) Yulduzchalar (ekran o'lchamiga moslashadi)
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val w = maxWidth
             val h = maxHeight
             listOf(
-                0.12f to 0.14f, 0.86f to 0.10f, 0.92f to 0.52f,
-                0.08f to 0.60f, 0.50f to 0.06f, 0.30f to 0.86f, 0.78f to 0.80f
+                0.10f to 0.10f, 0.88f to 0.08f, 0.14f to 0.30f,
+                0.90f to 0.34f, 0.46f to 0.06f, 0.06f to 0.52f, 0.80f to 0.22f
             ).forEachIndexed { i, (fx, fy) ->
                 Box(
                     modifier = Modifier
@@ -119,109 +152,93 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, onUpdate: () -> Unit) {
             }
         }
 
+        // 4) Yuqorida: yangilanish belgisi (nur bilan)
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 56.dp)
+                .alpha(cardAlpha)
+                .background(Color(0xFF1E6BFF).copy(alpha = glow), RoundedCornerShape(50))
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = "YANGI VERSIYA",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+        }
+
+        // 5) Pastda: matn va tugma kartasi
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 22.dp),
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 24.dp)
+                .offset(y = cardSlide)
+                .alpha(cardAlpha)
+                .background(Color(0xB30B1A4A), RoundedCornerShape(24.dp))
+                .padding(horizontal = 20.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Rasm + nur
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .size(300.dp)
-                        .alpha(glow)
-                        .background(
-                            Brush.radialGradient(listOf(Color(0xFF3DA5FF), Color.Transparent)),
-                            CircleShape
-                        )
-                )
-                Image(
-                    painter = painterResource(R.drawable.update_hero),
-                    contentDescription = "Yangilanish",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .alpha(heroAlpha)
-                        .offset(y = float.dp + heroSlide)
-                        .scale(heroScale)
+            Text(
+                text = "Yangilanish majburiy",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Yangi versiya: ${info.latestVersionName}",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF9ED3FF),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Joriy versiya: v${info.currentVersionName}. Davom etish uchun yangilang.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.75f),
+                textAlign = TextAlign.Center
+            )
+            if (info.releaseNotes.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = info.releaseNotes,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.9f),
+                    textAlign = TextAlign.Center
                 )
             }
-
-            Spacer(Modifier.height(18.dp))
-
-            Column(
-                modifier = Modifier.alpha(textAlpha),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = {
+                    started = true
+                    onUpdate()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .scale(if (started) 1f else pulse)
             ) {
-                run {
-                    Text(
-                        text = "Yangilanish majburiy",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White.copy(alpha = twinkle.coerceAtLeast(0.85f)),
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "Yangi versiya: ${info.latestVersionName}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF9ED3FF),
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = "Joriy versiya: v${info.currentVersionName}. Davom etish uchun yangilang.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.7f),
-                        textAlign = TextAlign.Center
-                    )
-                    if (info.releaseNotes.isNotBlank()) {
-                        Spacer(Modifier.height(12.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                                .padding(14.dp)
-                        ) {
-                            Text(
-                                text = info.releaseNotes,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.9f)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(20.dp))
-                    Button(
-                        onClick = {
-                            started = true
-                            onUpdate()
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp)
-                            .scale(if (started) 1f else pulse)
-                    ) {
-                        Text(
-                            text = if (started) "Yuklanmoqda..." else "Hozir yangilash",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp
-                        )
-                    }
-                    if (started) {
-                        Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = "Yangilanish o'rnatilgunga qadar ilovadan foydalanib bo'lmaydi.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.55f),
-                        textAlign = TextAlign.Center
-                    )
-                }
+                Text(
+                    text = if (started) "Yuklanmoqda..." else "Hozir yangilash",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp
+                )
             }
+            if (started) {
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Yangilanish o'rnatilgunga qadar ilovadan foydalanib bo'lmaydi.",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.55f),
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
