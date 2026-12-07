@@ -32,6 +32,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableView
@@ -51,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -88,12 +91,15 @@ import com.example.ui.theme.TabularNumberStyle
 import com.example.ui.theme.WarningAmber
 import com.example.ui.theme.WarningContainer
 import com.example.ui.theme.adaptiveSuccessColor
+import com.example.ui.viewmodel.JournalLockUi
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.SessionData
 import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.TimeZone
 import java.util.Locale
 
 private val FROZEN_COL_WIDTH = 148.dp
@@ -119,10 +125,24 @@ fun JournalScreen(
     onBatchGradeGroup: (List<StudentRecord>, String, String, Int, String) -> Unit,
     onExportJournal: suspend (asExcel: Boolean, groupName: String, monthKey: String, students: List<StudentRecord>) -> Result<File>,
     onOpenStudentDetail: (String) -> Unit,
-    onShowMessage: (String) -> Unit
+    onShowMessage: (String) -> Unit,
+    journalLock: JournalLockUi = JournalLockUi(),
+    onRefreshJournalLocks: () -> Unit = {},
+    onSetJournalDateUnlocked: (String, Boolean) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) { onRefreshJournalLocks() }
+    // Kun muzlatilgan: bugundan oldingi kun, admin ochmagan bo'lsa. Vaqt serverdan (Toshkent) olinadi.
+    val journalToday = journalLock.today.ifBlank { MainViewModel.todayDate() }
+    fun isFrozen(dateKey: String): Boolean = dateKey < journalToday && dateKey !in journalLock.unlocked
+    val freezeTimeText = if (journalLock.nextFreezeAt > 0L) {
+        SimpleDateFormat("dd.MM HH:mm", Locale.US).apply { timeZone = TimeZone.getTimeZone("Asia/Tashkent") }
+            .format(Date(journalLock.nextFreezeAt * 1000L))
+    } else {
+        "00:00"
+    }
 
     var selectedGroupId by remember { mutableStateOf<String?>(null) }
     var selectedMonth by remember { mutableStateOf(MainViewModel.currentMonthKey()) }
@@ -200,6 +220,50 @@ fun JournalScreen(
         contentPadding = PaddingValues(14.dp, 12.dp, 14.dp, 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // 0. Muzlatish holati banneri (admin uchun ochish/qayta muzlatish tugmasi)
+        item {
+            val activeFrozen = isFrozen(effectiveActiveDate)
+            val isPastDay = effectiveActiveDate < journalToday
+            CleanCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (activeFrozen) Icons.Default.Lock else Icons.Default.LockOpen,
+                            contentDescription = null,
+                            tint = if (activeFrozen) WarningAmber else SuccessGreen
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = when {
+                                    activeFrozen -> "$effectiveActiveDate kuni muzlatilgan"
+                                    isPastDay -> "$effectiveActiveDate kuni admin tomonidan ochilgan"
+                                    else -> "Bugungi kun ochiq"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Har kuni 00:00 da o'tgan kunlar muzlaydi (Toshkent vaqti). Keyingi muzlash: $freezeTimeText",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    if (journalLock.canUnlock && isPastDay) {
+                        OutlinedButton(
+                            onClick = { onSetJournalDateUnlocked(effectiveActiveDate, activeFrozen) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                        ) {
+                            Text(if (activeFrozen) "Kunni ochish" else "Qayta muzlatish")
+                        }
+                    }
+                }
+            }
+        }
+
         // 1. Controls Card (Month stepper, Group filter, Search, Batch Actions, Export)
         item {
             CleanCard(modifier = Modifier.fillMaxWidth()) {
@@ -579,7 +643,13 @@ fun JournalScreen(
                                                 .width(DATE_COL_WIDTH)
                                                 .height(CELL_HEIGHT)
                                                 .background(style.bgColor)
-                                                .clickable { editingCell = stu to d }
+                                                .clickable {
+                                                    if (isFrozen(d)) {
+                                                        onShowMessage("$d kuni muzlatilgan. O'zgartirish uchun markaz admini ochishi kerak.")
+                                                    } else {
+                                                        editingCell = stu to d
+                                                    }
+                                                }
                                                 .testTag("journal_cell_${stu.id}_$d")
                                                 .padding(4.dp),
                                             contentAlignment = Alignment.Center

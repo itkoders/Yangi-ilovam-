@@ -719,6 +719,7 @@ private fun AuthenticatedAppShell(
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val notificationSettings by viewModel.notificationSettings.collectAsStateWithLifecycle()
     val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+    val journalLock by viewModel.journalLock.collectAsStateWithLifecycle()
     val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
     val uiSuccessSoundEvent by viewModel.uiSuccessSoundEvent.collectAsStateWithLifecycle()
 
@@ -1328,6 +1329,9 @@ private fun AuthenticatedAppShell(
                                                     JournalScreen(
                                                         data = data,
                                                         onSaveJournalCell = viewModel::saveJournalCell,
+                                                        journalLock = journalLock,
+                                                        onRefreshJournalLocks = viewModel::refreshJournalLocks,
+                                                        onSetJournalDateUnlocked = viewModel::setJournalDateUnlocked,
                                                         onMarkGroupAllPresent = viewModel::markGroupAllPresent,
                                                         onBatchGradeGroup = viewModel::batchGradeGroupHomework,
                                                         onExportJournal = { asExcel, grpName, month, stus ->

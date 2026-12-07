@@ -97,6 +97,14 @@ const SCHEMA_STATEMENTS = [
     size_bytes BIGINT NOT NULL DEFAULT 0,
     uploaded_at_epoch BIGINT NOT NULL DEFAULT 0
   )`,
+  `CREATE TABLE IF NOT EXISTS journal_unlocks (
+    center_id TEXT NOT NULL,
+    date TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    unlocked_by TEXT NOT NULL DEFAULT '',
+    unlocked_at_epoch BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (center_id, date)
+  )`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'PRO'`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS max_students BIGINT NOT NULL DEFAULT 500`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS render_portal_url TEXT NOT NULL DEFAULT ''`,
@@ -525,6 +533,56 @@ app.use((req, res, next) => {
   if (req.path === PDF_UPLOAD_PATH) return express.json({ limit: '300mb' })(req, res, next);
   return express.json({ limit: '1mb' })(req, res, next);
 });
+// --- Baho jadvali muzlatilishi: o'tgan kunlar Toshkent vaqti bilan har kuni 00:00 da qulflanadi.
+// Faqat markaz admini (journal_unlocks) kunni ochib bera oladi. Qoida server tomonida majburiy.
+const JOURNAL_WRITE_PATHS = new Set([
+  '/api/center/attendance/save', '/api/center/attendance/bulk',
+  '/api/center/homework/save', '/api/center/homework/bulk', '/api/center/journal/save',
+]);
+function tashkentToday() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+// Toshkent 00:00 (UTC+5, DST yo'q) epoch soniyada: berilgan kundan keyingi kunning boshi.
+function tashkentNextMidnightEpoch(today) {
+  const [y, m, d] = today.split('-').map(Number);
+  return Math.floor((Date.UTC(y, m - 1, d + 1) - 5 * 3600 * 1000) / 1000);
+}
+async function frozenJournalDates(centerId, dates) {
+  const today = tashkentToday();
+  const past = [...new Set(dates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d < today))];
+  if (!past.length) return [];
+  const { rows } = await pool.query(
+    'SELECT date FROM journal_unlocks WHERE center_id = $1 AND date = ANY($2::text[])',
+    [centerId, past]
+  );
+  const open = new Set(rows.map((r) => r.date));
+  return past.filter((d) => !open.has(d));
+}
+app.use(async (req, res, next) => {
+  if (req.method !== 'POST' || !JOURNAL_WRITE_PATHS.has(req.path)) return next();
+  try {
+    const b = req.body || {};
+    let centerId = String(b.centerId || '').trim();
+    if (!centerId) {
+      const payload = verifyToken((req.headers.authorization || '').replace(/^Bearer /, '').trim());
+      centerId = payload && payload.centerId ? String(payload.centerId) : '';
+    }
+    const dates = [b.date, b.assignedDate].map((v) => String(v || '').trim()).filter(Boolean);
+    if (!centerId || !dates.length || !pool) return next();
+    await ensureSchema();
+    const frozen = await frozenJournalDates(centerId, dates);
+    if (frozen.length) {
+      return res.status(423).json({
+        error: `${frozen.join(', ')} kuni muzlatilgan. O'zgartirish uchun markaz admini uni ochishi kerak.`,
+        frozenDates: frozen,
+      });
+    }
+    next();
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/api/health', async (_req, res) => {
@@ -2850,6 +2908,55 @@ app.get('/api/center/dashboard', requireRole('ADMIN', 'TEACHER'), async (req, re
       notifications: notifRes.rows,
       globalAnnouncements: annRes.rows
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Baho jadvali holati: bugungi kun, keyingi muzlash vaqti, ochilgan kunlar
+app.get('/api/center/journal/unlocks', chatAuth, chatStaffOnly, async (req, res) => {
+  try {
+    await ensureSchema();
+    const today = tashkentToday();
+    const { rows } = await pool.query(
+      'SELECT date, reason, unlocked_by, unlocked_at_epoch FROM journal_unlocks WHERE center_id = $1 ORDER BY date DESC LIMIT 200',
+      [req.chatUser.centerId]
+    );
+    res.json({
+      today,
+      nextFreezeAt: tashkentNextMidnightEpoch(today),
+      canUnlock: req.chatUser.kind === 'ADMIN' || req.chatUser.kind === 'SUPER',
+      unlocks: rows,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Faqat markaz admini: o'tgan kunni ochadi yoki qayta muzlatadi
+app.post('/api/center/journal/unlock', chatAuth, async (req, res) => {
+  if (req.chatUser.kind !== 'ADMIN' && req.chatUser.kind !== 'SUPER') {
+    return res.status(403).json({ error: "Baho jadvalini faqat markaz admini ochishi mumkin." });
+  }
+  const date = sanitizeShort(req.body?.date, 20);
+  const unlock = req.body?.unlock !== false;
+  const reason = sanitizeShort(req.body?.reason, 200);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: "Sana noto'g'ri (YYYY-MM-DD)." });
+  try {
+    await ensureSchema();
+    const centerId = req.chatUser.centerId;
+    if (unlock) {
+      await pool.query(
+        `INSERT INTO journal_unlocks (center_id, date, reason, unlocked_by, unlocked_at_epoch)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (center_id, date) DO UPDATE SET reason = EXCLUDED.reason,
+           unlocked_by = EXCLUDED.unlocked_by, unlocked_at_epoch = EXCLUDED.unlocked_at_epoch`,
+        [centerId, date, reason, req.chatUser.name, nowEpoch()]
+      );
+    } else {
+      await pool.query('DELETE FROM journal_unlocks WHERE center_id = $1 AND date = $2', [centerId, date]);
+    }
+    res.json({ ok: true, date, unlocked: unlock });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

@@ -19,6 +19,7 @@ import com.example.data.remote.CenterRepository
 import com.example.data.remote.TelegramService
 import com.example.data.remote.TestPdfRepository
 import com.example.data.remote.TestGroupRepository
+import com.example.data.remote.JournalLockRepository
 import com.example.ui.screens.staffChatIdentity
 import com.example.domain.model.AdminFinanceSummary
 import com.example.domain.model.AssessmentTest
@@ -88,6 +89,15 @@ sealed interface UiState<out T> {
     data class Success<T>(val data: T) : UiState<T>
     data class Error(val message: String) : UiState<Nothing>
 }
+
+/** Baho jadvali muzlatilish holati (server'dan). */
+data class JournalLockUi(
+    val today: String = "",
+    val nextFreezeAt: Long = 0L,
+    val canUnlock: Boolean = false,
+    val unlocked: Set<String> = emptySet(),
+    val loaded: Boolean = false
+)
 
 data class SessionData(
     val profile: UserProfile,
@@ -373,9 +383,10 @@ class MainViewModel(
                     val isAdminCapable = effectiveCenter.ownerUid == currentUserId ||
                         currentUserId in effectiveCenter.adminUids ||
                         (profile.roleEnum() == UserRole.ADMIN && myTeacherRecord == null)
+                    // Markaz admini kodi bilan kirgan sessiya har doim admin bo'ladi (o'qituvchi rejimi emas)
                     val isAdmin = when (authSession.role) {
                         "TEACHER" -> false
-                        "ADMIN" -> isAdminCapable || effectiveCenter.ownerUid == currentUserId
+                        "ADMIN" -> true
                         else -> isAdminCapable
                     }
                     if (!isAdmin && myTeacherRecord != null && !myTeacherRecord.active) {
@@ -922,6 +933,41 @@ class MainViewModel(
                 .onFailure {
                     _snackbarMessage.value = it.localizedMessage ?: "Vazifani saqlashda xatolik"
                 }
+        }
+    }
+
+    private val _journalLock = MutableStateFlow(JournalLockUi())
+    val journalLock: StateFlow<JournalLockUi> = _journalLock.asStateFlow()
+
+    fun refreshJournalLocks() {
+        val data = (sessionState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            JournalLockRepository.fetch(staffChatIdentity(data))
+                .onSuccess { snap ->
+                    _journalLock.value = JournalLockUi(
+                        today = snap.today,
+                        nextFreezeAt = snap.nextFreezeAt,
+                        canUnlock = snap.canUnlock,
+                        unlocked = snap.unlocked,
+                        loaded = true
+                    )
+                }
+        }
+    }
+
+    fun setJournalDateUnlocked(date: String, unlock: Boolean) {
+        val data = (sessionState.value as? UiState.Success)?.data ?: return
+        if (!data.isAdmin) {
+            _snackbarMessage.value = "Baho jadvalini faqat markaz admini ochishi mumkin."
+            return
+        }
+        viewModelScope.launch {
+            JournalLockRepository.setUnlocked(staffChatIdentity(data), date, unlock)
+                .onSuccess {
+                    _snackbarMessage.value = if (unlock) "$date kuni ochildi." else "$date kuni qayta muzlatildi."
+                    refreshJournalLocks()
+                }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Jadvalni o'zgartirishda xatolik." }
         }
     }
 
