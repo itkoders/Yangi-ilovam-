@@ -34,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import com.example.data.remote.ChatIdentity
 import com.example.data.remote.TestBlockRepository
+import com.example.data.remote.TestPdfRepository
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -367,6 +368,7 @@ fun ParentPortalHostScreen(
                             studentName = snapshot.studentName,
                             isSubmitting = isSubmittingTest,
                             onCancel = { activePortalTest = null },
+                            portalKey = portalKey,
                             onLeftApp = {
                                 // Test vaqtida ilova fonga o'tdi: serverda blok yoziladi, o'quvchiga sabab ko'rsatiladi
                                 activePortalTest = null
@@ -1330,6 +1332,7 @@ private fun PortalOnlineTestRunner(
     isSubmitting: Boolean,
     onCancel: () -> Unit,
     onLeftApp: () -> Unit = {},
+    portalKey: String = "",
     onSubmit: (attemptKey: String, answers: List<String>) -> Unit
 ) {
     val questions = remember(test.id) { test.questions.sortedBy { it.index } }
@@ -1363,7 +1366,43 @@ private fun PortalOnlineTestRunner(
         }
     }
 
+    // Testga biriktirilgan savollar PDF'i (o'qituvchi yuklagan bo'lsa)
+    var pdfLoading by remember { mutableStateOf(false) }
+    var pdfOpen by remember { mutableStateOf<TestPdfRepository.StoredPdf?>(null) }
+    var pdfNotice by remember { mutableStateOf<String?>(null) }
+    val pdfScope = rememberCoroutineScope()
+    pdfOpen?.let { doc ->
+        TestPdfDialog(
+            dataBase64 = doc.dataBase64,
+            title = doc.fileName.ifBlank { "Savollar" },
+            onDismiss = { pdfOpen = null }
+        )
+    }
+    pdfNotice?.let { notice ->
+        AlertDialog(
+            onDismissRequest = { pdfNotice = null },
+            text = { Text(notice) },
+            confirmButton = { TextButton(onClick = { pdfNotice = null }) { Text("Tushunarli") } }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
+        OutlinedButton(
+            onClick = {
+                if (!pdfLoading) {
+                    pdfLoading = true
+                    pdfScope.launch {
+                        TestPdfRepository.fetch(portalKey, test.id)
+                            .onSuccess { pdfOpen = it }
+                            .onFailure { pdfNotice = it.localizedMessage ?: "PDF yuklab bo'lmadi." }
+                        pdfLoading = false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            Text(if (pdfLoading) "Yuklanmoqda..." else "Savollar PDF")
+        }
         Surface(
             color = PrimaryContainerBlue,
             contentColor = OnPrimaryContainerBlue,

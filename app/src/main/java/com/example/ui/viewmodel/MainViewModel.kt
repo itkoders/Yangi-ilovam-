@@ -17,6 +17,8 @@ import com.example.data.local.PreferencesStore
 import com.example.data.local.TelegramConfig
 import com.example.data.remote.CenterRepository
 import com.example.data.remote.TelegramService
+import com.example.data.remote.TestPdfRepository
+import com.example.ui.screens.staffChatIdentity
 import com.example.domain.model.AdminFinanceSummary
 import com.example.domain.model.AssessmentTest
 import com.example.domain.model.AttendanceRecord
@@ -1235,6 +1237,20 @@ class MainViewModel(
                     _snackbarMessage.value = "Test saqlandi (${questions.size} ta savol • $modeText • ${saved.durationMinutes} daq)."
                 }
                 .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Testni saqlashda xatolik" }
+        }
+    }
+
+    /** Testga PDF (savollar varaqi) biriktiradi yoki almashtiradi. */
+    fun attachTestPdf(test: AssessmentTest, fileName: String, dataBase64: String) {
+        val data = requireOnlineAndData() ?: return
+        if (!data.isAdmin && data.myTeacherRecord?.canManageTests == false) {
+            _snackbarMessage.value = "Testga fayl biriktirish huquqi cheklangan."
+            return
+        }
+        viewModelScope.launch {
+            TestPdfRepository.upload(staffChatIdentity(data), test.id, fileName, dataBase64)
+                .onSuccess { _snackbarMessage.value = "PDF testga biriktirildi: $fileName" }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "PDF yuklashda xatolik" }
         }
     }
 

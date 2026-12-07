@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.example.data.remote.TestPdfRepository
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
@@ -144,12 +148,27 @@ fun TestsScreen(
     onPrintOmrKeyPdf: suspend (AssessmentTest) -> Result<File> = { Result.failure(IllegalStateException("Mavjud emas")) },
     onPrintCustomBlankPdf: suspend (OmrBlankSheetConfig) -> Result<File> = { Result.failure(IllegalStateException("Mavjud emas")) },
     onDuplicateTest: (AssessmentTest) -> Unit = {},
+    onAttachTestPdf: (AssessmentTest, String, String) -> Unit = { _, _, _ -> },
     onDeleteTest: (String) -> Unit = {},
     onShowMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showCreateDialog by remember { mutableStateOf(false) }
+    // Test kartasidagi "PDF" tugmasi: fayl tanlanadi, so'ng testga yuklanadi
+    var pdfTargetTest by remember { mutableStateOf<AssessmentTest?>(null) }
+    val pdfContext = LocalContext.current
+    val pdfScope = rememberCoroutineScope()
+    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val target = pdfTargetTest
+        pdfTargetTest = null
+        if (uri != null && target != null) {
+            pdfScope.launch {
+                val picked = withContext(Dispatchers.IO) { TestPdfRepository.readPicked(pdfContext, uri) }
+                if (picked != null) onAttachTestPdf(target, picked.fileName, picked.dataBase64)
+            }
+        }
+    }
     var showCustomBlankDialog by remember { mutableStateOf(false) }
     var selectStudentTest by remember { mutableStateOf<AssessmentTest?>(null) }
     var printingTestId by remember { mutableStateOf<String?>(null) }
@@ -442,6 +461,17 @@ fun TestsScreen(
                                     icon = Icons.Default.Visibility,
                                     tone = ToolbarButtonTone.TONAL,
                                     onClick = { attemptsDialogTest = test }
+                                )
+                            }
+                            if (canManageTests) {
+                                ModernToolbarButton(
+                                    text = "PDF",
+                                    icon = Icons.Default.Description,
+                                    tone = ToolbarButtonTone.OUTLINED,
+                                    onClick = {
+                                        pdfTargetTest = test
+                                        pdfPicker.launch("application/pdf")
+                                    }
                                 )
                             }
                             if (canManageTests) {

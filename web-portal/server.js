@@ -89,6 +89,14 @@ const SCHEMA_STATEMENTS = [
     unblocked_by_name TEXT NOT NULL DEFAULT '',
     unblocked_at_epoch BIGINT NOT NULL DEFAULT 0
   )`,
+  `CREATE TABLE IF NOT EXISTS test_pdfs (
+    test_id TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    file_name TEXT NOT NULL DEFAULT '',
+    data_b64 TEXT NOT NULL,
+    size_bytes BIGINT NOT NULL DEFAULT 0,
+    uploaded_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'PRO'`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS max_students BIGINT NOT NULL DEFAULT 500`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS render_portal_url TEXT NOT NULL DEFAULT ''`,
@@ -510,7 +518,13 @@ function envSuperAdminCode() {
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '1mb' }));
+// Test PDF yuklash uchun hajm cheklovi yo'q (300 MB gacha, texnik tashkil etuvchi chegara).
+// Qolgan so'rovlar uchun oldingi 1 MB chegarasi saqlanadi.
+const PDF_UPLOAD_PATH = '/api/center/tests/pdf';
+app.use((req, res, next) => {
+  if (req.path === PDF_UPLOAD_PATH) return express.json({ limit: '300mb' })(req, res, next);
+  return express.json({ limit: '1mb' })(req, res, next);
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/api/health', async (_req, res) => {
@@ -1812,6 +1826,49 @@ async function resolveParent(req, res, next) {
   }
   return requireRole('PARENT')(req, res, next);
 }
+
+// ---------- Test PDF: o'qituvchi yuklaydi, o'quvchi testda ko'radi ----------
+// O'qituvchi/admin: testga PDF biriktiradi (base64). Test shu markazga tegishli bo'lishi shart.
+app.post(PDF_UPLOAD_PATH, chatAuth, chatStaffOnly, async (req, res) => {
+  try {
+    await ensureSchema();
+    const centerId = req.chatUser.centerId;
+    const testId = sanitizeShort(req.body?.testId, 64);
+    const fileName = sanitizeShort(req.body?.fileName, 160) || 'test.pdf';
+    const data = String(req.body?.dataBase64 || '');
+    if (!testId || !data) return res.status(400).json({ error: "PDF ma'lumoti to'liq emas." });
+    const t = (await pool.query('SELECT id FROM assessment_tests WHERE id = $1 AND center_id = $2 LIMIT 1', [testId, centerId])).rows[0];
+    if (!t) return res.status(404).json({ error: 'Test topilmadi.' });
+    const sizeBytes = Math.floor((data.length * 3) / 4);
+    await pool.query(
+      `INSERT INTO test_pdfs (test_id, center_id, file_name, data_b64, size_bytes, uploaded_at_epoch)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (test_id) DO UPDATE SET file_name = EXCLUDED.file_name, data_b64 = EXCLUDED.data_b64,
+         size_bytes = EXCLUDED.size_bytes, uploaded_at_epoch = EXCLUDED.uploaded_at_epoch`,
+      [testId, centerId, fileName, data, sizeBytes, nowEpoch()]
+    );
+    res.json({ ok: true, sizeBytes });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// O'quvchi: testning PDF'ini oladi (x-portal-key bilan, faqat o'z markazidagi test).
+app.get('/api/parent/test-pdf', resolveParent, async (req, res) => {
+  try {
+    await ensureSchema();
+    const { centerId } = req.auth;
+    const testId = sanitizeShort(req.query?.testId, 64);
+    const r = (await pool.query(
+      'SELECT file_name, data_b64 FROM test_pdfs WHERE test_id = $1 AND center_id = $2 LIMIT 1',
+      [testId, centerId]
+    )).rows[0];
+    if (!r) return res.status(404).json({ error: "Bu testda PDF yuklanmagan." });
+    res.json({ fileName: r.file_name, dataBase64: r.data_b64 });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 // ---------- Test bloklash: test vaqtida ilovadan chiqqan o'quvchi ----------
 const TEST_BLOCK_MESSAGE = "Siz testni topshirish vaqtida ilovadan chiqqansiz, shu sababli bu testdan bloklandingiz. Blokni faqat o'qituvchingiz ochishi mumkin.";
