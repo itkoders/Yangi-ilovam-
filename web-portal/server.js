@@ -78,6 +78,17 @@ const SCHEMA_STATEMENTS = [
     created_at_epoch BIGINT NOT NULL DEFAULT 0,
     PRIMARY KEY (center_id, thread_key)
   )`,
+  `CREATE TABLE IF NOT EXISTS test_blocks (
+    id TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    student_id TEXT NOT NULL,
+    test_id TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    blocked_at_epoch BIGINT NOT NULL DEFAULT 0,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    unblocked_by_name TEXT NOT NULL DEFAULT '',
+    unblocked_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'PRO'`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS max_students BIGINT NOT NULL DEFAULT 500`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS render_portal_url TEXT NOT NULL DEFAULT ''`,
@@ -1802,6 +1813,100 @@ async function resolveParent(req, res, next) {
   return requireRole('PARENT')(req, res, next);
 }
 
+// ---------- Test bloklash: test vaqtida ilovadan chiqqan o'quvchi ----------
+const TEST_BLOCK_MESSAGE = "Siz testni topshirish vaqtida ilovadan chiqqansiz, shu sababli bu testdan bloklandingiz. Blokni faqat o'qituvchingiz ochishi mumkin.";
+const TEST_LEFT_APP_REASON = "Test vaqtida ilovadan chiqildi (ilova fonga o'tdi).";
+
+async function activeTestBlock(centerId, studentId, testId) {
+  const r = await pool.query(
+    'SELECT id, reason, blocked_at_epoch FROM test_blocks WHERE center_id = $1 AND student_id = $2 AND test_id = $3 AND active = TRUE LIMIT 1',
+    [centerId, studentId, testId]
+  );
+  return r.rows[0] || null;
+}
+
+// O'quvchi testni boshlashdan oldin blok holatini so'raydi.
+app.get('/api/parent/test-block', resolveParent, async (req, res) => {
+  try {
+    await ensureSchema();
+    const { centerId, studentId } = req.auth;
+    const testId = sanitizeShort(req.query?.testId, 64);
+    const b = await activeTestBlock(centerId, studentId, testId);
+    res.json({ blocked: !!b, reason: b ? b.reason : '', message: b ? TEST_BLOCK_MESSAGE : '' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Test vaqtida ilova fonga o'tganda ilova shu so'rovni yuboradi: o'quvchi testdan bloklanadi.
+app.post('/api/parent/test-violation', resolveParent, async (req, res) => {
+  try {
+    await ensureSchema();
+    const { centerId, studentId } = req.auth;
+    const testId = sanitizeShort(req.body?.testId, 64);
+    if (!testId) return res.status(400).json({ error: "Test aniqlanmadi." });
+    const existing = await activeTestBlock(centerId, studentId, testId);
+    if (!existing) {
+      await pool.query(
+        `INSERT INTO test_blocks (id, center_id, student_id, test_id, reason, blocked_at_epoch, active)
+         VALUES ($1, $2, $3, $4, $5, $6, TRUE)`,
+        [crypto.randomUUID(), centerId, studentId, testId, TEST_LEFT_APP_REASON, nowEpoch()]
+      );
+    }
+    res.json({ blocked: true, reason: TEST_LEFT_APP_REASON, message: TEST_BLOCK_MESSAGE });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// O'qituvchi (va admin) bloklangan o'quvchilar ro'yxatini ko'radi, sababi bilan.
+app.get('/api/chat/test-blocks', chatAuth, chatStaffOnly, async (req, res) => {
+  try {
+    await ensureSchema();
+    const rows = (await pool.query(
+      `SELECT b.id, b.student_id, b.test_id, b.reason, b.blocked_at_epoch, s.full_name, t.title
+       FROM test_blocks b
+       LEFT JOIN students s ON s.id = b.student_id AND s.center_id = b.center_id
+       LEFT JOIN assessment_tests t ON t.id = b.test_id AND t.center_id = b.center_id
+       WHERE b.center_id = $1 AND b.active = TRUE
+       ORDER BY b.blocked_at_epoch DESC`,
+      [req.chatUser.centerId]
+    )).rows;
+    res.json({
+      blocks: rows.map((r) => ({
+        id: r.id,
+        studentId: r.student_id,
+        studentName: r.full_name || "O'quvchi",
+        testId: r.test_id,
+        testTitle: r.title || 'Test',
+        reason: r.reason,
+        blockedAtEpoch: Number(r.blocked_at_epoch || 0),
+      })),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Blokdan faqat o'qituvchi chiqaradi (admin emas).
+app.post('/api/chat/test-blocks/:id/unblock', chatAuth, async (req, res) => {
+  try {
+    if (req.chatUser.kind !== 'TEACHER') {
+      return res.status(403).json({ error: "Blokdan faqat o'qituvchi chiqaradi." });
+    }
+    await ensureSchema();
+    const r = await pool.query(
+      `UPDATE test_blocks SET active = FALSE, unblocked_by_name = $3, unblocked_at_epoch = $4
+       WHERE id = $1 AND center_id = $2 AND active = TRUE`,
+      [String(req.params.id || '').slice(0, 64), req.chatUser.centerId, req.chatUser.name, nowEpoch()]
+    );
+    if (!r.rowCount) return res.status(404).json({ error: "Blok topilmadi yoki allaqachon ochilgan." });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ---------- Chat: o'quvchi <-> o'qituvchi/admin (direct) va markaz xonasi (center) ----------
 const CHAT_MAX_LEN = 1000;
 
@@ -2864,6 +2969,9 @@ app.post('/api/parent/submit-test', resolveParent, async (req, res) => {
     if (!test) return res.status(404).json({ error: 'Test topilmadi.' });
     const stu = (await pool.query('SELECT * FROM students WHERE id = $1 AND center_id = $2 LIMIT 1', [studentId, centerId])).rows[0];
     if (!stu) return res.status(404).json({ error: "O'quvchi topilmadi." });
+    if (await activeTestBlock(centerId, studentId, testId)) {
+      return res.status(403).json({ error: TEST_BLOCK_MESSAGE, blocked: true });
+    }
 
     const nowCheck = nowEpoch();
     const mode = String(test.availability_mode || 'DOIMIY').toUpperCase();

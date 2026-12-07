@@ -76,6 +76,7 @@ import com.example.data.remote.ChatProfile
 import com.example.data.remote.PortalApi
 import com.example.data.remote.SuperChatUser
 import com.example.data.remote.ChatIdentity
+import com.example.data.remote.TestBlockRepository
 import com.example.data.remote.ChatLast
 import com.example.data.remote.ChatMessage
 import com.example.data.remote.ChatRepository
@@ -369,6 +370,7 @@ fun ChatHomeScreen(
     var open by remember { mutableStateOf<OpenThread?>(null) }
 
     BackHandler(enabled = open != null) { open = null }
+    var showBlocks by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxWidth().background(p.bg)) {
         val thread = open
@@ -377,7 +379,96 @@ fun ChatHomeScreen(
         } else {
             ChatThreadView(identity = identity, thread = thread, p = p, onBack = { open = null })
         }
+        // O'qituvchi/admin: test vaqtida blok bo'lgan o'quvchilar ro'yxati
+        if (isStaff && thread == null) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 16.dp, bottom = 16.dp)
+                    .clickable { showBlocks = true },
+                shape = RoundedCornerShape(50),
+                color = Color(0xFFE53935).copy(alpha = 0.12f),
+                contentColor = Color(0xFFE53935)
+            ) {
+                Text(
+                    text = "Bloklar",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
+        }
     }
+    if (showBlocks) {
+        TestBlocksDialog(
+            identity = identity,
+            canUnblock = identity.teacherUid.isNotBlank(),
+            onDismiss = { showBlocks = false }
+        )
+    }
+}
+
+/** Test vaqtida ilovadan chiqqan o'quvchilar: sababi bilan. Blokdan faqat o'qituvchi chiqaradi. */
+@Composable
+private fun TestBlocksDialog(identity: ChatIdentity, canUnblock: Boolean, onDismiss: () -> Unit) {
+    var items by remember { mutableStateOf<List<TestBlockRepository.TeacherBlockItem>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busyId by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun reload() {
+        scope.launch {
+            TestBlockRepository.fetchBlocks(identity)
+                .onSuccess { items = it; error = null }
+                .onFailure { error = it.localizedMessage ?: "Ro'yxatni yuklab bo'lmadi." }
+        }
+    }
+
+    LaunchedEffect(identity) { reload() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Bloklangan o'quvchilar") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val current = items
+                when {
+                    error != null -> Text(error.orEmpty(), color = Color(0xFFE53935))
+                    current == null -> Text("Yuklanmoqda...")
+                    current.isEmpty() -> Text("Hozircha bloklangan o'quvchi yo'q.")
+                    else -> current.forEach { b ->
+                        Column {
+                            Text(b.studentName, fontWeight = FontWeight.SemiBold)
+                            Text("Test: ${b.testTitle}", style = MaterialTheme.typography.bodySmall)
+                            Text("Sabab: ${b.reason}", style = MaterialTheme.typography.bodySmall)
+                            if (canUnblock) {
+                                TextButton(
+                                    enabled = busyId == null,
+                                    onClick = {
+                                        busyId = b.id
+                                        scope.launch {
+                                            TestBlockRepository.unblock(identity, b.id)
+                                                .onSuccess { reload() }
+                                                .onFailure { error = it.localizedMessage ?: "Blokdan ochib bo'lmadi." }
+                                            busyId = null
+                                        }
+                                    }
+                                ) { Text("Blokdan ochish") }
+                            }
+                        }
+                    }
+                }
+                if (!canUnblock) {
+                    Text(
+                        "Blokdan faqat o'qituvchi chiqaradi.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Yopish") } }
+    )
 }
 
 @Composable

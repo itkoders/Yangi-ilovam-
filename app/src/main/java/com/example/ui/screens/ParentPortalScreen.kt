@@ -33,6 +33,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import com.example.data.remote.ChatIdentity
+import com.example.data.remote.TestBlockRepository
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.AssignmentTurnedIn
@@ -213,6 +219,15 @@ fun ParentPortalHostScreen(
     val soundEngine = LocalSoundEngine.current
     val snackbarHostState = remember { SnackbarHostState() }
     var activePortalTest by remember { mutableStateOf<AssessmentTest?>(null) }
+    var testBlockNotice by remember { mutableStateOf<String?>(null) }
+    testBlockNotice?.let { notice ->
+        AlertDialog(
+            onDismissRequest = { testBlockNotice = null },
+            title = { Text("Test bloklandi") },
+            text = { Text(notice) },
+            confirmButton = { TextButton(onClick = { testBlockNotice = null }) { Text("Tushunarli") } }
+        )
+    }
     var reviewPair by remember { mutableStateOf<Pair<AssessmentTest, TestAttempt>?>(null) }
 
     if (activePortalTest != null) {
@@ -352,6 +367,17 @@ fun ParentPortalHostScreen(
                             studentName = snapshot.studentName,
                             isSubmitting = isSubmittingTest,
                             onCancel = { activePortalTest = null },
+                            onLeftApp = {
+                                // Test vaqtida ilova fonga o'tdi: serverda blok yoziladi, o'quvchiga sabab ko'rsatiladi
+                                activePortalTest = null
+                                scope.launch {
+                                    val st = TestBlockRepository.reportLeftApp(portalKey, runningTest.id).getOrNull()
+                                    val message = st?.message?.ifBlank { null }
+                                        ?: "Siz testni topshirish vaqtida ilovadan chiqqansiz, shu sababli bu testdan bloklandingiz."
+                                    val reason = st?.reason?.ifBlank { null } ?: "Test vaqtida ilovadan chiqildi."
+                                    testBlockNotice = "$message\n\nSabab: $reason"
+                                }
+                            },
                             onSubmit = { attemptKey, answers ->
                                 scope.launch {
                                     val res = onSubmitPortalTest(runningTest, answers, attemptKey)
@@ -380,7 +406,16 @@ fun ParentPortalHostScreen(
                             isLoadingTests = isLoadingTests,
                             testErrorMessage = testErrorMessage,
                             onRefreshTests = onRefreshTests,
-                            onStartPortalTest = { test -> activePortalTest = test },
+                            onStartPortalTest = { test ->
+                                scope.launch {
+                                    val st = TestBlockRepository.fetchStudentBlock(portalKey, test.id).getOrNull()
+                                    if (st != null && st.blocked) {
+                                        testBlockNotice = "${st.message}\n\nSabab: ${st.reason}"
+                                    } else {
+                                        activePortalTest = test
+                                    }
+                                }
+                            },
                             hasNotificationPermission = hasNotificationPermission,
                             portalLiveAlertsEnabled = portalLiveAlertsEnabled,
                             uiTapSoundsEnabled = uiTapSoundsEnabled,
@@ -1294,6 +1329,7 @@ private fun PortalOnlineTestRunner(
     studentName: String,
     isSubmitting: Boolean,
     onCancel: () -> Unit,
+    onLeftApp: () -> Unit = {},
     onSubmit: (attemptKey: String, answers: List<String>) -> Unit
 ) {
     val questions = remember(test.id) { test.questions.sortedBy { it.index } }
@@ -1303,6 +1339,17 @@ private fun PortalOnlineTestRunner(
     var submitted by remember { mutableStateOf(false) }
     var showConfirmUnanswered by remember { mutableStateOf(false) }
     var focusedQuestionIdx by remember { mutableIntStateOf(0) }
+
+    // Ilova fonga o'tsa (ON_STOP) va test hali topshirilmagan bo'lsa: bloklash
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnLeftApp by rememberUpdatedState(onLeftApp)
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && !submitted) currentOnLeftApp()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(test.id, submitted) {
         while (remainingSeconds > 0 && !submitted) {
