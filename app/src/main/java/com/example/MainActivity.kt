@@ -1313,7 +1313,11 @@ private fun AuthenticatedAppShell(
                                                             viewModel.buildTeacherInviteText(teacher, data.center.name)
                                                         },
                                                         onUpdateAdminCode = viewModel::updateAdminCode,
-                                                        onShowMessage = viewModel::showMessage
+                                                        onShowMessage = viewModel::showMessage,
+                                                        journalLock = journalLock,
+                                                        onRefreshJournalLocks = viewModel::refreshJournalLocks,
+                                                        onSetJournalDateUnlocked = viewModel::setJournalDateUnlocked,
+                                                        onDecideJournalRequest = viewModel::decideJournalRequest
                                                     )
                                                 }
                                                 composable(MenuDestination.GROUPS.route) {
