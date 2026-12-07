@@ -1677,7 +1677,9 @@ class MainViewModel(
         manual: Boolean,
         overrideGithubRepo: String = ""
     ) {
-        val repoToCheck = overrideGithubRepo.trim().ifBlank { center.githubUpdateRepo.trim() }
+        val repoToCheck = overrideGithubRepo.trim()
+            .ifBlank { center.githubUpdateRepo.trim() }
+            .ifBlank { AppUpdateChecker.DEFAULT_UPDATE_REPO }
         val centerUpdate = AppUpdateChecker.resolveCenterUpdate(
             center = center,
             currentCode = BuildConfig.VERSION_CODE,

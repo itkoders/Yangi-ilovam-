@@ -23,6 +23,9 @@ data class AppUpdateInfo(
 )
 
 object AppUpdateChecker {
+    /** Ilova relizlari joylashgan GitHub ombori; markazda boshqa ombor kiritilmagan bo'lsa shu ishlatiladi. */
+    const val DEFAULT_UPDATE_REPO = "itkoders/Yangi-ilovam-"
+
 
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
