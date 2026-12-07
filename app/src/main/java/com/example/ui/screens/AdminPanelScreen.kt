@@ -115,7 +115,6 @@ import com.example.ui.viewmodel.SessionData
 import java.util.Locale
 
 private enum class AdminSectionTab(val labelUz: String) {
-    TEACHERS("O'qituvchilar"),
     GROUPS_STUDENTS("Guruh & O'quvchi"),
     KPI_PAYROLL("Moliya & KPI"),
     CENTER_SECURITY("Markaz & Xavfsizlik")
@@ -163,23 +162,19 @@ fun AdminPanelScreen(
         return
     }
 
-    var selectedTab by remember { mutableStateOf(AdminSectionTab.TEACHERS) }
+    var selectedTab by remember { mutableStateOf(AdminSectionTab.GROUPS_STUDENTS) }
     var showEditorDialog by remember { mutableStateOf(false) }
     var editingTeacher by remember { mutableStateOf<TeacherRecord?>(null) }
     var deleteConfirmTeacher by remember { mutableStateOf<TeacherRecord?>(null) }
     var deleteConfirmGroup by remember { mutableStateOf<StudyGroup?>(null) }
     var deleteConfirmTest by remember { mutableStateOf<AssessmentTest?>(null) }
     var transferTargetStudent by remember { mutableStateOf<StudentRecord?>(null) }
-    var selectedFilterTeacherId by remember { mutableStateOf<String?>(null) }
     var broadcastTitle by remember { mutableStateOf("") }
     var broadcastMessage by remember { mutableStateOf("") }
     var newAdminCode by remember { mutableStateOf("") }
     var showAdminCode by remember { mutableStateOf(false) }
 
     var centerName by remember(data.center.name) { mutableStateOf(data.center.name) }
-    var testW by remember(data.center.testWeight) { mutableStateOf(data.center.testWeight.toString()) }
-    var attW by remember(data.center.attendanceWeight) { mutableStateOf(data.center.attendanceWeight.toString()) }
-    var hwW by remember(data.center.homeworkWeight) { mutableStateOf(data.center.homeworkWeight.toString()) }
     var parentPortal by remember(data.center.parentPortalEnabled) { mutableStateOf(data.center.parentPortalEnabled) }
 
     var githubUpdateRepo by remember(data.center.githubUpdateRepo) { mutableStateOf(data.center.githubUpdateRepo) }
@@ -204,21 +199,6 @@ fun AdminPanelScreen(
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        floatingActionButton = {
-            if (selectedTab == AdminSectionTab.TEACHERS) {
-                FloatingActionButton(
-                    onClick = {
-                        editingTeacher = null
-                        showEditorDialog = true
-                    },
-                    containerColor = PrimaryBlue,
-                    contentColor = Color.White,
-                    modifier = Modifier.testTag("admin_add_teacher_fab")
-                ) {
-                    Icon(Icons.Default.PersonAdd, contentDescription = "O'qituvchi qo'shish")
-                }
-            }
-        }
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -304,179 +284,8 @@ fun AdminPanelScreen(
             }
 
             when (selectedTab) {
-                AdminSectionTab.TEACHERS -> {
-                    item {
-                        CleanCard(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "O'qituvchilar va kirish kodlari",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "Har bir o'qituvchiga alohida login, kirish kodi, guruhlar va huquqlar bering.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                ModernToolbarButton(
-                                    text = "Qo'shish",
-                                    icon = Icons.Default.PersonAdd,
-                                    tone = ToolbarButtonTone.PRIMARY,
-                                    onClick = {
-                                        editingTeacher = null
-                                        showEditorDialog = true
-                                    },
-                                    modifier = Modifier.testTag("admin_add_teacher_btn")
-                                )
-                            }
-                        }
-                    }
-
-                    if (data.teachers.isEmpty()) {
-                        item {
-                            EmptyStateCard(
-                                title = "O'qituvchilar hali qo'shilmagan",
-                                subtitle = "\"Qo'shish\" tugmasini bosing — avtomatik login va kirish kodi yaratiladi. O'qituvchi kirish oynasida shu kod bilan o'z paneliga kiradi."
-                            )
-                        }
-                    } else {
-                        items(data.teachers, key = { it.id }) { teacher ->
-                            val assignedGroups = data.groups.filter {
-                                it.assignedTeacherId == teacher.id || it.id in teacher.assignedGroupIds
-                            }
-                            TeacherAdminCard(
-                                teacher = teacher,
-                                assignedGroups = assignedGroups,
-                                onCopyCreds = {
-                                    clipboardManager.setText(
-                                        AnnotatedString("Login: ${teacher.portalLogin}\nKirish kodi: ${teacher.portalCode}")
-                                    )
-                                    onShowMessage("Login va kirish kodi nusxalandi.")
-                                },
-                                onShareInvite = {
-                                    val text = onBuildInviteText(teacher)
-                                    val shared = sharePlainTextSafely(
-                                        context = context,
-                                        subject = "TA'LIM NAZORATI — O'qituvchi kirish kodi",
-                                        chooserTitle = "O'qituvchiga yuborish",
-                                        text = text
-                                    )
-                                    if (!shared) {
-                                        clipboardManager.setText(AnnotatedString(text))
-                                        onShowMessage("Matn nusxalandi — Telegram yoki SMS orqali yuborishingiz mumkin.")
-                                    }
-                                },
-                                onRegenerateCode = { onRegenerateTeacherCode(teacher) },
-                                onEdit = {
-                                    editingTeacher = teacher
-                                    showEditorDialog = true
-                                },
-                                onToggleActive = { active -> onToggleTeacherActive(teacher, active) },
-                                onDelete = { deleteConfirmTeacher = teacher }
-                            )
-                        }
-                    }
-                }
 
                 AdminSectionTab.GROUPS_STUDENTS -> {
-                    item {
-                        CleanCard(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = "O'qituvchilar bo'yicha guruh nazorati",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                FilterChip(
-                                    selected = selectedFilterTeacherId == null,
-                                    onClick = { selectedFilterTeacherId = null },
-                                    label = { Text("Barchasi (${data.groups.size})") }
-                                )
-                                data.teachers.forEach { t ->
-                                    FilterChip(
-                                        selected = selectedFilterTeacherId == t.id,
-                                        onClick = { selectedFilterTeacherId = t.id },
-                                        label = { Text(t.fullName) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    val filteredGroups = if (selectedFilterTeacherId == null) {
-                        data.groups
-                    } else {
-                        val target = data.teachers.firstOrNull { it.id == selectedFilterTeacherId }
-                        data.groups.filter { grp ->
-                            grp.assignedTeacherId == selectedFilterTeacherId ||
-                                (target != null && (grp.id in target.assignedGroupIds || (target.isClaimedByTeacher() && grp.teacherUid == target.teacherUid)))
-                        }
-                    }
-
-                    items(filteredGroups, key = { it.id }) { grp ->
-                        val grpStudents = data.studentAnalytics.filter { it.student.groupId == grp.id }
-                        val grpDebt = grpStudents.sumOf { it.currentMonthDebt }
-                        val grpAvg = if (grpStudents.isNotEmpty()) grpStudents.map { it.overallRatingScore }.average() else 0.0
-                        CleanCard(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(grp.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                    Text(
-                                        text = "Ustoz: ${grp.teacherName} • ${grp.subject}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    StatusPill(
-                                        text = "${grpStudents.size} o'quvchi",
-                                        containerColor = PrimaryContainerBlue,
-                                        contentColor = PrimaryBlue
-                                    )
-                                    ModernIconSquircleButton(
-                                        icon = Icons.Default.Delete,
-                                        contentDescription = "Guruhni o'chirish",
-                                        tint = ErrorRed,
-                                        onClick = { deleteConfirmGroup = grp },
-                                        modifier = Modifier.testTag("admin_delete_group_${grp.id}")
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "O'rtacha reyting: ${String.format(Locale.US, "%.1f ball", grpAvg)}",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                Text(
-                                    text = if (grpDebt > 0) "Qarz: ${formatSoum(grpDebt)}" else "Qarzdorlik yo'q",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (grpDebt > 0) ErrorRed else SuccessGreen
-                                )
-                            }
-                        }
-                    }
 
                     item {
                         CleanCard(modifier = Modifier.fillMaxWidth()) {
@@ -533,45 +342,6 @@ fun AdminPanelScreen(
                         }
                     }
 
-                    if (data.tests.isNotEmpty()) {
-                        item {
-                            CleanCard(modifier = Modifier.fillMaxWidth()) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Quiz, contentDescription = null, tint = PrimaryBlue)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = "Markaz testlari nazorati (${data.tests.size})",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                Spacer(Modifier.height(6.dp))
-                                data.tests.take(20).forEach { test ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(test.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                            Text(
-                                                text = "${test.subject} • ${test.questionCount} savol",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        ModernIconSquircleButton(
-                                            icon = Icons.Default.Delete,
-                                            contentDescription = "Testni o'chirish",
-                                            tint = ErrorRed,
-                                            onClick = { deleteConfirmTest = test },
-                                            modifier = Modifier.testTag("admin_delete_test_${test.id}")
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
 
                 AdminSectionTab.KPI_PAYROLL -> {
@@ -637,48 +407,12 @@ fun AdminPanelScreen(
                             }
                         }
                     }
-
-                    if (data.teacherKpis.isEmpty()) {
-                        item {
-                            EmptyStateCard(
-                                title = "KPI ma'lumotlari mavjud emas",
-                                subtitle = "Avval o'qituvchi qo'shing va unga guruhlarni biriktiring."
-                            )
-                        }
-                    } else {
-                        items(data.teacherKpis, key = { it.teacher.id }) { kpi ->
-                            TeacherKpiCard(
-                                kpi = kpi,
-                                onSharePayroll = {
-                                    val slipText = MainViewModel.buildTeacherPayrollText(data.center.name, monthKey, kpi)
-                                    val shared = sharePlainTextSafely(
-                                        context = context,
-                                        subject = "TA'LIM NAZORATI — Oylik hisobot varaqasi",
-                                        chooserTitle = "Oylik varaqasini ulashish",
-                                        text = slipText
-                                    )
-                                    if (!shared) {
-                                        clipboardManager.setText(AnnotatedString(slipText))
-                                        onShowMessage("Oylik varaqasi nusxalandi.")
-                                    }
-                                },
-                                onSendPayrollNotification = { onSendPayrollNotification(kpi) }
-                            )
-                        }
-                    }
                 }
 
                 AdminSectionTab.CENTER_SECURITY -> {
                     item {
                         CleanCard(modifier = Modifier.fillMaxWidth()) {
-                            Text("Markaz nomi va umumiy baholash tizimi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "Test %, Davomat % va Uy vazifasi % yig'indisi 100% bo'lishi shart.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(8.dp))
+                            Text("Markaz nomi va sozlamalari", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             OutlinedTextField(
                                 value = centerName,
                                 onValueChange = { centerName = it },
@@ -687,32 +421,6 @@ fun AdminPanelScreen(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(
-                                    value = testW,
-                                    onValueChange = { testW = it.filter { ch -> ch.isDigit() } },
-                                    label = { Text("Test %") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                OutlinedTextField(
-                                    value = attW,
-                                    onValueChange = { attW = it.filter { ch -> ch.isDigit() } },
-                                    label = { Text("Davomat %") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                OutlinedTextField(
-                                    value = hwW,
-                                    onValueChange = { hwW = it.filter { ch -> ch.isDigit() } },
-                                    label = { Text("Vazifa %") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
                             Spacer(Modifier.height(8.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -724,13 +432,13 @@ fun AdminPanelScreen(
                             }
                             Spacer(Modifier.height(10.dp))
                             ModernPrimaryButton(
-                                text = "Markaz va baholash sozlamalarini saqlash",
+                                text = "Markaz sozlamalarini saqlash",
                                 onClick = {
                                     onSaveWeights(
                                         centerName,
-                                        testW.toIntOrNull() ?: 50,
-                                        attW.toIntOrNull() ?: 25,
-                                        hwW.toIntOrNull() ?: 25,
+                                        data.center.testWeight,
+                                        data.center.attendanceWeight,
+                                        data.center.homeworkWeight,
                                         parentPortal
                                     )
                                 },
