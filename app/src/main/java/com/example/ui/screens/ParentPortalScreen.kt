@@ -713,8 +713,8 @@ fun ParentPortalContent(
 
         }
 
-        // 6. Selected Tab Content
-        when (legacyTab) {
+        // 6. Selected Tab Content (Chat tabida bu bo'lim chizilmaydi: chat va bildirishnomalar alohida)
+        if (selectedTab != 5) when (legacyTab) {
             0 -> {
                 item {
                     Row(
