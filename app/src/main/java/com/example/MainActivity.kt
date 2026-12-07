@@ -134,6 +134,7 @@ import com.example.ui.components.ModernSecondaryButton
 import com.example.ui.components.TalimTopBar
 import com.example.ui.components.WinterFrostBackdrop
 import com.example.ui.screens.AdminPanelScreen
+import com.example.ui.screens.CenterProfileScreen
 import com.example.ui.screens.AttendanceScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.DashboardScreen
@@ -173,6 +174,8 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
+const val CENTER_PROFILE_ROUTE = "tab_center_profile"
+
 enum class BottomTab(
     val route: String,
     val labelUz: String,
@@ -183,7 +186,11 @@ enum class BottomTab(
     RANKING("tab_ranking", "Reyting", Icons.Default.EmojiEvents),
     MESSAGES("tab_messages", "Xabarlar", Icons.Default.Notifications),
     CHAT("tab_chat", "Chat", Icons.AutoMirrored.Filled.Send),
-    REPORT("tab_report", "Hisobot", Icons.Default.Assessment)
+    REPORT("tab_report", "Hisobot", Icons.Default.Assessment);
+
+    /** Admin uchun "Profil" tabi markaz profilini ochadi. */
+    fun routeFor(isAdmin: Boolean): String =
+        if (this == PROFILE && isAdmin) CENTER_PROFILE_ROUTE else route
 }
 
 private fun BottomTab.navIconRes(): Int = when (this) {
@@ -817,7 +824,8 @@ private fun AuthenticatedAppShell(
         activeOnlineTest = null
         activePortalPreview = null
         activeStudentDetailId = null
-        navController.navigate(tab.route) {
+        val isAdminNow = (uiState as? UiState.Success)?.data?.isAdmin == true
+        navController.navigate(tab.routeFor(isAdminNow)) {
             popUpTo(navController.graph.findStartDestination().id) {
                 saveState = true
             }
@@ -839,7 +847,7 @@ private fun AuthenticatedAppShell(
         val sessionSuccessData = (uiState as? UiState.Success)?.data
         val isAdminRole = sessionSuccessData?.isAdmin == true
 
-        val isTopLevelTab = BottomTab.entries.any { it.route == currentRoute } &&
+        val isTopLevelTab = (BottomTab.entries.any { it.route == currentRoute } || currentRoute == CENTER_PROFILE_ROUTE) &&
             activeOnlineTest == null &&
             activePortalPreview == null &&
             (useRail || activeStudentDetailId == null)
@@ -849,6 +857,7 @@ private fun AuthenticatedAppShell(
             activePortalPreview != null -> "Ota-ona kabineti (ko'rib chiqish)"
             !useRail && activeStudentDetailId != null -> "O'quvchi shaxsiy profili"
             currentRoute == BottomTab.HOME.route -> "TA'LIM NAZORATI"
+            currentRoute == CENTER_PROFILE_ROUTE -> "Markaz profili"
             currentRoute == BottomTab.PROFILE.route -> "O'quvchilar va Profillar"
             currentRoute == BottomTab.RANKING.route -> "Umumiy Reyting"
             currentRoute == BottomTab.MESSAGES.route -> "Xabarlar"
@@ -892,7 +901,7 @@ private fun AuthenticatedAppShell(
                                 WinterNavItem(
                                     label = tab.labelUz,
                                     icon = tab.navIconRes(),
-                                    selected = currentRoute == tab.route,
+                                    selected = currentRoute == tab.routeFor(isAdminRole),
                                     badgeCount = if (tab == BottomTab.MESSAGES) unreadCount else 0,
                                     onClick = { navigateBottomTab(tab) }
                                 )
@@ -919,7 +928,7 @@ private fun AuthenticatedAppShell(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 BottomTab.entries.forEach { tab ->
-                                    val selected = currentRoute == tab.route
+                                    val selected = currentRoute == tab.routeFor(isAdminRole)
                                     NavigationRailItem(
                                         selected = selected,
                                         onClick = { navigateBottomTab(tab) },
@@ -1179,6 +1188,21 @@ private fun AuthenticatedAppShell(
                                                          onNavigateMenu = ::navigateToMenu,
                                                          onOpenStudent = { id -> activeStudentDetailId = id },
                                                          onShowMessage = viewModel::showMessage
+                                                     )
+                                                 }
+                                                 composable(CENTER_PROFILE_ROUTE) {
+                                                     CenterProfileScreen(
+                                                         data = data,
+                                                         onSaveCenter = { name, portal ->
+                                                             viewModel.updateSettingsWeights(
+                                                                 name,
+                                                                 data.center.testWeight.toInt(),
+                                                                 data.center.attendanceWeight.toInt(),
+                                                                 data.center.homeworkWeight.toInt(),
+                                                                 portal
+                                                             )
+                                                         },
+                                                         onSyncAllPortals = viewModel::syncAllStudentPortals
                                                      )
                                                  }
                                                  composable(BottomTab.PROFILE.route) {

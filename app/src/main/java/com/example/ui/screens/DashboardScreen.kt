@@ -755,7 +755,8 @@ fun DashboardScreen(
         // 8. Main Menu Sections (Bento Glass Grid)
         item {
             val items = if (data.isAdmin) {
-                MenuDestination.entries
+                // Admin uchun bosh sahifada faqat Admin paneli va Sozlamalar qoladi
+                listOf(MenuDestination.ADMIN_PANEL, MenuDestination.SETTINGS)
             } else {
                 MenuDestination.entries.filter { dest ->
                     dest != MenuDestination.ADMIN_PANEL &&
