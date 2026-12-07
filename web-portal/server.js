@@ -2107,7 +2107,8 @@ function chatRowToJson(r, user) {
   };
 }
 
-const CHAT_KINDS = new Set(['TEXT', 'GIFT', 'STICKER', 'VOICE']);
+const CHAT_KINDS = new Set(['TEXT', 'GIFT', 'STICKER', 'VOICE', 'IMAGE']);
+const CHAT_MAX_IMAGE_B64 = 900000; // ~675 KB rasm (siqilgan JPEG)
 const CHAT_MAX_VOICE_B64 = 600000; // ~450 KB audio
 const CHAT_MAX_STICKER_LEN = 40;
 
@@ -2182,6 +2183,9 @@ async function peerThreadsFor(u) {
     return { r, other: parts.find((x) => x !== me), includes: parts.includes(me) };
   }).filter((x) => x.includes && x.other);
   if (!mine.length) return [];
+  const blockedKeys = new Set((await pool.query(
+    "SELECT thread_key FROM chat_thread_blocks WHERE center_id = $1 AND thread_key LIKE 'peer:%'", [u.centerId]
+  )).rows.map((x) => x.thread_key));
   const ids = mine.map((x) => x.other);
   const people = new Map((await pool.query(
     'SELECT id, full_name, avatar FROM students WHERE center_id = $1 AND id = ANY($2::text[])', [u.centerId, ids]
@@ -2191,6 +2195,7 @@ async function peerThreadsFor(u) {
     studentId: other,
     title: people.get(other)?.full_name || "O'quvchi",
     avatar: people.get(other)?.avatar || '',
+    blocked: blockedKeys.has(r.key),
     last: {
       body: r.body,
       senderName: r.sender_name,
@@ -2260,7 +2265,7 @@ app.get('/api/chat/threads', chatAuth, async (req, res) => {
     const isTeacher = u.kind === 'TEACHER';
     if (isTeacher && !u.teacherUid) return res.json({ centerVerified, center: lastOf(centerRow), platform: lastOf(platformRow), direct: null, students: [] });
     const rows = (await pool.query(
-      `SELECT s.id, s.full_name, ${lastCols} FROM students s
+      `SELECT s.id, s.full_name, s.avatar, ${lastCols} FROM students s
        LEFT JOIN LATERAL (
          SELECT body, sender_kind, sender_id, sender_name, created_at_epoch FROM chat_messages
          WHERE center_id = s.center_id AND channel = 'direct' AND thread_student_id = s.id
@@ -2274,7 +2279,7 @@ app.get('/api/chat/threads', chatAuth, async (req, res) => {
       centerVerified,
       center: lastOf(centerRow), platform: lastOf(platformRow),
       direct: null,
-      students: rows.map((r) => ({ id: r.id, fullName: r.full_name, last: lastOf(r), blocked: blockedKeys.has(`direct:${r.id}`) })),
+      students: rows.map((r) => ({ id: r.id, fullName: r.full_name, avatar: r.avatar || '', last: lastOf(r), blocked: blockedKeys.has(`direct:${r.id}`) })),
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -2287,11 +2292,11 @@ app.post('/api/chat/block', chatAuth, async (req, res) => {
     await ensureSchema();
     const user = req.chatUser;
     const channel = String(req.body?.channel || '');
-    if (channel !== 'direct') return res.status(400).json({ error: "Faqat shaxsiy chatni bloklash mumkin." });
+    if (channel !== 'direct' && channel !== 'peer') return res.status(400).json({ error: "Faqat shaxsiy yoki sinfdosh chatini bloklash mumkin." });
     const access = await chatCheckAccess(user, channel, req.body?.studentId);
     if (!access.ok) return res.status(access.status).json({ error: access.error });
     const targetId = user.kind === 'PARENT' ? user.studentId : String(req.body.studentId || '');
-    const key = `direct:${targetId}`;
+    const key = channel === 'peer' ? access.threadKey : `direct:${targetId}`;
     if (req.body?.blocked === true) {
       await pool.query(
         `INSERT INTO chat_thread_blocks (center_id, thread_key, blocked_by_kind, blocked_by_name, created_at_epoch)
@@ -2326,6 +2331,10 @@ app.post('/api/chat/messages', chatAuth, async (req, res) => {
       media = String(req.body?.media || '');
       if (!media || media.length > CHAT_MAX_VOICE_B64) return res.status(400).json({ error: "Ovozli xabar juda uzun yoki bo'sh." });
       text = String(req.body?.body || '').slice(0, 60) || 'Ovozli xabar';
+    } else if (kind === 'IMAGE') {
+      media = String(req.body?.media || '');
+      if (!media || media.length > CHAT_MAX_IMAGE_B64) return res.status(400).json({ error: "Rasm bo'sh yoki juda katta." });
+      text = String(req.body?.body || '').slice(0, 60) || 'Rasm';
     } else if (kind === 'GIFT' || kind === 'STICKER') {
       text = String(req.body?.body || '').trim().slice(0, 60);
       media = String(req.body?.media || '').trim().slice(0, CHAT_MAX_STICKER_LEN);
@@ -2338,7 +2347,7 @@ app.post('/api/chat/messages', chatAuth, async (req, res) => {
     const threadId = channel === 'direct'
       ? (user.kind === 'PARENT' ? user.studentId : String(req.body.studentId || ''))
       : ((channel === 'platform' || channel === 'peer') ? access.threadKey : '');
-    const blockKey = channel === 'direct' ? `direct:${threadId}` : 'center';
+    const blockKey = channel === 'direct' ? `direct:${threadId}` : (channel === 'peer' ? access.threadKey : 'center');
     const blocked = (await pool.query(
       'SELECT blocked_by_name FROM chat_thread_blocks WHERE center_id = $1 AND thread_key = $2', [user.centerId, blockKey]
     )).rows[0];

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -318,7 +320,8 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
                 studentId = st.id,
                 primaryTag = "SHAXSIY",
                 primaryTagColor = TagPurple,
-                blocked = st.blocked
+                blocked = st.blocked,
+                avatar = st.avatar
             )
         )
     }
@@ -335,7 +338,8 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
                 primaryTagColor = PrimaryBlue,
                 iconRes = null,
                 verified = false,
-                avatar = peer.avatar
+                avatar = peer.avatar,
+                blocked = peer.blocked
             )
         )
     }
@@ -1101,6 +1105,18 @@ private fun ChatThreadView(
         else sendMedia("VOICE", "🎤 Ovozli xabar ${clip.label}", clip.base64)
     }
 
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                sending = true
+                val b64 = withContext(Dispatchers.IO) { encodeChatImage(context, uri) }
+                sending = false
+                if (b64 == null) error = "Rasmni yuborib bo'lmadi"
+                else sendMedia("IMAGE", "Rasm", b64)
+            }
+        }
+    }
+
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             recorder = VoiceRecorder.start(context)
@@ -1157,13 +1173,13 @@ private fun ChatThreadView(
                     VerifiedBadge()
                     Spacer(Modifier.width(6.dp))
                 }
-                if (isDirect) {
+                if (isDirect || thread.channel == ChatRepository.CHANNEL_PEER) {
                     PillTextButton(
                         text = if (blocked) "Blokdan chiqarish" else "Bloklash",
                         color = if (blocked) Color(0xFF16A34A) else Color(0xFFE53935)
                     ) {
                         scope.launch {
-                            ChatRepository.setBlocked(identity, thread.studentId, !blocked)
+                            ChatRepository.setBlocked(identity, thread.studentId, !blocked, thread.channel)
                                 .onSuccess {
                                     blocked = it
                                     error = null
@@ -1299,6 +1315,9 @@ private fun ChatThreadView(
                     } else {
                         IconButton(onClick = { showStickers = true }) {
                             Icon(Icons.Default.Favorite, contentDescription = "Sovg'a va stikerlar", tint = p.sub)
+                        }
+                        IconButton(onClick = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                            Text("🖼️", fontSize = 20.sp)
                         }
                         IconButton(onClick = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }) {
                             Icon(Icons.Default.Mic, contentDescription = "Ovozli xabar", tint = p.sub)
@@ -1478,8 +1497,10 @@ private fun Bubble(
                         }
                     }
                 }
-                if (msg.kind == "GIFT" || msg.kind == "STICKER" || msg.kind == "VOICE") {
-                    if (msg.kind == "VOICE") {
+                if (msg.kind == "GIFT" || msg.kind == "STICKER" || msg.kind == "VOICE" || msg.kind == "IMAGE") {
+                    if (msg.kind == "IMAGE") {
+                        ChatImageBody(msg)
+                    } else if (msg.kind == "VOICE") {
                         VoiceBody(msg, mine, p)
                     } else {
                         val st = stickerFor(msg.media)
@@ -1522,6 +1543,21 @@ private fun Bubble(
 }
 
 /** Ovozli xabar: ijro tugmasi va davomiylik. */
+@Composable
+private fun ChatImageBody(msg: ChatMessage) {
+    val bmp = remember(msg.id) { base64ToImage(msg.media) }
+    if (bmp != null) {
+        Image(
+            bitmap = bmp,
+            contentDescription = "Rasm",
+            contentScale = ContentScale.FillWidth,
+            modifier = Modifier.widthIn(max = 220.dp).clip(RoundedCornerShape(12.dp))
+        )
+    } else {
+        Text("Rasm yuklanmadi", style = MaterialTheme.typography.labelMedium)
+    }
+}
+
 @Composable
 private fun VoiceBody(msg: ChatMessage, mine: Boolean, p: ChatPalette) {
     val context = LocalContext.current

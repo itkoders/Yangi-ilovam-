@@ -1309,7 +1309,7 @@ fun ParentPortalContent(
             WinterNavItem("Bosh sahifa", R.drawable.nav_icon_home, selectedTab == 0, 0) { selectedTab = 0 },
             WinterNavItem("Testlar", R.drawable.nav_icon_trophy, selectedTab == 1, 0) { selectedTab = 1 },
             WinterNavItem("Natijalar", R.drawable.nav_icon_chart, selectedTab == 2, 0) { selectedTab = 2 },
-            WinterNavItem("To'lovlar", R.drawable.nav_icon_profile, selectedTab == 3, 0) { selectedTab = 3 },
+            WinterNavItem("To'lovlar", R.drawable.nav_icon_coins, selectedTab == 3, 0) { selectedTab = 3 },
             WinterNavItem("Xabarlar", R.drawable.nav_icon_bell, selectedTab == 4, alertEntries.size) { selectedTab = 4 },
             WinterNavItem("Chat", R.drawable.nav_icon_chat, selectedTab == 5, 0) { selectedTab = 5 }
         )

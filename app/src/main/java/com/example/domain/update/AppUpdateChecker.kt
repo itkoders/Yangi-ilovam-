@@ -109,6 +109,40 @@ object AppUpdateChecker {
         )
     }
 
+    /** GitHub API cheklovi bo'lganda: /releases/latest sahifasi yo'naltirgan tegni o'qiydi (API limitiga bog'liq emas). */
+    private fun checkViaReleasePage(slug: String, currentCode: Int, currentName: String): Result<AppUpdateInfo> {
+        val request = Request.Builder()
+            .url("https://github.com/$slug/releases/latest")
+            .header("User-Agent", "TalimNazorati-Android")
+            .build()
+        return try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return Result.failure(IllegalStateException("GitHub serveridan javob olinmadi (kod: ${response.code})."))
+                }
+                val tag = Regex("/releases/tag/([^/?#]+)").find(response.request.url.toString())?.groupValues?.get(1).orEmpty()
+                if (tag.isBlank()) return Result.failure(IllegalStateException("Oxirgi reliz topilmadi."))
+                val cleanTag = tag.removePrefix("v").removePrefix("V")
+                val isNewer = compareSemanticVersions(cleanTag, currentName) > 0
+                val apkUrl = "https://github.com/$slug/releases/download/$tag/talim-nazorati.apk"
+                Result.success(
+                    AppUpdateInfo(
+                        hasUpdate = isNewer && isSafeHttpsUrl(apkUrl),
+                        currentVersionCode = currentCode,
+                        currentVersionName = currentName,
+                        latestVersionCode = maxOf(estimateVersionCode(cleanTag), currentCode),
+                        latestVersionName = tag,
+                        downloadUrl = apkUrl,
+                        releaseNotes = if (isNewer) "GitHub Releases orqali yangi versiya chiqarildi." else "Sizda eng so'nggi versiya o'rnatilgan.",
+                        sourceLabel = "GitHub Releases ($slug)"
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(e.localizedMessage ?: "Yangilanishni tekshirishda xatolik."))
+        }
+    }
+
     suspend fun checkGithubLatestRelease(
         repoInput: String,
         currentCode: Int,
@@ -141,6 +175,10 @@ object AppUpdateChecker {
                             sourceLabel = "GitHub Releases"
                         )
                     )
+                }
+                // API cheklovi (403/429): reliz sahifasi orqali tekshiramiz
+                if (response.code == 403 || response.code == 429) {
+                    return@withContext checkViaReleasePage(slug, currentCode, currentName)
                 }
                 if (!response.isSuccessful) {
                     return@withContext Result.failure(

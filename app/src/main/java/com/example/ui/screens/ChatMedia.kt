@@ -148,3 +148,39 @@ class VoicePlayer {
         player = null
     }
 }
+
+/** Chatda yuboriladigan rasm hajmi chegarasi (base64 belgilarda). Serverdagi qiymat bilan bir xil. */
+const val CHAT_MAX_IMAGE_B64 = 900_000
+
+/** Galereyadan tanlangan rasmni kichraytirib, JPEG base64 ko'rinishida qaytaradi. */
+fun encodeChatImage(context: Context, uri: Uri): String? {
+    return try {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val maxSide = maxOf(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
+        var sample = 1
+        while (maxSide / sample > 1600) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        var bmp: android.graphics.Bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
+        val scale = 900f / maxOf(bmp.width, bmp.height).coerceAtLeast(1)
+        if (scale < 1f) {
+            bmp = android.graphics.Bitmap.createScaledBitmap(
+                bmp,
+                (bmp.width * scale).toInt().coerceAtLeast(1),
+                (bmp.height * scale).toInt().coerceAtLeast(1),
+                true
+            )
+        }
+        for (quality in intArrayOf(80, 65, 50, 35)) {
+            val out = java.io.ByteArrayOutputStream()
+            bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out)
+            val b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+            if (b64.length <= CHAT_MAX_IMAGE_B64) return b64
+        }
+        null
+    } catch (e: Exception) {
+        null
+    }
+}
+

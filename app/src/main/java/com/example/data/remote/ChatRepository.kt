@@ -50,7 +50,7 @@ data class ChatLast(
 )
 
 /** Ro'yxatdagi bitta o'quvchi qatori. */
-data class ChatStudentRow(val id: String, val fullName: String, val last: ChatLast?, val blocked: Boolean = false)
+data class ChatStudentRow(val id: String, val fullName: String, val last: ChatLast?, val blocked: Boolean = false, val avatar: String = "")
 
 /** Chatlar ro'yxatining to'liq ma'lumoti. */
 data class ChatThreads(
@@ -64,7 +64,7 @@ data class ChatThreads(
 )
 
 /** O'quvchi-sinfdosh suhbati (ro'yxat uchun). */
-data class ChatPeer(val key: String, val studentId: String, val title: String, val last: ChatLast?, val avatar: String = "")
+data class ChatPeer(val key: String, val studentId: String, val title: String, val last: ChatLast?, val avatar: String = "", val blocked: Boolean = false)
 
 /**
  * Kim yozayotgani. Ota-ona: portal kaliti. Admin: admin kaliti (accessKey).
@@ -218,7 +218,8 @@ object ChatRepository {
                         id = o.optString("id"),
                         fullName = o.optString("fullName"),
                         last = o.optJSONObject("last").toLast(),
-                        blocked = o.optBoolean("blocked", false)
+                        blocked = o.optBoolean("blocked", false),
+                        avatar = o.optString("avatar")
                     )
                 },
                 centerVerified = reply.optBoolean("centerVerified", false),
@@ -232,7 +233,8 @@ object ChatRepository {
                             studentId = o.optString("studentId"),
                             title = o.optString("title"),
                             last = o.optJSONObject("last").toLast(),
-                            avatar = o.optString("avatar")
+                            avatar = o.optString("avatar"),
+                            blocked = o.optBoolean("blocked", false)
                         )
                     }
                 }
@@ -261,8 +263,13 @@ object ChatRepository {
     }
 
     /** Shaxsiy chatni bloklash yoki blokdan chiqarish. Qaytaradi: hozirgi holat (blokda bo'lsa true). */
-    suspend fun setBlocked(identity: ChatIdentity, studentId: String, blocked: Boolean): Result<Boolean> = try {
-        val body = JSONObject().put("channel", CHANNEL_DIRECT).put("blocked", blocked)
+    suspend fun setBlocked(
+        identity: ChatIdentity,
+        studentId: String,
+        blocked: Boolean,
+        channel: String = CHANNEL_DIRECT
+    ): Result<Boolean> = try {
+        val body = JSONObject().put("channel", channel).put("blocked", blocked)
         if (studentId.isNotBlank()) body.put("studentId", studentId)
         val reply = PortalApi.postWithHeaders("/api/chat/block", identity.headers(), body)
         Result.success(reply.optBoolean("blocked", false))
