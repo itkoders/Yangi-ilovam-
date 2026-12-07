@@ -143,7 +143,7 @@ fun TestsScreen(
     data: SessionData,
     lastAttempt: TestAttempt?,
     onClearLastAttempt: () -> Unit,
-    onCreateTest: (String, String, String, Int, List<TestQuestion>, String, Long, Long) -> Unit,
+    onCreateTest: (String, String, String, Int, List<TestQuestion>, String, Long, Long, TestPdfRepository.PickedPdf?) -> Unit,
     onImportFromFile: (Uri, String, (List<TestQuestion>) -> Unit) -> Unit,
     onStartOnlineTest: (AssessmentTest, StudentRecord) -> Unit,
     onOpenOmrScanner: (AssessmentTest) -> Unit,
@@ -554,8 +554,8 @@ fun TestsScreen(
             onDismiss = { showCreateDialog = false },
             onImportFromFile = onImportFromFile,
             onShowMessage = onShowMessage,
-            onSave = { title, subj, groupId, dur, questions, mode, startEpoch, endEpoch ->
-                onCreateTest(title, subj, groupId, dur, questions, mode, startEpoch, endEpoch)
+            onSave = { title, subj, groupId, dur, questions, mode, startEpoch, endEpoch, pdf ->
+                onCreateTest(title, subj, groupId, dur, questions, mode, startEpoch, endEpoch, pdf)
                 showCreateDialog = false
             }
         )
@@ -770,7 +770,7 @@ private fun CreateTestDialog(
     onDismiss: () -> Unit,
     onImportFromFile: (Uri, String, (List<TestQuestion>) -> Unit) -> Unit,
     onShowMessage: (String) -> Unit,
-    onSave: (String, String, String, Int, List<TestQuestion>, String, Long, Long) -> Unit
+    onSave: (String, String, String, Int, List<TestQuestion>, String, Long, Long, TestPdfRepository.PickedPdf?) -> Unit
 ) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
@@ -778,6 +778,23 @@ private fun CreateTestDialog(
     var subject by remember { mutableStateOf("") }
     var durationStr by remember { mutableStateOf("30") }
     var availabilityMode by remember { mutableStateOf(TestAvailabilityMode.DOIMIY) }
+    // Savollar varag'i (PDF): test saqlangach testga yuklanadi, o'quvchi testda ko'radi
+    var pickedPdf by remember { mutableStateOf<TestPdfRepository.PickedPdf?>(null) }
+    var pdfReadError by remember { mutableStateOf("") }
+    val pdfPickScope = rememberCoroutineScope()
+    val createPdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            pdfPickScope.launch {
+                val picked = withContext(Dispatchers.IO) { TestPdfRepository.readPicked(context, uri) }
+                if (picked != null) {
+                    pickedPdf = picked
+                    pdfReadError = ""
+                } else {
+                    pdfReadError = "PDF faylni o'qib bo'lmadi."
+                }
+            }
+        }
+    }
     val todayDateStr = remember {
         SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     }
@@ -1052,6 +1069,22 @@ private fun CreateTestDialog(
                         onClick = { filePicker.launch(arrayOf("*/*")) },
                         modifier = Modifier.fillMaxWidth().testTag("import_test_file_button")
                     )
+
+                    ModernSecondaryButton(
+                        text = pickedPdf?.let { "Savollar PDF: ${it.fileName} (almashtirish)" } ?: "Savollar PDF biriktirish",
+                        icon = Icons.Default.Description,
+                        tonal = pickedPdf == null,
+                        onClick = { createPdfPicker.launch("application/pdf") },
+                        modifier = Modifier.fillMaxWidth().testTag("create_test_pdf_button")
+                    )
+                    if (pickedPdf != null) {
+                        TextButton(onClick = { pickedPdf = null }, modifier = Modifier.fillMaxWidth()) {
+                            Text("PDF biriktirishni bekor qilish")
+                        }
+                    }
+                    if (pdfReadError.isNotBlank()) {
+                        Text(pdfReadError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
 
                     TextButton(
                         onClick = {
@@ -1384,7 +1417,8 @@ private fun CreateTestDialog(
                                         finalQuestions,
                                         TestAvailabilityMode.CHEGARALANGAN.name,
                                         startEpoch,
-                                        endEpoch
+                                        endEpoch,
+                                        pickedPdf
                                     )
                                 }
                             } else {
@@ -1396,7 +1430,8 @@ private fun CreateTestDialog(
                                     finalQuestions,
                                     TestAvailabilityMode.DOIMIY.name,
                                     0L,
-                                    0L
+                                    0L,
+                                    pickedPdf
                                 )
                             }
                         }

@@ -1282,7 +1282,8 @@ class MainViewModel(
         questions: List<TestQuestion>,
         availabilityMode: String = TestAvailabilityMode.DOIMIY.name,
         windowStartEpoch: Long = 0L,
-        windowEndEpoch: Long = 0L
+        windowEndEpoch: Long = 0L,
+        questionPdf: TestPdfRepository.PickedPdf? = null
     ) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin && data.myTeacherRecord?.canManageTests == false) {
@@ -1315,6 +1316,10 @@ class MainViewModel(
                 .onSuccess { saved ->
                     val modeText = if (saved.isTimeLimited()) "Vaqtli: ${saved.formatWindowRangeUz()}" else "Doimiy"
                     _snackbarMessage.value = "Test saqlandi (${questions.size} ta savol • $modeText • ${saved.durationMinutes} daq)."
+                    if (questionPdf != null) {
+                        TestPdfRepository.upload(staffChatIdentity(data), saved.id, questionPdf.fileName, questionPdf.dataBase64)
+                            .onFailure { _snackbarMessage.value = "Test saqlandi, lekin PDF yuklanmadi: ${it.localizedMessage ?: "xatolik"}" }
+                    }
                 }
                 .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Testni saqlashda xatolik" }
         }
