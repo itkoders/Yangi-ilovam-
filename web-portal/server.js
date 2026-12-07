@@ -551,8 +551,9 @@ app.use(cors());
 // Test PDF yuklash uchun hajm cheklovi yo'q (300 MB gacha, texnik tashkil etuvchi chegara).
 // Qolgan so'rovlar uchun oldingi 1 MB chegarasi saqlanadi.
 const PDF_UPLOAD_PATH = '/api/center/tests/pdf';
+const PDF_MAX_BYTES = 10 * 1024 * 1024;
 app.use((req, res, next) => {
-  if (req.path === PDF_UPLOAD_PATH) return express.json({ limit: '300mb' })(req, res, next);
+  if (req.path === PDF_UPLOAD_PATH) return express.json({ limit: '16mb' })(req, res, next);
   return express.json({ limit: '1mb' })(req, res, next);
 });
 // --- Baho jadvali muzlatilishi: o'tgan kunlar Toshkent vaqti bilan har kuni 00:00 da qulflanadi.
@@ -603,6 +604,42 @@ app.use(async (req, res, next) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+// --- Javob keshi (Neon trafigini kamaytirish) ---
+// Bir xil GET so'rovlar qisqa muddat xotiradan beriladi. Har qanday muvaffaqiyatli yozuv keshni tozalaydi.
+const RESPONSE_CACHE_TTL_MS = 15000;
+const RESPONSE_CACHE_MAX = 300;
+const RESPONSE_CACHE_SKIP = /test-pdf|test-pdf-meta|\/api\/super-admin|\/api\/announcements/;
+const responseCache = new Map();
+app.use((req, res, next) => {
+  if (req.method !== 'GET' || !req.path.startsWith('/api/') || RESPONSE_CACHE_SKIP.test(req.path)) return next();
+  const key = [
+    req.originalUrl,
+    req.headers.authorization || '',
+    req.headers['x-portal-key'] || '',
+    req.headers['x-access-key'] || '',
+    req.headers['x-center-id'] || '',
+    req.headers['x-teacher-uid'] || '',
+  ].join('|');
+  const hit = responseCache.get(key);
+  if (hit && Date.now() - hit.at < RESPONSE_CACHE_TTL_MS) return res.json(hit.body);
+  const originalJson = res.json.bind(res);
+  res.json = (body) => {
+    if (res.statusCode === 200) {
+      if (responseCache.size >= RESPONSE_CACHE_MAX) responseCache.clear();
+      responseCache.set(key, { at: Date.now(), body });
+    }
+    return originalJson(body);
+  };
+  next();
+});
+app.use((req, res, next) => {
+  if (req.method === 'GET') return next();
+  res.on('finish', () => {
+    if (res.statusCode < 400) responseCache.clear();
+  });
+  next();
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
@@ -1954,6 +1991,9 @@ app.post(PDF_UPLOAD_PATH, chatAuth, chatStaffOnly, async (req, res) => {
     const t = (await pool.query('SELECT id FROM assessment_tests WHERE id = $1 AND center_id = $2 LIMIT 1', [testId, centerId])).rows[0];
     if (!t) return res.status(404).json({ error: 'Test topilmadi.' });
     const sizeBytes = Math.floor((data.length * 3) / 4);
+    if (sizeBytes > PDF_MAX_BYTES) {
+      return res.status(413).json({ error: "PDF hajmi 10 MB dan oshmasligi kerak." });
+    }
     await pool.query(
       `INSERT INTO test_pdfs (test_id, center_id, file_name, data_b64, size_bytes, uploaded_at_epoch)
        VALUES ($1, $2, $3, $4, $5, $6)
@@ -1968,6 +2008,23 @@ app.post(PDF_UPLOAD_PATH, chatAuth, chatStaffOnly, async (req, res) => {
 });
 
 // O'quvchi: testning PDF'ini oladi (x-portal-key bilan, faqat o'z markazidagi test).
+// Yengil meta: PDF versiyasi (yuklangan vaqt). Ilova o'zida saqlagan nusxani qayta yuklamaydi.
+app.get('/api/parent/test-pdf-meta', resolveParent, async (req, res) => {
+  try {
+    await ensureSchema();
+    const { centerId } = req.auth;
+    const testId = sanitizeShort(req.query?.testId, 64);
+    const r = (await pool.query(
+      'SELECT file_name, uploaded_at_epoch, size_bytes FROM test_pdfs WHERE test_id = $1 AND center_id = $2 LIMIT 1',
+      [testId, centerId]
+    )).rows[0];
+    if (!r) return res.status(404).json({ error: "Bu testda PDF yuklanmagan." });
+    res.json({ fileName: r.file_name, uploadedAt: Number(r.uploaded_at_epoch), sizeBytes: Number(r.size_bytes) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/parent/test-pdf', resolveParent, async (req, res) => {
   try {
     await ensureSchema();

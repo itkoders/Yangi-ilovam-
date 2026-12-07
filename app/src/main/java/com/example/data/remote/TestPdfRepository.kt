@@ -4,12 +4,16 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Base64
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 import java.net.URLEncoder
 
 /** Testga biriktirilgan PDF (savollar varaqi). Yuklash o'qituvchida, ko'rish o'quvchida. */
 object TestPdfRepository {
+
+    /** Savollar PDF'i uchun yuqori chegara: Neon bepul limitini tejash uchun. */
+    const val MAX_PDF_BYTES = 10L * 1024L * 1024L
 
     data class PickedPdf(val fileName: String, val dataBase64: String, val sizeBytes: Long)
 
@@ -22,7 +26,7 @@ object TestPdfRepository {
             if (c.moveToFirst()) c.getString(0) else null
         }.orEmpty().ifBlank { "test.pdf" }
         val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
-        if (bytes.isEmpty()) return null
+        if (bytes.isEmpty() || bytes.size > MAX_PDF_BYTES) return null
         return PickedPdf(
             fileName = name,
             dataBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP),
@@ -47,11 +51,29 @@ object TestPdfRepository {
         Result.failure(e)
     }
 
-    /** O'quvchi: testning PDF'ini oladi. PDF bo'lmasa xato qaytaradi. */
-    suspend fun fetch(portalKey: String, testId: String): Result<StoredPdf> = try {
+    /**
+     * O'quvchi: testning PDF'ini oladi. Avval yengil meta so'raladi; agar bu versiya qurilmada
+     * saqlangan bo'lsa, tarmoqdan qayta yuklanmaydi (Neon trafigi tejaladi).
+     */
+    suspend fun fetch(context: Context, portalKey: String, testId: String): Result<StoredPdf> = try {
         val query = URLEncoder.encode(testId, "UTF-8")
+        val meta = PortalApi.getWithKey("/api/parent/test-pdf-meta?testId=$query", "x-portal-key", portalKey)
+        val uploadedAt = meta.optLong("uploadedAt")
+        val fileName = meta.optString("fileName", "test.pdf")
+        val dir = File(context.cacheDir, "test_pdfs").apply { mkdirs() }
+        val cached = File(dir, "${testId.filter { it.isLetterOrDigit() }}_$uploadedAt.pdf")
+        if (cached.exists() && cached.length() > 0L) {
+            val bytes = cached.readBytes()
+            return Result.success(StoredPdf(fileName, Base64.encodeToString(bytes, Base64.NO_WRAP)))
+        }
         val j = PortalApi.getWithKey("/api/parent/test-pdf?testId=$query", "x-portal-key", portalKey)
-        Result.success(StoredPdf(fileName = j.optString("fileName"), dataBase64 = j.optString("dataBase64")))
+        val b64 = j.optString("dataBase64")
+        val bytes = Base64.decode(b64, Base64.DEFAULT)
+        // Eski versiyalarni o'chiramiz, faqat eng so'nggisi qoladi
+        dir.listFiles { f -> f.name.startsWith("${testId.filter { it.isLetterOrDigit() }}_") }
+            ?.forEach { it.delete() }
+        cached.writeBytes(bytes)
+        Result.success(StoredPdf(fileName = j.optString("fileName", fileName), dataBase64 = b64))
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

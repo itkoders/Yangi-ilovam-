@@ -1371,6 +1371,7 @@ private fun PortalOnlineTestRunner(
     var pdfOpen by remember { mutableStateOf<TestPdfRepository.StoredPdf?>(null) }
     var pdfNotice by remember { mutableStateOf<String?>(null) }
     val pdfScope = rememberCoroutineScope()
+    val context = LocalContext.current
     pdfOpen?.let { doc ->
         TestPdfDialog(
             dataBase64 = doc.dataBase64,
@@ -1392,7 +1393,7 @@ private fun PortalOnlineTestRunner(
                 if (!pdfLoading) {
                     pdfLoading = true
                     pdfScope.launch {
-                        TestPdfRepository.fetch(portalKey, test.id)
+                        TestPdfRepository.fetch(context, portalKey, test.id)
                             .onSuccess { pdfOpen = it }
                             .onFailure { pdfNotice = it.localizedMessage ?: "PDF yuklab bo'lmadi." }
                         pdfLoading = false

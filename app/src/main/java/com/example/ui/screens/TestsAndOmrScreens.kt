@@ -790,7 +790,7 @@ private fun CreateTestDialog(
                     pickedPdf = picked
                     pdfReadError = ""
                 } else {
-                    pdfReadError = "PDF faylni o'qib bo'lmadi."
+                    pdfReadError = "PDF o'qib bo'lmadi yoki hajmi 10 MB dan katta."
                 }
             }
         }
