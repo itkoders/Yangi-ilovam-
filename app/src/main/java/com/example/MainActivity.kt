@@ -1332,6 +1332,8 @@ private fun AuthenticatedAppShell(
                                                         journalLock = journalLock,
                                                         onRefreshJournalLocks = viewModel::refreshJournalLocks,
                                                         onSetJournalDateUnlocked = viewModel::setJournalDateUnlocked,
+                                                        onRequestJournalUnlock = viewModel::requestJournalUnlock,
+                                                        onDecideJournalRequest = viewModel::decideJournalRequest,
                                                         onMarkGroupAllPresent = viewModel::markGroupAllPresent,
                                                         onBatchGradeGroup = viewModel::batchGradeGroupHomework,
                                                         onExportJournal = { asExcel, grpName, month, stus ->

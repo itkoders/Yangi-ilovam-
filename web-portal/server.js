@@ -105,6 +105,28 @@ const SCHEMA_STATEMENTS = [
     unlocked_at_epoch BIGINT NOT NULL DEFAULT 0,
     PRIMARY KEY (center_id, date)
   )`,
+  `ALTER TABLE journal_unlocks ADD COLUMN IF NOT EXISTS expires_at_epoch BIGINT NOT NULL DEFAULT 0`,
+  `CREATE TABLE IF NOT EXISTS journal_unlock_requests (
+    id TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    date TEXT NOT NULL,
+    teacher_uid TEXT NOT NULL DEFAULT '',
+    teacher_name TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'PENDING',
+    created_at_epoch BIGINT NOT NULL DEFAULT 0,
+    decided_by TEXT NOT NULL DEFAULT '',
+    decided_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS journal_unlock_log (
+    id BIGSERIAL PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    date TEXT NOT NULL,
+    action TEXT NOT NULL,
+    actor_name TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'PRO'`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS max_students BIGINT NOT NULL DEFAULT 500`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS render_portal_url TEXT NOT NULL DEFAULT ''`,
@@ -552,8 +574,8 @@ async function frozenJournalDates(centerId, dates) {
   const past = [...new Set(dates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d < today))];
   if (!past.length) return [];
   const { rows } = await pool.query(
-    'SELECT date FROM journal_unlocks WHERE center_id = $1 AND date = ANY($2::text[])',
-    [centerId, past]
+    'SELECT date FROM journal_unlocks WHERE center_id = $1 AND date = ANY($2::text[]) AND expires_at_epoch > $3',
+    [centerId, past, nowEpoch()]
   );
   const open = new Set(rows.map((r) => r.date));
   return past.filter((d) => !open.has(d));
@@ -2913,27 +2935,56 @@ app.get('/api/center/dashboard', requireRole('ADMIN', 'TEACHER'), async (req, re
   }
 });
 
-// Baho jadvali holati: bugungi kun, keyingi muzlash vaqti, ochilgan kunlar
+// Ochilish muddati: admin ochgan kun 24 soatdan keyin avtomatik qayta muzlaydi
+const JOURNAL_UNLOCK_SECONDS = 24 * 3600;
+
+async function journalLog(centerId, date, action, actorName, reason) {
+  await pool.query(
+    'INSERT INTO journal_unlock_log (center_id, date, action, actor_name, reason, at_epoch) VALUES ($1,$2,$3,$4,$5,$6)',
+    [centerId, date, action, actorName || '', reason || '', nowEpoch()]
+  );
+}
+
+// Baho jadvali holati: bugungi kun, keyingi muzlash, ochilgan kunlar, so'rovlar va tarix
 app.get('/api/center/journal/unlocks', chatAuth, chatStaffOnly, async (req, res) => {
   try {
     await ensureSchema();
+    const centerId = req.chatUser.centerId;
+    const isAdmin = req.chatUser.kind === 'ADMIN' || req.chatUser.kind === 'SUPER';
     const today = tashkentToday();
-    const { rows } = await pool.query(
-      'SELECT date, reason, unlocked_by, unlocked_at_epoch FROM journal_unlocks WHERE center_id = $1 ORDER BY date DESC LIMIT 200',
-      [req.chatUser.centerId]
-    );
+    const now = nowEpoch();
+    const [unlockRes, reqRes, histRes] = await Promise.all([
+      pool.query(
+        'SELECT date, reason, unlocked_by, expires_at_epoch FROM journal_unlocks WHERE center_id = $1 AND expires_at_epoch > $2 ORDER BY date DESC LIMIT 200',
+        [centerId, now]
+      ),
+      isAdmin
+        ? pool.query(
+            "SELECT * FROM journal_unlock_requests WHERE center_id = $1 AND status = 'PENDING' ORDER BY created_at_epoch DESC LIMIT 100",
+            [centerId]
+          )
+        : pool.query(
+            'SELECT * FROM journal_unlock_requests WHERE center_id = $1 AND teacher_uid = $2 ORDER BY created_at_epoch DESC LIMIT 10',
+            [centerId, req.chatUser.teacherUid]
+          ),
+      isAdmin
+        ? pool.query('SELECT * FROM journal_unlock_log WHERE center_id = $1 ORDER BY at_epoch DESC LIMIT 40', [centerId])
+        : Promise.resolve({ rows: [] }),
+    ]);
     res.json({
       today,
       nextFreezeAt: tashkentNextMidnightEpoch(today),
-      canUnlock: req.chatUser.kind === 'ADMIN' || req.chatUser.kind === 'SUPER',
-      unlocks: rows,
+      canUnlock: isAdmin,
+      unlocks: unlockRes.rows,
+      requests: reqRes.rows,
+      history: histRes.rows,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Faqat markaz admini: o'tgan kunni ochadi yoki qayta muzlatadi
+// Admin: kunni ochadi (24 soatga) yoki qayta muzlatadi. Sabab ixtiyoriy, tarixga yoziladi.
 app.post('/api/center/journal/unlock', chatAuth, async (req, res) => {
   if (req.chatUser.kind !== 'ADMIN' && req.chatUser.kind !== 'SUPER') {
     return res.status(403).json({ error: "Baho jadvalini faqat markaz admini ochishi mumkin." });
@@ -2945,18 +2996,90 @@ app.post('/api/center/journal/unlock', chatAuth, async (req, res) => {
   try {
     await ensureSchema();
     const centerId = req.chatUser.centerId;
+    const actor = req.chatUser.name;
     if (unlock) {
       await pool.query(
-        `INSERT INTO journal_unlocks (center_id, date, reason, unlocked_by, unlocked_at_epoch)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO journal_unlocks (center_id, date, reason, unlocked_by, unlocked_at_epoch, expires_at_epoch)
+         VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT (center_id, date) DO UPDATE SET reason = EXCLUDED.reason,
-           unlocked_by = EXCLUDED.unlocked_by, unlocked_at_epoch = EXCLUDED.unlocked_at_epoch`,
-        [centerId, date, reason, req.chatUser.name, nowEpoch()]
+           unlocked_by = EXCLUDED.unlocked_by, unlocked_at_epoch = EXCLUDED.unlocked_at_epoch,
+           expires_at_epoch = EXCLUDED.expires_at_epoch`,
+        [centerId, date, reason, actor, nowEpoch(), nowEpoch() + JOURNAL_UNLOCK_SECONDS]
       );
+      await journalLog(centerId, date, 'OCHILDI', actor, reason);
     } else {
       await pool.query('DELETE FROM journal_unlocks WHERE center_id = $1 AND date = $2', [centerId, date]);
+      await journalLog(centerId, date, 'QAYTA_MUZLATILDI', actor, reason);
     }
     res.json({ ok: true, date, unlocked: unlock });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// O'qituvchi: muzlatilgan kunni ochishni so'raydi (admin tasdiqlaydi)
+app.post('/api/center/journal/unlock-request', chatAuth, chatStaffOnly, async (req, res) => {
+  if (req.chatUser.kind !== 'TEACHER') {
+    return res.status(403).json({ error: "Bu amal faqat o'qituvchi uchun." });
+  }
+  const date = sanitizeShort(req.body?.date, 20);
+  const reason = sanitizeShort(req.body?.reason, 200);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: "Sana noto'g'ri (YYYY-MM-DD)." });
+  if (!reason) return res.status(400).json({ error: "So'rov uchun sabab yozing." });
+  try {
+    await ensureSchema();
+    const centerId = req.chatUser.centerId;
+    const frozen = await frozenJournalDates(centerId, [date]);
+    if (!frozen.length) return res.status(400).json({ error: "Bu kun muzlatilmagan." });
+    const id = `${centerId}_${date}_${req.chatUser.teacherUid}`.slice(0, 200);
+    await pool.query(
+      `INSERT INTO journal_unlock_requests (id, center_id, date, teacher_uid, teacher_name, reason, status, created_at_epoch)
+       VALUES ($1,$2,$3,$4,$5,$6,'PENDING',$7)
+       ON CONFLICT (id) DO UPDATE SET reason = EXCLUDED.reason, status = 'PENDING',
+         teacher_name = EXCLUDED.teacher_name, created_at_epoch = EXCLUDED.created_at_epoch`,
+      [id, centerId, date, req.chatUser.teacherUid, req.chatUser.name, reason, nowEpoch()]
+    );
+    await journalLog(centerId, date, "SO'RALDI", req.chatUser.name, reason);
+    res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Admin: o'qituvchi so'rovini tasdiqlaydi (kun 24 soatga ochiladi) yoki rad etadi
+app.post('/api/center/journal/unlock-request/decide', chatAuth, async (req, res) => {
+  if (req.chatUser.kind !== 'ADMIN' && req.chatUser.kind !== 'SUPER') {
+    return res.status(403).json({ error: "Faqat markaz admini qaror qabul qiladi." });
+  }
+  const id = sanitizeShort(req.body?.id, 200);
+  const approve = req.body?.approve === true;
+  if (!id) return res.status(400).json({ error: "So'rov ID kerak." });
+  try {
+    await ensureSchema();
+    const centerId = req.chatUser.centerId;
+    const actor = req.chatUser.name;
+    const r = (await pool.query(
+      "SELECT * FROM journal_unlock_requests WHERE id = $1 AND center_id = $2 AND status = 'PENDING' LIMIT 1",
+      [id, centerId]
+    )).rows[0];
+    if (!r) return res.status(404).json({ error: "So'rov topilmadi yoki allaqachon hal qilingan." });
+    const now = nowEpoch();
+    await pool.query(
+      'UPDATE journal_unlock_requests SET status = $1, decided_by = $2, decided_at_epoch = $3 WHERE id = $4',
+      [approve ? 'APPROVED' : 'REJECTED', actor, now, id]
+    );
+    if (approve) {
+      await pool.query(
+        `INSERT INTO journal_unlocks (center_id, date, reason, unlocked_by, unlocked_at_epoch, expires_at_epoch)
+         VALUES ($1,$2,$3,$4,$5,$6)
+         ON CONFLICT (center_id, date) DO UPDATE SET reason = EXCLUDED.reason,
+           unlocked_by = EXCLUDED.unlocked_by, unlocked_at_epoch = EXCLUDED.unlocked_at_epoch,
+           expires_at_epoch = EXCLUDED.expires_at_epoch`,
+        [centerId, r.date, r.reason, actor, now, now + JOURNAL_UNLOCK_SECONDS]
+      );
+    }
+    await journalLog(centerId, r.date, approve ? "SO'ROV_TASDIQLANDI" : "SO'ROV_RAD_ETILDI", actor, r.teacher_name);
+    res.json({ ok: true, approved: approve });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

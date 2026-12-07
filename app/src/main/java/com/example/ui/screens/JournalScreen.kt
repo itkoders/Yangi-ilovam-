@@ -92,6 +92,7 @@ import com.example.ui.theme.WarningAmber
 import com.example.ui.theme.WarningContainer
 import com.example.ui.theme.adaptiveSuccessColor
 import com.example.ui.viewmodel.JournalLockUi
+import com.example.data.remote.JournalLockRepository
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.SessionData
 import kotlinx.coroutines.launch
@@ -128,12 +129,17 @@ fun JournalScreen(
     onShowMessage: (String) -> Unit,
     journalLock: JournalLockUi = JournalLockUi(),
     onRefreshJournalLocks: () -> Unit = {},
-    onSetJournalDateUnlocked: (String, Boolean) -> Unit = { _, _ -> }
+    onSetJournalDateUnlocked: (String, Boolean, String) -> Unit = { _, _, _ -> },
+    onRequestJournalUnlock: (String, String) -> Unit = { _, _ -> },
+    onDecideJournalRequest: (String, Boolean) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) { onRefreshJournalLocks() }
+    var journalReasonMode by remember { mutableStateOf<String?>(null) }
+    var showJournalRequests by remember { mutableStateOf(false) }
+    var showJournalHistory by remember { mutableStateOf(false) }
     // Kun muzlatilgan: bugundan oldingi kun, admin ochmagan bo'lsa. Vaqt serverdan (Toshkent) olinadi.
     val journalToday = journalLock.today.ifBlank { MainViewModel.todayDate() }
     fun isFrozen(dateKey: String): Boolean = dateKey < journalToday && dateKey !in journalLock.unlocked
@@ -213,6 +219,36 @@ fun JournalScreen(
 
     val hScroll = rememberScrollState()
 
+    journalReasonMode?.let { mode ->
+        val isRequest = mode == "REQUEST"
+        JournalReasonDialog(
+            title = if (isRequest) "Ochishni so'rash" else "Kunni 24 soatga ochish",
+            description = if (isRequest) {
+                "$effectiveActiveDate kunini nega ochish kerak? Admin so'rovni ko'rib chiqadi."
+            } else {
+                "$effectiveActiveDate kuni 24 soatga ochiladi, keyin avtomatik qayta muzlaydi. Sabab ixtiyoriy."
+            },
+            confirmText = if (isRequest) "Yuborish" else "Ochish",
+            requireReason = isRequest,
+            onConfirm = { reason ->
+                journalReasonMode = null
+                if (isRequest) onRequestJournalUnlock(effectiveActiveDate, reason)
+                else onSetJournalDateUnlocked(effectiveActiveDate, true, reason)
+            },
+            onDismiss = { journalReasonMode = null }
+        )
+    }
+    if (showJournalRequests) {
+        JournalRequestsDialog(
+            requests = journalLock.requests.filter { it.status == "PENDING" },
+            onDecide = { id, approve -> onDecideJournalRequest(id, approve) },
+            onDismiss = { showJournalRequests = false }
+        )
+    }
+    if (showJournalHistory) {
+        JournalHistoryDialog(history = journalLock.history, onDismiss = { showJournalHistory = false })
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -252,12 +288,39 @@ fun JournalScreen(
                             )
                         }
                     }
-                    if (journalLock.canUnlock && isPastDay) {
-                        OutlinedButton(
-                            onClick = { onSetJournalDateUnlocked(effectiveActiveDate, activeFrozen) },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
-                        ) {
-                            Text(if (activeFrozen) "Kunni ochish" else "Qayta muzlatish")
+                    val pendingRequests = journalLock.requests.filter { it.status == "PENDING" }
+                    val myPendingHere = pendingRequests.firstOrNull { it.date == effectiveActiveDate }
+                    if (isPastDay) {
+                        if (journalLock.canUnlock) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (activeFrozen) journalReasonMode = "UNLOCK"
+                                    else onSetJournalDateUnlocked(effectiveActiveDate, false, "")
+                                },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                            ) {
+                                Text(if (activeFrozen) "Kunni 24 soatga ochish" else "Qayta muzlatish")
+                            }
+                        } else if (activeFrozen) {
+                            OutlinedButton(
+                                onClick = { journalReasonMode = "REQUEST" },
+                                enabled = myPendingHere == null,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                            ) {
+                                Text(if (myPendingHere == null) "Ochishni so'rash" else "So'rov adminga yuborilgan")
+                            }
+                        }
+                    }
+                    if (journalLock.canUnlock) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            if (pendingRequests.isNotEmpty()) {
+                                OutlinedButton(onClick = { showJournalRequests = true }, modifier = Modifier.weight(1f)) {
+                                    Text("So'rovlar (${pendingRequests.size})")
+                                }
+                            }
+                            OutlinedButton(onClick = { showJournalHistory = true }, modifier = Modifier.weight(1f)) {
+                                Text("Tarix")
+                            }
                         }
                     }
                 }
@@ -1176,4 +1239,114 @@ private fun shortUzWeekday(yyyyMmDd: String): String {
     } catch (_: Exception) {
         ""
     }
+}
+
+
+@Composable
+private fun JournalReasonDialog(
+    title: String,
+    description: String,
+    confirmText: String,
+    requireReason: Boolean,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var reason by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(description, style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    value = reason,
+                    onValueChange = { reason = it.take(200) },
+                    label = { Text(if (requireReason) "Sabab (majburiy)" else "Sabab (ixtiyoriy)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(reason.trim()) },
+                enabled = !requireReason || reason.isNotBlank()
+            ) { Text(confirmText, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Bekor qilish") } }
+    )
+}
+
+@Composable
+private fun JournalRequestsDialog(
+    requests: List<JournalLockRepository.UnlockRequest>,
+    onDecide: (String, Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Ochish so'rovlari") },
+        text = {
+            if (requests.isEmpty()) {
+                Text("Kutilayotgan so'rov yo'q.")
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    requests.forEach { r ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("${r.date} • ${r.teacherName}", fontWeight = FontWeight.Bold)
+                            Text(r.reason, style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { onDecide(r.id, true) }) { Text("Tasdiqlash") }
+                                TextButton(onClick = { onDecide(r.id, false) }) { Text("Rad etish") }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Yopish") } }
+    )
+}
+
+@Composable
+private fun JournalHistoryDialog(
+    history: List<JournalLockRepository.HistoryEntry>,
+    onDismiss: () -> Unit
+) {
+    val fmt = remember {
+        SimpleDateFormat("dd.MM HH:mm", Locale.US).apply { timeZone = TimeZone.getTimeZone("Asia/Tashkent") }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Muzlatish tarixi") },
+        text = {
+            if (history.isEmpty()) {
+                Text("Hali amallar yo'q.")
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    history.forEach { h ->
+                        val action = when (h.action) {
+                            "OCHILDI" -> "ochdi"
+                            "QAYTA_MUZLATILDI" -> "qayta muzlatdi"
+                            "SO'RALDI" -> "ochishni so'radi"
+                            "SO'ROV_TASDIQLANDI" -> "so'rovni tasdiqladi"
+                            "SO'ROV_RAD_ETILDI" -> "so'rovni rad etdi"
+                            else -> h.action
+                        }
+                        Column {
+                            Text(
+                                "${fmt.format(Date(h.atEpoch * 1000L))} • ${h.actor} $action (${h.date})",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            if (h.reason.isNotBlank()) {
+                                Text(h.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Yopish") } }
+    )
 }

@@ -96,6 +96,8 @@ data class JournalLockUi(
     val nextFreezeAt: Long = 0L,
     val canUnlock: Boolean = false,
     val unlocked: Set<String> = emptySet(),
+    val requests: List<JournalLockRepository.UnlockRequest> = emptyList(),
+    val history: List<JournalLockRepository.HistoryEntry> = emptyList(),
     val loaded: Boolean = false
 )
 
@@ -949,25 +951,56 @@ class MainViewModel(
                         nextFreezeAt = snap.nextFreezeAt,
                         canUnlock = snap.canUnlock,
                         unlocked = snap.unlocked,
+                        requests = snap.requests,
+                        history = snap.history,
                         loaded = true
                     )
                 }
         }
     }
 
-    fun setJournalDateUnlocked(date: String, unlock: Boolean) {
+    fun setJournalDateUnlocked(date: String, unlock: Boolean, reason: String = "") {
         val data = (sessionState.value as? UiState.Success)?.data ?: return
         if (!data.isAdmin) {
             _snackbarMessage.value = "Baho jadvalini faqat markaz admini ochishi mumkin."
             return
         }
         viewModelScope.launch {
-            JournalLockRepository.setUnlocked(staffChatIdentity(data), date, unlock)
+            JournalLockRepository.setUnlocked(staffChatIdentity(data), date, unlock, reason)
                 .onSuccess {
-                    _snackbarMessage.value = if (unlock) "$date kuni ochildi." else "$date kuni qayta muzlatildi."
+                    _snackbarMessage.value = if (unlock) "$date kuni 24 soatga ochildi." else "$date kuni qayta muzlatildi."
                     refreshJournalLocks()
                 }
                 .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Jadvalni o'zgartirishda xatolik." }
+        }
+    }
+
+    fun requestJournalUnlock(date: String, reason: String) {
+        val data = (sessionState.value as? UiState.Success)?.data ?: return
+        if (data.isAdmin) {
+            _snackbarMessage.value = "Admin o'zi bevosita ochishi mumkin."
+            return
+        }
+        viewModelScope.launch {
+            JournalLockRepository.requestUnlock(staffChatIdentity(data), date, reason)
+                .onSuccess {
+                    _snackbarMessage.value = "$date kuni ochish so'rovi adminga yuborildi."
+                    refreshJournalLocks()
+                }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "So'rov yuborishda xatolik." }
+        }
+    }
+
+    fun decideJournalRequest(requestId: String, approve: Boolean) {
+        val data = (sessionState.value as? UiState.Success)?.data ?: return
+        if (!data.isAdmin) return
+        viewModelScope.launch {
+            JournalLockRepository.decideRequest(staffChatIdentity(data), requestId, approve)
+                .onSuccess {
+                    _snackbarMessage.value = if (approve) "So'rov tasdiqlandi, kun 24 soatga ochildi." else "So'rov rad etildi."
+                    refreshJournalLocks()
+                }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Qarorni saqlashda xatolik." }
         }
     }
 
