@@ -198,7 +198,7 @@ fun DashboardScreen(
                     list.forEach { t ->
                         Text(
                             text = if (t.isFree) "• ${t.name}: ${t.maxStudents} tagacha o'quvchi" else
-                                "• ${t.name}: ${formatSoum(t.priceUzs)} • ${t.maxStudents} o'quvchi • ${t.durationDays} kun",
+                                "• ${t.name}: ${formatSoum(t.priceUzs.toDouble())} • ${t.maxStudents} o'quvchi • ${t.durationDays} kun",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
