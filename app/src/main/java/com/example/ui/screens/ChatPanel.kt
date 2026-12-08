@@ -113,7 +113,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
-private const val THREAD_POLL_MS = 4000L
+private const val THREAD_POLL_MS = 2000L
 private const val LIST_POLL_MS = 6000L
 private const val DAY_MS = 86_400_000L
 
@@ -343,7 +343,8 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
                 primaryTag = "SHAXSIY",
                 primaryTagColor = TagPurple,
                 blocked = st.blocked,
-                avatar = st.avatar
+                avatar = st.avatar,
+                verified = st.verified
             )
         )
     }
@@ -359,13 +360,20 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
                 primaryTag = "SHAXSIY",
                 primaryTagColor = PrimaryBlue,
                 iconRes = null,
-                verified = false,
+                verified = peer.verified,
                 avatar = peer.avatar,
                 blocked = peer.blocked
             )
         )
     }
     return rows.sortedByDescending { it.last?.atEpoch ?: 0L }
+}
+
+/** Xabarlarni id bo'yicha birlashtiradi va vaqt bo'yicha tartiblaydi. */
+private fun mergeChatMessages(old: List<ChatMessage>, incoming: List<ChatMessage>): List<ChatMessage> {
+    val byId = LinkedHashMap<String, ChatMessage>()
+    (old + incoming).forEach { byId[it.id] = it }
+    return byId.values.sortedBy { it.createdAtEpoch }
 }
 
 private fun isUnread(row: ListRow): Boolean {
@@ -1094,9 +1102,15 @@ private fun ChatThreadView(
         while (true) {
             // Yangi yuboruvchi chiqsa, uning profilini (rasm, belgi) bir marta so'raymiz.
             val missing = messages.any { "${it.senderKind}:${it.senderId}" !in profiles }
-            ChatRepository.fetchThreadMessages(identity, thread.channel, thread.studentId, withProfiles = profiles.isEmpty() || missing)
+            // Faqat oxirgi ko'rilgan xabardan keyingilarini so'raymiz (tezroq, kam trafik).
+            val since = messages.filter { !it.id.startsWith("tmp_") }.maxOfOrNull { it.createdAtEpoch } ?: 0L
+            ChatRepository.fetchThreadMessages(
+                identity, thread.channel, thread.studentId,
+                withProfiles = profiles.isEmpty() || missing,
+                sinceEpoch = since
+            )
                 .onSuccess { (list, map) ->
-                    messages = list
+                    if (list.isNotEmpty()) messages = mergeChatMessages(messages, list)
                     if (map.isNotEmpty()) profiles = profiles + map
                     error = null
                     ChatSeenState.markSeen(thread.key)
@@ -1111,18 +1125,29 @@ private fun ChatThreadView(
     }
 
     fun send() {
-        val text = draft
+        val text = draft.trim()
+        if (text.isEmpty()) return
+        // Tezkor yuborish: xabar darhol ko'rinadi, server javobi kelganda almashtiriladi.
+        val tempId = "tmp_${System.nanoTime()}"
+        val temp = ChatMessage(
+            id = tempId, channel = thread.channel, studentId = thread.studentId,
+            senderKind = "", senderName = "", body = text,
+            createdAtEpoch = System.currentTimeMillis(), mine = true
+        )
+        messages = messages + temp
+        draft = ""
+        error = null
         scope.launch {
-            sending = true
             ChatRepository.send(identity, thread.channel, thread.studentId, text)
                 .onSuccess { msg ->
-                    messages = messages + msg
-                    draft = ""
-                    error = null
+                    messages = mergeChatMessages(messages.filter { it.id != tempId }, listOf(msg))
                     ChatSeenState.markSeen(thread.key)
                 }
-                .onFailure { error = it.localizedMessage ?: "Xabar yuborilmadi" }
-            sending = false
+                .onFailure {
+                    messages = messages.filter { m -> m.id != tempId }
+                    if (draft.isBlank()) draft = text
+                    error = it.localizedMessage ?: "Xabar yuborilmadi"
+                }
         }
     }
 

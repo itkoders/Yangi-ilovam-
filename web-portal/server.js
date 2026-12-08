@@ -2445,7 +2445,8 @@ function chatRowToJson(r, user) {
     senderName: r.sender_name,
     body: r.body,
     kind: r.kind || 'TEXT',
-    verified: r.sender_kind === 'SUPER',
+    // Ko'k belgi: Super Admin xabarlari yoki yuboruvchiga qo'yilgan galichka (hamma uchun ko'rinadi).
+    verified: r.sender_kind === 'SUPER' || r._verified === true,
     media: r.kind && r.kind !== 'TEXT' ? (r.media || '') : '',
     createdAtEpoch: Number(r.created_at_epoch || 0),
   };
@@ -2583,8 +2584,13 @@ app.get('/api/chat/messages', chatAuth, async (req, res) => {
        ORDER BY created_at_epoch DESC LIMIT 100`,
       [user.centerId, channel, threadId, sinceEpoch]
     )).rows;
-    const profiles = req.query.profiles === '1' ? await profilesFor(user.centerId, rows) : undefined;
-    res.json({ messages: rows.reverse().map((r) => chatRowToJson(r, user)), profiles });
+    // Galichka har doim yangilangan holda chiqsin: yuboruvchilar bazadagi belgisi bilan birga qaytadi.
+    const flags = rows.length ? await profilesFor(user.centerId, rows) : {};
+    const messages = rows.reverse().map((r) => chatRowToJson(
+      { ...r, _verified: flags[`${r.sender_kind}:${r.sender_id}`]?.verified === true }, user
+    ));
+    const profiles = req.query.profiles === '1' ? flags : undefined;
+    res.json({ messages, profiles });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2610,13 +2616,14 @@ async function peerThreadsFor(u) {
   )).rows.map((x) => x.thread_key));
   const ids = mine.map((x) => x.other);
   const people = new Map((await pool.query(
-    'SELECT id, full_name, avatar FROM students WHERE center_id = $1 AND id = ANY($2::text[])', [u.centerId, ids]
+    'SELECT id, full_name, avatar, verified FROM students WHERE center_id = $1 AND id = ANY($2::text[])', [u.centerId, ids]
   )).rows.map((x) => [x.id, x]));
   return mine.map(({ r, other }) => ({
     key: r.key,
     studentId: other,
     title: people.get(other)?.full_name || "O'quvchi",
     avatar: people.get(other)?.avatar || '',
+    verified: !!people.get(other)?.verified,
     blocked: blockedKeys.has(r.key),
     last: {
       body: r.body,
@@ -2687,7 +2694,7 @@ app.get('/api/chat/threads', chatAuth, async (req, res) => {
     const isTeacher = u.kind === 'TEACHER';
     if (isTeacher && !u.teacherUid) return res.json({ centerVerified, center: lastOf(centerRow), platform: lastOf(platformRow), direct: null, students: [] });
     const rows = (await pool.query(
-      `SELECT s.id, s.full_name, s.avatar, ${lastCols} FROM students s
+      `SELECT s.id, s.full_name, s.avatar, s.verified, ${lastCols} FROM students s
        LEFT JOIN LATERAL (
          SELECT body, sender_kind, sender_id, sender_name, created_at_epoch FROM chat_messages
          WHERE center_id = s.center_id AND channel = 'direct' AND thread_student_id = s.id
@@ -2701,7 +2708,7 @@ app.get('/api/chat/threads', chatAuth, async (req, res) => {
       centerVerified,
       center: lastOf(centerRow), platform: lastOf(platformRow),
       direct: null,
-      students: rows.map((r) => ({ id: r.id, fullName: r.full_name, avatar: r.avatar || '', last: lastOf(r), blocked: blockedKeys.has(`direct:${r.id}`) })),
+      students: rows.map((r) => ({ id: r.id, fullName: r.full_name, avatar: r.avatar || '', verified: !!r.verified, last: lastOf(r), blocked: blockedKeys.has(`direct:${r.id}`) })),
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -2781,7 +2788,11 @@ app.post('/api/chat/messages', chatAuth, async (req, res) => {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
       [id, user.centerId, channel, threadId, user.kind, user.id, user.name.slice(0, 120), text, now, kind, media]
     );
-    res.status(201).json({ message: chatRowToJson({ id, channel, thread_student_id: threadId, sender_kind: user.kind, sender_id: user.id, sender_name: user.name, body: text, kind, media, created_at_epoch: now }, user) });
+    const senderFlags = await profilesFor(user.centerId, [{ sender_kind: user.kind, sender_id: user.id }]);
+    const sentRow = { id, channel, thread_student_id: threadId, sender_kind: user.kind, sender_id: user.id, sender_name: user.name, body: text, kind, media, created_at_epoch: now };
+    res.status(201).json({
+      message: chatRowToJson({ ...sentRow, _verified: senderFlags[`${user.kind}:${user.id}`]?.verified === true }, user),
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
