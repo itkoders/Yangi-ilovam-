@@ -64,6 +64,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Brush
@@ -143,6 +147,7 @@ fun JournalScreen(
 
     LaunchedEffect(Unit) { onRefreshJournalLocks() }
     var journalReasonMode by remember { mutableStateOf<String?>(null) }
+    var frozenRequestDate by remember { mutableStateOf<String?>(null) }
     var showJournalRequests by remember { mutableStateOf(false) }
     var showJournalHistory by remember { mutableStateOf(false) }
     // Kun muzlatilgan: bugundan oldingi kun, admin ochmagan bo'lsa. Vaqt serverdan (Toshkent) olinadi.
@@ -223,6 +228,20 @@ fun JournalScreen(
     }
 
     val hScroll = rememberScrollState()
+
+    frozenRequestDate?.let { day ->
+        JournalReasonDialog(
+            title = "Ochishni so'rash",
+            description = "$day kunini nega ochish kerak? Admin so'rovni ko'rib chiqadi.",
+            confirmText = "Yuborish",
+            requireReason = true,
+            onConfirm = { reason ->
+                frozenRequestDate = null
+                onRequestJournalUnlock(day, reason)
+            },
+            onDismiss = { frozenRequestDate = null }
+        )
+    }
 
     journalReasonMode?.let { mode ->
         val isRequest = mode == "REQUEST"
@@ -706,14 +725,24 @@ fun JournalScreen(
                                         val att = attLookup["${stu.id}|$d"]
                                         val hw = hwLookup["${stu.id}|$d"]
                                         val style = resolveJournalCellVisual(att, hw)
+                                        val pulse = remember { Animatable(1f) }
+                                        var shownScore by remember { mutableStateOf(style.scoreLabel) }
+                                        LaunchedEffect(style.scoreLabel) {
+                                            if (style.scoreLabel != shownScore) {
+                                                shownScore = style.scoreLabel
+                                                pulse.animateTo(1.14f, tween(durationMillis = 160))
+                                                pulse.animateTo(1f, spring(dampingRatio = 0.45f))
+                                            }
+                                        }
                                         Box(
                                             modifier = Modifier
                                                 .width(DATE_COL_WIDTH)
                                                 .height(CELL_HEIGHT)
+                                                .graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }
                                                 .background(style.bgColor)
                                                 .clickable {
                                                     if (isFrozen(d)) {
-                                                        onShowMessage("$d kuni muzlatilgan. O'zgartirish uchun markaz admini ochishi kerak.")
+                                                        frozenRequestDate = d
                                                     } else {
                                                         editingCell = stu to d
                                                     }
@@ -948,6 +977,7 @@ private fun resolveJournalCellVisual(
     val scoreLabel = score?.toString() ?: "—"
     val scoreColor = when {
         score == null -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+        score >= 95 -> Color(0xFFB7791F)
         score >= 85 -> SuccessGreen
         score >= 70 -> PrimaryBlue
         score >= 50 -> WarningAmber
@@ -955,6 +985,7 @@ private fun resolveJournalCellVisual(
     }
 
     val bgColor = when {
+        score != null && score >= 95 -> Color(0xFFFFE9A8)
         score != null && score >= 85 -> SuccessContainer.copy(alpha = 0.55f)
         score != null && score >= 70 -> PrimaryContainerBlue.copy(alpha = 0.55f)
         score != null && score >= 50 -> WarningContainer.copy(alpha = 0.55f)
