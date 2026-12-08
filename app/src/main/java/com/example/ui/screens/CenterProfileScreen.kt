@@ -20,6 +20,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import com.example.data.remote.BillingRepository
 import com.example.data.remote.ChatIdentity
@@ -53,6 +58,7 @@ fun CenterProfileScreen(
 ) {
     val center = data.center
     val scope = rememberCoroutineScope()
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var centerName by remember(center.name) { mutableStateOf(center.name) }
     var parentPortal by remember(center.parentPortalEnabled) { mutableStateOf(center.parentPortalEnabled) }
 
@@ -85,6 +91,18 @@ fun CenterProfileScreen(
                         else -> formatDate(b.planExpiresAt)
                     }
                 )
+                if (b != null && b.planExpiresAt > 0L) {
+                    val nowSec = remember(b.planExpiresAt) { System.currentTimeMillis() / 1000L }
+                    val daysLeft = ((b.planExpiresAt - nowSec) / 86400L).coerceAtLeast(0L)
+                    val warn = daysLeft <= 7L
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = if (daysLeft == 0L) "Muddat tugadi, bepul tarifga qaytadi" else "$daysLeft kun qoldi",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    )
+                }
                 InfoRow("O'quvchi limiti", "${data.students.size} / ${b?.maxStudents ?: center.maxStudents}")
                 InfoRow("O'qituvchilar", "${data.teachers.size} ta")
                 InfoRow("Guruhlar", "${data.groups.size} ta")
@@ -92,48 +110,34 @@ fun CenterProfileScreen(
         }
 
         item {
-            CleanCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Tariflar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Tarif rejalari", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    text = "Narx, limit va muddatni super admin belgilaydi.",
+                    "Narx, limit va muddatni super admin belgilaydi.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(8.dp))
                 val paid = billing?.tariffs.orEmpty()
                 if (paid.isEmpty()) {
-                    Text("Hozircha pulli tariflar yo'q.", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    paid.forEach { t ->
-                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                            Text(t.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "${formatSoum(t.priceUzs.toDouble())} • ${t.maxStudents} o'quvchi • ${t.durationDays} kun",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            if (t.features.isNotBlank()) {
-                                Text(t.features, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        HorizontalDivider()
+                    CleanCard(modifier = Modifier.fillMaxWidth()) {
+                        Text("Hozircha pulli tariflar yo'q.", style = MaterialTheme.typography.bodySmall)
                     }
+                } else {
+                    paid.forEach { t -> TariffCard(t = t, currentPlanName = billing?.plan.orEmpty()) }
                 }
-                Spacer(Modifier.height(8.dp))
-                ModernPrimaryButton(
-                    text = "Tarif uchun to'lov yuborish",
-                    onClick = { showPayDialog = true },
-                    enabled = paid.isNotEmpty() && billing?.hasPending == false,
-                    modifier = Modifier.fillMaxWidth().testTag("center_billing_pay_btn")
-                )
                 if (billing?.hasPending == true) {
-                    Spacer(Modifier.height(6.dp))
                     Text(
                         "Oldingi to'lov so'rovi tekshirilmoqda. Tasdiqlangach yangi so'rov yuborishingiz mumkin.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                ModernPrimaryButton(
+                    text = "Tarif uchun to'lov yuborish",
+                    onClick = { showPayDialog = true },
+                    enabled = paid.isNotEmpty() && billing?.hasPending == false,
+                    modifier = Modifier.fillMaxWidth().testTag("center_billing_pay_btn")
+                )
             }
         }
 
@@ -149,6 +153,17 @@ fun CenterProfileScreen(
                 )
                 if (!billing?.cardHolder.isNullOrBlank()) {
                     Text(billing?.cardHolder.orEmpty(), style = MaterialTheme.typography.bodyMedium)
+                }
+                Spacer(Modifier.height(6.dp))
+                if (card.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(card))
+                            onShowMessage("Karta raqami nusxalandi.")
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Karta raqamini nusxalash") }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -375,4 +390,98 @@ internal fun statusColor(status: String): androidx.compose.ui.graphics.Color = w
     "APPROVED" -> MaterialTheme.colorScheme.primaryContainer
     "REJECTED" -> MaterialTheme.colorScheme.errorContainer
     else -> MaterialTheme.colorScheme.secondaryContainer
+}
+
+/** Tarif kartochkasi: narx, limit, muddat, xususiyatlar va joriy tarif belgisi. */
+@Composable
+internal fun TariffCard(
+    t: BillingRepository.Tariff,
+    currentPlanName: String,
+    modifier: Modifier = Modifier
+) {
+    val isCurrent = currentPlanName.equals(t.name, ignoreCase = true)
+    val perStudent = if (t.maxStudents > 0) t.priceUzs / t.maxStudents else 0L
+    val features = t.features.split('\n', ';').map { it.trim() }.filter { it.isNotEmpty() }
+    val accent = if (isCurrent) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.35f))
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(
+                            listOf(accent, accent.copy(alpha = 0.55f))
+                        )
+                    )
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            t.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (isCurrent) {
+                            Surface(shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.22f)) {
+                                Text(
+                                    "Joriy tarif",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        formatSoum(t.priceUzs.toDouble()),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
+                    )
+                }
+            }
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    StatChip(label = "O'quvchi", value = "${t.maxStudents}", modifier = Modifier.weight(1f))
+                    StatChip(label = "Muddat", value = "${t.durationDays} kun", modifier = Modifier.weight(1f))
+                    StatChip(label = "1 o'quvchi", value = formatSoum(perStudent.toDouble()), modifier = Modifier.weight(1f))
+                }
+                if (features.isNotEmpty()) {
+                    features.forEach { f ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Text("✓", color = accent, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(8.dp))
+                            Text(f, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                if (!t.active) {
+                    Text("Yashirilgan tarif", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatChip(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
 }

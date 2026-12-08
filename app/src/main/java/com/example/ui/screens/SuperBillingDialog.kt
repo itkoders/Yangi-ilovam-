@@ -134,21 +134,8 @@ fun SuperBillingDialog(
                             }
                         }
                         items(b.tariffs, key = { it.id }) { t ->
-                            CleanCard(modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    text = t.name + if (t.isFree) " (bepul)" else "",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    "${formatSoum(t.priceUzs.toDouble())} • ${t.maxStudents} o'quvchi • ${t.durationDays} kun" +
-                                        if (!t.active) " • yashirilgan" else "",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                if (t.features.isNotBlank()) {
-                                    Text(t.features, style = MaterialTheme.typography.labelSmall)
-                                }
-                                Spacer(Modifier.height(6.dp))
+                            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                TariffCard(t = t, currentPlanName = "")
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(onClick = { tariffDraft = t }) { Text("Tahrirlash") }
                                     if (!t.isFree && t.active) {
