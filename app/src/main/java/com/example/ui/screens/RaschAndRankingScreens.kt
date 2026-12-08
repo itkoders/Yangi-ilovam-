@@ -59,6 +59,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.GroupComparisonStat
 import com.example.domain.model.StudentAnalytics
+import com.example.domain.model.StudentRecord
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
 import com.example.ui.components.CleanCard
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.SectionHeader
@@ -392,6 +395,22 @@ private fun medalBrush(place: Int): Brush = when (place) {
     else -> BronzeBrush
 }
 
+/** O'quvchi rasmi; rasm bo'lmasa ism bosh harflari ko'rsatiladi. */
+@Composable
+private fun StudentAvatarImage(student: StudentRecord, size: Dp, fallback: @Composable () -> Unit) {
+    val bmp = remember(student.avatar) { base64ToImage(student.avatar) }
+    if (bmp != null) {
+        Image(
+            bitmap = bmp,
+            contentDescription = student.fullName,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(size).clip(CircleShape)
+        )
+    } else {
+        fallback()
+    }
+}
+
 private fun initialsOf(name: String): String =
     name.trim().split(" ").filter { it.isNotBlank() }.take(2).mapNotNull { it.firstOrNull() }
         .joinToString("").uppercase().ifBlank { "?" }
@@ -573,12 +592,14 @@ private fun PodiumPlace(
                     .border(3.dp, medalBrush(place), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = initialsOf(item.student.fullName),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
+                StudentAvatarImage(item.student, if (place == 1) 60.dp else 52.dp) {
+                    Text(
+                        text = initialsOf(item.student.fullName),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
             }
             Box(
                 modifier = Modifier
@@ -638,12 +659,14 @@ private fun RankRow(
                     .background(if (place <= 3) medalBrush(place) else Brush.linearGradient(listOf(PrimaryContainerBlue, PrimaryContainerBlue))),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "$place",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = if (place <= 3) Color(0xFF3B2A00) else PrimaryBlue
-                )
+                StudentAvatarImage(item.student, 40.dp) {
+                    Text(
+                        text = "$place",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (place <= 3) Color(0xFF3B2A00) else PrimaryBlue
+                    )
+                }
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
