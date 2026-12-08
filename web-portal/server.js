@@ -426,7 +426,17 @@ const SCHEMA_STATEMENTS = [
   `ALTER TABLE assessment_tests ADD COLUMN IF NOT EXISTS window_end_epoch BIGINT NOT NULL DEFAULT 0`,
   `ALTER TABLE parent_portals ADD COLUMN IF NOT EXISTS group_rank INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE parent_portals ADD COLUMN IF NOT EXISTS group_size INTEGER NOT NULL DEFAULT 0`,
-  `ALTER TABLE parent_portals ADD COLUMN IF NOT EXISTS group_top_json TEXT NOT NULL DEFAULT '[]'`
+  `ALTER TABLE parent_portals ADD COLUMN IF NOT EXISTS group_top_json TEXT NOT NULL DEFAULT '[]'`,
+  `ALTER TABLE centers ADD COLUMN IF NOT EXISTS owner_email TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE centers ADD COLUMN IF NOT EXISTS owner_google_sub TEXT NOT NULL DEFAULT ''`,
+  `CREATE TABLE IF NOT EXISTS push_tokens (
+    token TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    subject_kind TEXT NOT NULL,
+    subject_id TEXT NOT NULL,
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE INDEX IF NOT EXISTS push_tokens_center_idx ON push_tokens (center_id)`
 ];
 
 let schemaReady = false;
@@ -2478,6 +2488,84 @@ async function profilesFor(centerId, rows) {
 }
 
 // Oxirgi xabarlar (eng eskisidan yangisigacha).
+// Qurilma FCM tokenini saqlash (bildirishnoma uchun). Super Admin uchun shart emas.
+app.post('/api/push/token', chatAuth, async (req, res) => {
+  try {
+    await ensureSchema();
+    const u = req.chatUser;
+    if (u.kind === 'SUPER') return res.json({ ok: true, skipped: true });
+    const token = String(req.body?.token || '').trim();
+    if (!token || token.length > 512) return res.status(400).json({ error: "Bildirishnoma kaliti noto'g'ri." });
+    await pool.query(
+      `INSERT INTO push_tokens (token, center_id, subject_kind, subject_id, updated_at_epoch)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (token) DO UPDATE SET center_id = EXCLUDED.center_id, subject_kind = EXCLUDED.subject_kind,
+         subject_id = EXCLUDED.subject_id, updated_at_epoch = EXCLUDED.updated_at_epoch`,
+      [token, u.centerId, u.kind, u.id, Date.now()]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// FCM v1 yuborish. FIREBASE_SERVICE_ACCOUNT_JSON env yo'q bo'lsa hech narsa qilmaydi.
+let fcmServiceAccount = null;
+let fcmAccessCache = { token: '', exp: 0 };
+function loadFcmServiceAccount() {
+  if (fcmServiceAccount !== null) return fcmServiceAccount;
+  try {
+    fcmServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_JSON ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON) : false;
+  } catch (_) {
+    fcmServiceAccount = false;
+  }
+  return fcmServiceAccount;
+}
+async function fcmAccessToken(sa) {
+  if (fcmAccessCache.token && fcmAccessCache.exp > Date.now() + 60000) return fcmAccessCache.token;
+  const now = Math.floor(Date.now() / 1000);
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
+    iss: sa.client_email,
+    scope: 'https://www.googleapis.com/auth/firebase.messaging',
+    aud: 'https://oauth2.googleapis.com/token',
+    iat: now,
+    exp: now + 3600,
+  })}`;
+  const signature = crypto.createSign('RSA-SHA256').update(unsigned).sign(sa.private_key, 'base64url');
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${signature}` }),
+  });
+  if (!res.ok) throw new Error('FCM kirish tokeni olinmadi.');
+  const data = await res.json();
+  fcmAccessCache = { token: data.access_token, exp: Date.now() + (Number(data.expires_in) || 3600) * 1000 };
+  return fcmAccessCache.token;
+}
+// Markazdagi (ixtiyoriy: bitta kind) qurilmalarga bildirishnoma yuboradi.
+async function sendPushToCenter(centerId, { title, body, kind = '' }) {
+  const sa = loadFcmServiceAccount();
+  if (!sa) return { sent: 0, skipped: true };
+  const rows = (await pool.query(
+    'SELECT token FROM push_tokens WHERE center_id = $1 AND ($2 = \'\' OR subject_kind = $2)', [centerId, kind]
+  )).rows;
+  if (!rows.length) return { sent: 0 };
+  const accessToken = await fcmAccessToken(sa);
+  const url = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
+  let sent = 0;
+  await Promise.all(rows.map(async ({ token }) => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ message: { token, notification: { title: String(title).slice(0, 120), body: String(body).slice(0, 240) } } }),
+    });
+    if (res.ok) sent++;
+    else if (res.status === 404) await pool.query('DELETE FROM push_tokens WHERE token = $1', [token]).catch(() => {});
+  }));
+  return { sent };
+}
+
 app.get('/api/chat/messages', chatAuth, async (req, res) => {
   try {
     await ensureSchema();
@@ -2899,6 +2987,21 @@ app.get('/api/parent/tests-key', async (req, res) => {
   }
 });
 
+// Google ID token tekshiruvi (Android'dagi web client ID bilan). Muvaffaqiyatli bo'lsa email va sub qaytadi.
+const GOOGLE_WEB_CLIENT_ID = process.env.GOOGLE_WEB_CLIENT_ID
+  || '644223052784-vpvttau359hisesmkunos545jqlk2dil.apps.googleusercontent.com';
+async function verifyGoogleIdToken(idToken) {
+  const token = String(idToken || '').trim();
+  if (!token || token.length > 4096) return null;
+  const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`);
+  if (!res.ok) return null;
+  const data = await res.json();
+  const issuerOk = data.iss === 'accounts.google.com' || data.iss === 'https://accounts.google.com';
+  const verified = data.email_verified === true || data.email_verified === 'true';
+  if (!issuerOk || data.aud !== GOOGLE_WEB_CLIENT_ID || !verified || !data.email || !data.sub) return null;
+  return { email: String(data.email).toLowerCase(), sub: String(data.sub) };
+}
+
 app.post('/api/center/register', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const cleanAdmin = normalizeAdminCode(req.body?.code || '');
@@ -2908,6 +3011,11 @@ app.post('/api/center/register', async (req, res) => {
   }
   if (!centerName) {
     return res.status(400).json({ error: "Markaz nomini kiriting." });
+  }
+  // Yangi markaz faqat tasdiqlangan Google hisobi bilan yaratiladi.
+  const google = await verifyGoogleIdToken(req.body?.googleIdToken).catch(() => null);
+  if (!google) {
+    return res.status(401).json({ error: "Yangi markaz yaratish uchun Google hisobi bilan kiring." });
   }
 
   let client;
@@ -2940,9 +3048,10 @@ app.post('/api/center/register', async (req, res) => {
       `INSERT INTO centers (
         id, owner_uid, name, member_uids, admin_uids, admin_code_hash, last_admin_key,
         test_weight, attendance_weight, homework_weight, parent_portal_enabled,
-        version, created_at_epoch, updated_at_epoch, plan, plan_id, max_students, plan_expires_at_epoch
-      ) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, 50, 25, 25, TRUE, 1, $8, $8, $9, $10, $11, 0)`,
-      [centerId, ownerUid, centerName, members, members, adminKey, adminKey, now, freePlanName, freePlanId, freeMax]
+        version, created_at_epoch, updated_at_epoch, plan, plan_id, max_students, plan_expires_at_epoch,
+        owner_email, owner_google_sub
+      ) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, 50, 25, 25, TRUE, 1, $8, $8, $9, $10, $11, 0, $12, $13)`,
+      [centerId, ownerUid, centerName, members, members, adminKey, adminKey, now, freePlanName, freePlanId, freeMax, google.email, google.sub]
     );
     await client.query(
       `INSERT INTO admin_portals (

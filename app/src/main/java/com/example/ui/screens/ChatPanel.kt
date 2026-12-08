@@ -102,6 +102,7 @@ import com.example.data.remote.TestBlockRepository
 import com.example.data.remote.ChatLast
 import com.example.data.remote.ChatMessage
 import com.example.data.remote.ChatRepository
+import com.example.notifications.currentFcmToken
 import com.example.data.remote.ChatThreads
 import com.example.ui.theme.PrimaryBlue
 import com.example.ui.viewmodel.SessionData
@@ -526,6 +527,12 @@ private fun ChatListView(
         delay(300)
         ChatRepository.fetchDirectory(identity, query)
             .onSuccess { classmates = it }
+    }
+
+    // Bildirishnoma uchun qurilma tokenini serverga yuboramiz (ro'yxat ochilganda).
+    LaunchedEffect(identity) {
+        val token = currentFcmToken() ?: return@LaunchedEffect
+        ChatRepository.registerPushToken(identity, token)
     }
 
     LaunchedEffect(identity) {

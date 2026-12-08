@@ -145,6 +145,16 @@ object ChatRepository {
         Result.failure(e)
     }
 
+    /** Qurilmaning bildirishnoma (FCM) tokenini serverga saqlaydi. */
+    suspend fun registerPushToken(identity: ChatIdentity, token: String): Result<Unit> = try {
+        PortalApi.postWithHeaders("/api/push/token", identity.headers(), JSONObject().put("token", token))
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
     /** Super Admin: foydalanuvchiga ko'k belgi qo'yish yoki olib tashlash. */
     suspend fun setUserVerified(token: String, key: String, verified: Boolean): Result<Unit> = try {
         PortalApi.postWithHeaders(
