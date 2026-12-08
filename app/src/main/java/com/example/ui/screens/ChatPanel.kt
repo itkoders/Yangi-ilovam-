@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -1699,10 +1701,16 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 
-    val shown = remember(users, query) {
+    var centerFilter by remember { mutableStateOf<String?>(null) }
+    val centerOptions = remember(users) {
+        users.filter { it.centerId.isNotBlank() }.distinctBy { it.centerId }.map { it.centerId to it.centerName }
+            .sortedBy { it.second }
+    }
+    val shown = remember(users, query, centerFilter) {
         val q = query.trim()
-        if (q.isEmpty()) users else users.filter {
-            it.name.contains(q, ignoreCase = true) || it.centerName.contains(q, ignoreCase = true)
+        users.filter { u ->
+            (centerFilter == null || u.centerId == centerFilter) &&
+                (q.isEmpty() || u.name.contains(q, ignoreCase = true) || u.centerName.contains(q, ignoreCase = true))
         }
     }
 
@@ -1759,6 +1767,25 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.fillMaxWidth().background(p.header).padding(horizontal = 16.dp, vertical = 4.dp)
                     )
+                }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().background(p.header).padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        FilterChip(
+                            selected = centerFilter == null,
+                            onClick = { centerFilter = null },
+                            label = { Text("Hammasi") }
+                        )
+                    }
+                    items(centerOptions, key = { it.first }) { (id, name) ->
+                        FilterChip(
+                            selected = centerFilter == id,
+                            onClick = { centerFilter = if (centerFilter == id) null else id },
+                            label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        )
+                    }
                 }
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     items(shown, key = { it.key }) { user ->
@@ -1876,12 +1903,13 @@ private fun SuperUserRow(user: SuperChatUser, p: ChatPalette, onOpen: () -> Unit
     ) {
         AvatarPhoto(b64 = user.avatar, name = user.name, size = 46.dp, isTeacher = user.kind == "TEACHER")
         Spacer(Modifier.width(12.dp))
+        val unread = user.last?.let { !it.mine && it.atEpoch > ChatSeenState.seenAt(user.key) } == true
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = user.name,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = if (unread) FontWeight.Bold else FontWeight.SemiBold,
                     color = p.text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1907,6 +1935,17 @@ private fun SuperUserRow(user: SuperChatUser, p: ChatPalette, onOpen: () -> Unit
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = listTime(user.last?.atEpoch ?: 0L),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (unread) PrimaryBlue else p.sub
+            )
+            if (unread) {
+                Spacer(Modifier.height(4.dp))
+                Box(Modifier.size(10.dp).clip(CircleShape).background(PrimaryBlue))
             }
         }
         if (user.kind != "ADMIN") {
