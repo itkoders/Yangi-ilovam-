@@ -539,7 +539,24 @@ function renderParentPortal() {
       });
       rankBox.appendChild(el('div', 'muted', "Ballar guruhdagi o'quvchilar orasida hisoblanadi. Boshqalarning ismi yashirilgan."));
     } else {
-      rankBox.appendChild(el('div', 'muted', 'Reyting hali hisoblanmagan.'));
+      rankBox.appendChild(el('div', 'muted', 'Guruh reytingi hali hisoblanmagan.'));
+    }
+    // Markaz bo'yicha umumiy reyting
+    const cSize = Number(s.center_size || 0);
+    const cRank = Number(s.center_rank || 0);
+    let cTop = [];
+    try { cTop = JSON.parse(s.center_top_json || '[]'); } catch (e) { cTop = []; }
+    if (cSize > 0 && cRank > 0) {
+      const chead = el('div', 'row-between');
+      chead.appendChild(el('strong', '', 'Markaz reytingi'));
+      chead.appendChild(el('span', 'muted', `${cRank} / ${cSize}`));
+      rankBox.appendChild(chead);
+      cTop.forEach((t) => {
+        const row = el('div', 'row-between');
+        row.appendChild(el('span', t.isMe ? '' : 'muted', `${t.place}. ${t.label}`));
+        row.appendChild(el('span', '', `${Number(t.score || 0).toFixed(1)} ball`));
+        rankBox.appendChild(row);
+      });
     }
   }
 

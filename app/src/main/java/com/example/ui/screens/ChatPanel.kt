@@ -79,6 +79,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
@@ -854,12 +855,25 @@ private fun ClassmateRow(c: ChatClassmate, p: ChatPalette, onClick: () -> Unit) 
 /** Barcha o'qituvchilar uchun bir xil bayqush avatari. */
 @Composable
 private fun TeacherAvatar(size: Dp) {
-    Image(
-        painter = painterResource(R.drawable.teacher_owl),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier.size(size).clip(CircleShape)
-    )
+    // Bayqush: oltin-ko'k halqa, yumshoq soya va to'q fon bilan ajralib turadi
+    Box(
+        modifier = Modifier
+            .size(size)
+            .shadow(5.dp, CircleShape)
+            .clip(CircleShape)
+            .background(Brush.linearGradient(listOf(Color(0xFF1D4ED8), Color(0xFFF5C451))))
+            .padding(2.dp)
+            .clip(CircleShape)
+            .background(Color(0xFF0F172A)),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(R.drawable.teacher_owl),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().clip(CircleShape)
+        )
+    }
 }
 
 /** Rasm bo'lsa rasmni, bo'lmasa ism bosh harfli avatarni ko'rsatadi. O'qituvchi bo'lsa bayqush. */
@@ -1283,6 +1297,10 @@ private fun ChatThreadView(
                         if (thread.verified) {
                             Spacer(Modifier.width(4.dp))
                             VerifiedBadge()
+                        }
+                        if (thread.key == "platform") {
+                            Spacer(Modifier.width(6.dp))
+                            Tag("RASMIY", PrimaryBlue)
                         }
                     }
                     Text(

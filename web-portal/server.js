@@ -427,6 +427,9 @@ const SCHEMA_STATEMENTS = [
   `ALTER TABLE parent_portals ADD COLUMN IF NOT EXISTS group_rank INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE parent_portals ADD COLUMN IF NOT EXISTS group_size INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE parent_portals ADD COLUMN IF NOT EXISTS group_top_json TEXT NOT NULL DEFAULT '[]'`,
+  `ALTER TABLE parent_portals ADD COLUMN IF NOT EXISTS center_rank INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE parent_portals ADD COLUMN IF NOT EXISTS center_size INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE parent_portals ADD COLUMN IF NOT EXISTS center_top_json TEXT NOT NULL DEFAULT '[]'`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS owner_email TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS owner_google_sub TEXT NOT NULL DEFAULT ''`,
   `CREATE TABLE IF NOT EXISTS push_tokens (
@@ -2004,11 +2007,11 @@ const PARENT_SNAPSHOT_COLUMNS = new Set([
   'has_rasch_theta', 'rasch_level_uz', 'present_count', 'absent_count', 'late_count', 'excused_count',
   'current_month_due', 'current_month_paid', 'current_month_debt', 'test_scores_history_json',
   'recent_tests_json', 'recent_attendance_json', 'recent_homework_json', 'recent_payments_json',
-  'recent_alerts_json', 'group_rank', 'group_size', 'group_top_json'
+  'recent_alerts_json', 'group_rank', 'group_size', 'group_top_json', 'center_rank', 'center_size', 'center_top_json'
 ]);
 const PARENT_SNAPSHOT_JSON_COLUMNS = new Set([
   'test_scores_history_json', 'recent_tests_json', 'recent_attendance_json', 'recent_homework_json',
-  'recent_payments_json', 'recent_alerts_json', 'group_top_json'
+  'recent_payments_json', 'recent_alerts_json', 'group_top_json', 'center_top_json'
 ]);
 
 app.post('/api/center/parent-snapshot/save-admin', async (req, res) => {

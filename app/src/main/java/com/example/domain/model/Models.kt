@@ -530,6 +530,9 @@ data class ParentPortalSnapshot(
     val groupRank: Long = 0L,
     val groupSize: Long = 0L,
     val groupTopJson: String = "[]",
+    val centerRank: Long = 0L,
+    val centerSize: Long = 0L,
+    val centerTopJson: String = "[]",
     val version: Long = 1L,
     val createdAtEpoch: Long = 0L,
     val updatedAtEpoch: Long = 0L
