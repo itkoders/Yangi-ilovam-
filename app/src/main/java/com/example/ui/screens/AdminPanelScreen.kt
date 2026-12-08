@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -198,11 +199,41 @@ fun AdminPanelScreen(
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
 
-    val activeClaimedCount = data.teachers.count { it.active && it.isClaimedByTeacher() }
-    val pendingCount = data.teachers.count { it.active && !it.isClaimedByTeacher() }
+    val activeClaimedCount = remember(data.teachers) { data.teachers.count { it.active && it.isClaimedByTeacher() } }
+    val pendingCount = remember(data.teachers) { data.teachers.count { it.active && !it.isClaimedByTeacher() } }
     val monthKey = remember { MainViewModel.currentMonthKey() }
     val finance = remember(data.students, data.payments, data.teacherKpis, monthKey) {
         MainViewModel.computeAdminFinanceSummary(data.students, data.payments, data.teacherKpis, monthKey)
+    }
+    // Og'ir hisoblar bir marta, ma'lumot o'zgarganda qayta hisoblanadi
+    val ownerUid = data.center.ownerUid
+    val unassignedCount = remember(data.students, ownerUid) {
+        data.students.count { s -> s.teacherUid.isBlank() || s.teacherUid == ownerUid || s.teacherUid.startsWith("admin_") }
+    }
+    val teacherLoadRows = remember(data.teachers, data.students, data.groups, ownerUid) {
+        val rows = data.teachers.filter { it.active }.map { t ->
+            Triple(
+                t.fullName.ifBlank { "Ustoz" },
+                data.students.count { it.teacherUid == t.teacherUid },
+                data.groups.count { it.teacherUid == t.teacherUid }
+            )
+        }
+        (rows + Triple("Admin (ustozsiz)", unassignedCount, data.groups.count { it.teacherUid == ownerUid }))
+            .sortedByDescending { it.second }
+    }
+    val analyticsByGroup = remember(data.studentAnalytics) {
+        data.studentAnalytics.groupBy { it.student.groupId }
+    }
+    val filteredGroups = remember(data.groups, data.teachers, selectedFilterTeacherId) {
+        if (selectedFilterTeacherId == null) {
+            data.groups
+        } else {
+            val target = data.teachers.firstOrNull { it.id == selectedFilterTeacherId }
+            data.groups.filter { grp ->
+                grp.assignedTeacherId == selectedFilterTeacherId ||
+                    (target != null && (grp.id in target.assignedGroupIds || (target.isClaimedByTeacher() && grp.teacherUid == target.teacherUid)))
+            }
+        }
     }
 
     Scaffold(
@@ -293,11 +324,8 @@ fun AdminPanelScreen(
 
             // Section Filter Chips
             item {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    AdminSectionTab.entries.forEach { tab ->
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(AdminSectionTab.entries, key = { it.name }) { tab ->
                         FilterChip(
                             selected = selectedTab == tab,
                             onClick = { selectedTab = tab },
@@ -393,9 +421,7 @@ fun AdminPanelScreen(
                 AdminSectionTab.GROUPS_STUDENTS -> {
                     item {
                         var showAssign by remember { mutableStateOf(false) }
-                        val unassigned = data.students.count { s ->
-                            s.teacherUid.isBlank() || s.teacherUid == data.center.ownerUid || s.teacherUid.startsWith("admin_")
-                        }
+                        val unassigned = unassignedCount
                         CleanCard(modifier = Modifier.fillMaxWidth()) {
                             Text("O'quvchilarni ustozga biriktirish", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
@@ -429,17 +455,7 @@ fun AdminPanelScreen(
                         CleanCard(modifier = Modifier.fillMaxWidth()) {
                             Text("Ustozlar yuklamasi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(6.dp))
-                            val adminStudents = data.students.count {
-                                it.teacherUid.isBlank() || it.teacherUid == data.center.ownerUid || it.teacherUid.startsWith("admin_")
-                            }
-                            val loadRows = data.teachers.filter { it.active }.map { t ->
-                                Triple(
-                                    t.fullName.ifBlank { "Ustoz" },
-                                    data.students.count { it.teacherUid == t.teacherUid },
-                                    data.groups.count { it.teacherUid == t.teacherUid }
-                                )
-                            } + Triple("Admin (ustozsiz)", adminStudents, data.groups.count { it.teacherUid == data.center.ownerUid })
-                            loadRows.sortedByDescending { it.second }.forEach { (name, studentCount, groupCount) ->
+                            teacherLoadRows.forEach { (name, studentCount, groupCount) ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween
@@ -482,18 +498,8 @@ fun AdminPanelScreen(
                         }
                     }
 
-                    val filteredGroups = if (selectedFilterTeacherId == null) {
-                        data.groups
-                    } else {
-                        val target = data.teachers.firstOrNull { it.id == selectedFilterTeacherId }
-                        data.groups.filter { grp ->
-                            grp.assignedTeacherId == selectedFilterTeacherId ||
-                                (target != null && (grp.id in target.assignedGroupIds || (target.isClaimedByTeacher() && grp.teacherUid == target.teacherUid)))
-                        }
-                    }
-
                     items(filteredGroups, key = { it.id }) { grp ->
-                        val grpStudents = data.studentAnalytics.filter { it.student.groupId == grp.id }
+                        val grpStudents = analyticsByGroup[grp.id].orEmpty()
                         val grpDebt = grpStudents.sumOf { it.currentMonthDebt }
                         val grpAvg = if (grpStudents.isNotEmpty()) grpStudents.map { it.overallRatingScore }.average() else 0.0
                         CleanCard(modifier = Modifier.fillMaxWidth()) {
