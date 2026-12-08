@@ -209,6 +209,17 @@ private object ChatSeenState {
     }
 }
 
+/** Qo'llab-quvvatlash xizmati chatining ochilish ma'lumoti. */
+private fun platformThread() = OpenThread(
+    key = "platform",
+    channel = ChatRepository.CHANNEL_PLATFORM,
+    studentId = "",
+    title = "Qo'llab-quvvatlash xizmati",
+    subtitle = "Rasmiy xabarlar",
+    iconRes = R.drawable.support_agent,
+    verified = true
+)
+
 private data class OpenThread(
     val key: String,
     val channel: String,
@@ -309,7 +320,7 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
             last = t?.platform,
             channel = ChatRepository.CHANNEL_PLATFORM,
             studentId = "",
-            primaryTag = "SHAXSIY",
+            primaryTag = "RASMIY",
             primaryTagColor = PrimaryBlue,
             iconRes = R.drawable.support_agent,
             verified = true
@@ -405,6 +416,14 @@ fun ChatHomeScreen(
     val p = remember(dark) { chatPalette(dark) }
     ChatSeenState.init(LocalContext.current)
     var open by remember { mutableStateOf<OpenThread?>(null) }
+
+    // Yuqoridagi "Qo'llab-quvvatlash" kartochkasidan kelgan so'rov: xizmat chatini ochamiz.
+    LaunchedEffect(SupportChatBus.pending) {
+        if (SupportChatBus.pending) {
+            SupportChatBus.pending = false
+            open = platformThread()
+        }
+    }
 
     BackHandler(enabled = open != null) { open = null }
     var showBlocks by remember { mutableStateOf(false) }
@@ -989,6 +1008,7 @@ private fun FolderTab(label: String, unread: Int, selected: Boolean, p: ChatPale
 
 @Composable
 private fun ChatListItem(row: ListRow, unread: Boolean, p: ChatPalette, onClick: () -> Unit) {
+    val isSupport = row.key == "platform"
     val last = row.last
     val preview = when {
         last == null -> "Hali xabar yo'q"
@@ -999,6 +1019,10 @@ private fun ChatListItem(row: ListRow, unread: Boolean, p: ChatPalette, onClick:
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(
+                if (isSupport) Brush.horizontalGradient(listOf(Color(0xFFDCE7FF), Color(0xFFEFF5FF)))
+                else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+            )
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1592,7 +1616,7 @@ private fun Bubble(
         }
         Surface(
             shape = shape,
-            color = if (mine) p.mine else p.other,
+            color = if (mine) p.mine else if (msg.senderKind == "SUPER") MaterialTheme.colorScheme.primaryContainer else p.other,
             shadowElevation = 1.dp,
             modifier = Modifier.widthIn(max = 290.dp)
         ) {
