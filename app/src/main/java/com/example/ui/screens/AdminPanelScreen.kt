@@ -114,6 +114,7 @@ import com.example.ui.theme.WarningAmber
 import com.example.ui.theme.WarningContainer
 import com.example.BuildConfig
 import com.example.domain.update.AppUpdateChecker
+import com.example.ui.viewmodel.JournalLockUi
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.SessionData
 import java.util.Locale
@@ -156,7 +157,7 @@ fun AdminPanelScreen(
     onBuildInviteText: (TeacherRecord) -> String,
     onUpdateAdminCode: (String) -> Unit = {},
     onShowMessage: (String) -> Unit,
-    journalLock: MainViewModel.JournalLockUi = MainViewModel.JournalLockUi(),
+    journalLock: JournalLockUi = JournalLockUi(),
     onRefreshJournalLocks: () -> Unit = {},
     onSetJournalDateUnlocked: (String, Boolean, String) -> Unit = { _, _, _ -> },
     onDecideJournalRequest: (String, Boolean) -> Unit = { _, _ -> }
