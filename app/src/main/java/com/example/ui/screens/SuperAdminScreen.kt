@@ -51,6 +51,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -324,7 +325,9 @@ fun SuperAdminHostScreen(
                                     ) {
                                         OutlinedButton(
                                             onClick = { showBilling = true },
-                                            modifier = Modifier.heightIn(min = 48.dp)
+                                            modifier = Modifier.heightIn(min = 48.dp),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f))
                                         ) {
                                             Text("Tariflar va to'lov", maxLines = 1)
                                         }

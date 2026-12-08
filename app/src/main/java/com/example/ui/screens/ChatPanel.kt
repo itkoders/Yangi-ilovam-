@@ -17,9 +17,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -38,12 +35,23 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -1672,6 +1680,7 @@ private fun PillTextButton(text: String, color: Color, onClick: () -> Unit) {
 }
 
 /** Super Admin: foydalanuvchilar ro'yxati, ularga alohida yozish va hammaga yuborish. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -1686,6 +1695,8 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var showBroadcast by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
+    var centerFilter by remember { mutableStateOf<String?>(null) }
+    var kindFilter by remember { mutableStateOf<String?>(null) }
 
     BackHandler(enabled = open != null) { open = null }
 
@@ -1701,45 +1712,106 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 
-    var centerFilter by remember { mutableStateOf<String?>(null) }
     val centerOptions = remember(users) {
         users.filter { it.centerId.isNotBlank() }.distinctBy { it.centerId }.map { it.centerId to it.centerName }
             .sortedBy { it.second }
     }
-    val shown = remember(users, query, centerFilter) {
+    val shown = remember(users, query, centerFilter, kindFilter) {
         val q = query.trim()
         users.filter { u ->
             (centerFilter == null || u.centerId == centerFilter) &&
+                (kindFilter == null || u.kind == kindFilter) &&
                 (q.isEmpty() || u.name.contains(q, ignoreCase = true) || u.centerName.contains(q, ignoreCase = true))
         }
     }
+    val unreadTotal = users.count { u -> u.last?.let { !it.mine && it.atEpoch > ChatSeenState.seenAt(u.key) } == true }
+    val listMode = open == null
 
-    Box(modifier = modifier.fillMaxSize().background(p.bg).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        val u = open
-        if (u == null) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Surface(color = p.header) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Orqaga", tint = p.text)
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = p.bg,
+        topBar = {
+            if (listMode) {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                text = "Super Admin xabarlari",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${users.size} ta suhbat • $unreadTotal ta yangi",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.85f)
+                            )
                         }
-                        Text(
-                            text = "Super Admin xabarlari",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = p.text,
-                            modifier = Modifier.weight(1f)
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Orqaga", tint = Color.White)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        titleContentColor = Color.White,
+                        navigationIconContentColor = Color.White
+                    ),
+                    modifier = Modifier.background(Brush.horizontalGradient(listOf(Color(0xFF0B2A6F), PrimaryBlue)))
+                )
+            }
+        },
+        bottomBar = {
+            if (listMode) {
+                NavigationBar(containerColor = p.header) {
+                    val tabs = listOf(
+                        Triple("Hammasi", null as String?, Icons.Default.Groups),
+                        Triple("Adminlar", "ADMIN", Icons.Default.AdminPanelSettings),
+                        Triple("O'qituvchilar", "TEACHER", Icons.Default.School),
+                        Triple("O'quvchilar", "PARENT", Icons.Default.Person)
+                    )
+                    tabs.forEach { (label, kind, icon) ->
+                        NavigationBarItem(
+                            selected = kindFilter == kind,
+                            onClick = { kindFilter = kind },
+                            icon = { Icon(icon, contentDescription = label) },
+                            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = PrimaryBlue,
+                                selectedTextColor = PrimaryBlue,
+                                indicatorColor = PrimaryBlue.copy(alpha = 0.14f),
+                                unselectedIconColor = p.sub,
+                                unselectedTextColor = p.sub
+                            )
                         )
-                        VerifiedBadge()
-                        Spacer(Modifier.width(8.dp))
                     }
+                }
+            }
+        },
+        floatingActionButton = {
+            if (listMode) {
+                FloatingActionButton(
+                    onClick = { showBroadcast = true },
+                    containerColor = PrimaryBlue,
+                    contentColor = Color.White
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Hammaga yozish")
+                }
+            }
+        }
+    ) { inner ->
+        Box(modifier = Modifier.fillMaxSize().padding(inner).background(p.bg)) {
+            val u = open
+            if (u == null) {
+                Column(modifier = Modifier.fillMaxSize()) {
                     TextField(
                         value = query,
                         onValueChange = { query = it },
                         placeholder = { Text("Foydalanuvchi yoki markaz qidirish") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = p.sub) },
                         singleLine = true,
                         shape = RoundedCornerShape(22.dp),
                         colors = TextFieldDefaults.colors(
@@ -1751,99 +1823,91 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         ),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
                     )
-                }
-                info?.let {
-                    Text(
-                        text = it,
-                        color = PrimaryBlue,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.fillMaxWidth().background(p.header).padding(horizontal = 16.dp, vertical = 4.dp)
-                    )
-                }
-                error?.let {
-                    Text(
-                        text = it,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.fillMaxWidth().background(p.header).padding(horizontal = 16.dp, vertical = 4.dp)
-                    )
-                }
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth().background(p.header).padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    item {
-                        FilterChip(
-                            selected = centerFilter == null,
-                            onClick = { centerFilter = null },
-                            label = { Text("Hammasi") }
-                        )
-                    }
-                    items(centerOptions, key = { it.first }) { (id, name) ->
-                        FilterChip(
-                            selected = centerFilter == id,
-                            onClick = { centerFilter = if (centerFilter == id) null else id },
-                            label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        )
-                    }
-                }
-                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    items(shown, key = { it.key }) { user ->
-                        SuperUserRow(user, p, onOpen = { open = user }, onToggleVerified = {
-                            scope.launch {
-                                ChatRepository.setUserVerified(token, user.key, !user.verified)
-                                    .onSuccess {
-                                        users = users.map { if (it.key == user.key) it.copy(verified = !user.verified) else it }
-                                        info = "${user.name}: ${if (!user.verified) "galichka qo'yildi" else "galichka olib tashlandi"}"
-                                    }
-                                    .onFailure { error = it.localizedMessage ?: "Belgilanmadi" }
-                            }
-                        })
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 84.dp)
-                                .height(1.dp)
-                                .background(p.divider)
-                        )
-                    }
-                    if (shown.isEmpty()) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         item {
-                            Text(
-                                text = "Foydalanuvchilar topilmadi.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = p.sub,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(24.dp)
+                            FilterChip(
+                                selected = centerFilter == null,
+                                onClick = { centerFilter = null },
+                                label = { Text("Barcha markazlar") }
+                            )
+                        }
+                        items(centerOptions, key = { it.first }) { (id, name) ->
+                            FilterChip(
+                                selected = centerFilter == id,
+                                onClick = { centerFilter = if (centerFilter == id) null else id },
+                                label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             )
                         }
                     }
+                    info?.let {
+                        Text(
+                            text = it,
+                            color = PrimaryBlue,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
+                    }
+                    error?.let {
+                        Text(
+                            text = it,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
+                    }
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        items(shown, key = { it.key }) { user ->
+                            SuperUserRow(user, p, onOpen = { open = user }, onToggleVerified = {
+                                scope.launch {
+                                    ChatRepository.setUserVerified(token, user.key, !user.verified)
+                                        .onSuccess {
+                                            users = users.map { if (it.key == user.key) it.copy(verified = !user.verified) else it }
+                                            info = "${user.name}: ${if (!user.verified) "galichka qo'yildi" else "galichka olib tashlandi"}"
+                                        }
+                                        .onFailure { error = it.localizedMessage ?: "Belgilanmadi" }
+                                }
+                            })
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 84.dp)
+                                    .height(1.dp)
+                                    .background(p.divider)
+                            )
+                        }
+                        if (shown.isEmpty()) {
+                            item {
+                                Text(
+                                    text = "Foydalanuvchilar topilmadi.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = p.sub,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().padding(24.dp)
+                                )
+                            }
+                        }
+                    }
                 }
+            } else {
+                ChatThreadView(
+                    identity = ChatIdentity(centerId = u.centerId, superToken = token),
+                    thread = OpenThread(
+                        key = u.key,
+                        channel = ChatRepository.CHANNEL_PLATFORM,
+                        studentId = u.key,
+                        title = u.name,
+                        subtitle = u.centerName,
+                        verified = u.verified,
+                        avatar = u.avatar,
+                        iconRes = if (u.kind == "TEACHER") R.drawable.teacher_owl else null
+                    ),
+                    p = p,
+                    onBack = { open = null }
+                )
             }
-            FloatingActionButton(
-                onClick = { showBroadcast = true },
-                containerColor = PrimaryBlue,
-                contentColor = Color.White,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Hammaga yozish")
-            }
-        } else {
-            ChatThreadView(
-                identity = ChatIdentity(centerId = u.centerId, superToken = token),
-                thread = OpenThread(
-                    key = u.key,
-                    channel = ChatRepository.CHANNEL_PLATFORM,
-                    studentId = u.key,
-                    title = u.name,
-                    subtitle = u.centerName,
-                    verified = u.verified,
-                    avatar = u.avatar,
-                    iconRes = if (u.kind == "TEACHER") R.drawable.teacher_owl else null
-                ),
-                p = p,
-                onBack = { open = null }
-            )
         }
     }
 
