@@ -988,18 +988,20 @@ private fun ChatListItem(row: ListRow, unread: Boolean, p: ChatPalette, onClick:
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = row.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = p.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                if (row.verified) {
-                    VerifiedBadge()
-                    Spacer(Modifier.width(4.dp))
+                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = row.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = p.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (row.verified) {
+                        Spacer(Modifier.width(4.dp))
+                        VerifiedBadge()
+                    }
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(
@@ -1191,24 +1193,27 @@ private fun ChatThreadView(
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = thread.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = p.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = thread.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = p.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (thread.verified) {
+                            Spacer(Modifier.width(4.dp))
+                            VerifiedBadge()
+                        }
+                    }
                     Text(
                         text = thread.subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = p.sub,
                         maxLines = 1
                     )
-                }
-                if (thread.verified) {
-                    VerifiedBadge()
-                    Spacer(Modifier.width(6.dp))
                 }
                 if (isDirect || thread.channel == ChatRepository.CHANNEL_PEER) {
                     PillTextButton(
