@@ -164,6 +164,7 @@ fun JournalScreen(
     var selectedMonth by remember { mutableStateOf(MainViewModel.currentMonthKey()) }
     var activeDate by remember { mutableStateOf(MainViewModel.todayDate()) }
     var searchQuery by remember { mutableStateOf("") }
+    var onlyUnfilled by remember { mutableStateOf(false) }
     var customAddedDates by remember { mutableStateOf(setOf<String>()) }
 
     var editingCell by remember { mutableStateOf<Pair<StudentRecord, String>?>(null) }
@@ -225,6 +226,11 @@ fun JournalScreen(
             .filter { it.assignedDate.startsWith(selectedMonth) }
             .groupBy { "${it.studentId}|${it.assignedDate}" }
             .mapValues { (_, list) -> list.maxByOrNull { it.updatedAtEpoch } }
+    }
+    // Faqat baho qo'yilmagan kunlari bor o'quvchilar (filtr yoqilganda)
+    val visibleStudents = remember(filteredStudents, onlyUnfilled, monthDates, hwLookup) {
+        if (!onlyUnfilled) filteredStudents
+        else filteredStudents.filter { st -> monthDates.any { d -> hwLookup["${st.id}|$d"] == null } }
     }
 
     val hScroll = rememberScrollState()
@@ -437,6 +443,11 @@ fun JournalScreen(
                             selected = selectedGroupId == null,
                             onClick = { selectedGroupId = null },
                             label = { Text("Barcha guruhlar") }
+                        )
+                        FilterChip(
+                            selected = onlyUnfilled,
+                            onClick = { onlyUnfilled = !onlyUnfilled },
+                            label = { Text("Faqat bo'sh katakli") }
                         )
                         data.groups.forEach { grp ->
                             FilterChip(
@@ -668,7 +679,7 @@ fun JournalScreen(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
 
                         // Student Rows
-                        filteredStudents.forEachIndexed { idx, stu ->
+                        visibleStudents.forEachIndexed { idx, stu ->
                             val rowBg = if (idx % 2 == 0) {
                                 MaterialTheme.colorScheme.surface
                             } else {
@@ -739,7 +750,10 @@ fun JournalScreen(
                                                 .width(DATE_COL_WIDTH)
                                                 .height(CELL_HEIGHT)
                                                 .graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }
-                                                .background(style.bgColor)
+                                                .background(
+                                                    if (style.bgColor == Color.Transparent && shortUzWeekday(d) in setOf("Sh", "Ya")) Color(0x0D000000)
+                                                    else style.bgColor
+                                                )
                                                 .clickable {
                                                     if (isFrozen(d)) {
                                                         frozenRequestDate = d
