@@ -81,6 +81,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.minimumInteractiveComponentSize
 import com.example.ui.components.CleanCard
 import com.example.ui.components.KpiTile
+import com.example.ui.components.ModernPrimaryButton
 import com.example.ui.components.ModernToolbarButton
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SoftQuickActionTile
@@ -558,6 +559,35 @@ fun DashboardScreen(
                             }
                             StatusPill("$groupStudentCount nafar", SuccessContainer, SuccessGreen)
                         }
+                    }
+                }
+            }
+        }
+
+        // Admin uchun: ustozsiz o'quvchilar haqida ogohlantirish
+        if (data.isAdmin) {
+            val unassignedCount = data.students.count { st ->
+                st.teacherUid.isBlank() || st.teacherUid == data.center.ownerUid || st.teacherUid.startsWith("admin_")
+            }
+            if (unassignedCount > 0) {
+                item {
+                    CleanCard(modifier = Modifier.fillMaxWidth(), accentGlow = WarningAmber) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Warning, contentDescription = null, tint = WarningAmber, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "$unassignedCount ta o'quvchi hali ustozga biriktirilmagan",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        ModernPrimaryButton(
+                            text = "Biriktirish",
+                            onClick = { onNavigateMenu(MenuDestination.ADMIN_PANEL) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }

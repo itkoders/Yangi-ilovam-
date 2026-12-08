@@ -1253,7 +1253,9 @@ app.post('/api/center/students/save', async (req, res) => {
         portal_login, portal_code, portal_key, version, created_at_epoch, updated_at_epoch
       ) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$19)
       ON CONFLICT (id) DO UPDATE SET
-        teacher_uid = EXCLUDED.teacher_uid, member_uids = EXCLUDED.member_uids,
+        teacher_uid = CASE WHEN students.group_id = EXCLUDED.group_id AND students.teacher_uid <> ''
+          THEN students.teacher_uid ELSE EXCLUDED.teacher_uid END,
+        member_uids = EXCLUDED.member_uids,
         full_name = EXCLUDED.full_name, phone = EXCLUDED.phone, parent_phone = EXCLUDED.parent_phone,
         group_id = EXCLUDED.group_id, group_name = EXCLUDED.group_name, subject = EXCLUDED.subject,
         enrolled_date = EXCLUDED.enrolled_date, monthly_fee = EXCLUDED.monthly_fee,
