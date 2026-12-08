@@ -304,14 +304,14 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
     rows.add(
         ListRow(
             key = "platform",
-            title = "Super Admin",
+            title = "Qo'llab-quvvatlash xizmati",
             subtitle = "Rasmiy xabarlar",
             last = t?.platform,
             channel = ChatRepository.CHANNEL_PLATFORM,
             studentId = "",
             primaryTag = "SHAXSIY",
             primaryTagColor = PrimaryBlue,
-            iconRes = null,
+            iconRes = R.drawable.support_agent,
             verified = true
         )
     )
@@ -366,7 +366,10 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
             )
         )
     }
-    return rows.sortedByDescending { it.last?.atEpoch ?: 0L }
+    // Super Admin chati doim ro'yxatning eng tepasida (qadalgan), qolganlari oxirgi xabar bo'yicha.
+    return rows.sortedWith(
+        compareByDescending<ListRow> { it.key == "platform" }.thenByDescending { it.last?.atEpoch ?: 0L }
+    )
 }
 
 /** Xabarlarni id bo'yicha birlashtiradi va vaqt bo'yicha tartiblaydi. */
@@ -1572,7 +1575,16 @@ private fun Bubble(
     ) {
         if (!mine) {
             if (showName) {
-                AvatarPhoto(b64 = profile?.avatar.orEmpty(), name = msg.senderName, size = 30.dp, isTeacher = msg.senderKind == "TEACHER")
+                if (msg.senderKind == "SUPER") {
+                    Image(
+                        painter = painterResource(R.drawable.support_agent),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(0xFFE6EEFF))
+                    )
+                } else {
+                    AvatarPhoto(b64 = profile?.avatar.orEmpty(), name = msg.senderName, size = 30.dp, isTeacher = msg.senderKind == "TEACHER")
+                }
             } else {
                 Spacer(Modifier.width(30.dp))
             }
