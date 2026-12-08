@@ -343,10 +343,12 @@ class CenterRepository(
             } else {
                 try {
                     // Yangi markaz: serverda ro'yxatdan o'tkaziladi (/api/center/register)
-                    PortalApi.post(
+                    val reply = PortalApi.post(
                         "/api/center/register",
                         JSONObject().put("code", cleanCode).put("centerName", requestedName)
-                    ).optString("centerId").ifBlank { throw IOException("Markaz yaratilmadi.") }
+                    )
+                    if (reply.optBoolean("isNew")) PlanPromoState.markNew()
+                    reply.optString("centerId").ifBlank { throw IOException("Markaz yaratilmadi.") }
                 } catch (e: PortalHttpException) {
                     // Kod allaqachon bor bo'lsa, oddiy kirish
                     if (e.code == 409) loginAdminPortal(cleanCode) else throw e

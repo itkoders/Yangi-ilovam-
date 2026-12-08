@@ -1661,7 +1661,7 @@ private fun VerifiedBadge() {
     val angle by spin.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 3200, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 30000, easing = LinearEasing)),
         label = "verified_angle"
     )
     Image(

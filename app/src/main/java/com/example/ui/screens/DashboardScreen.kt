@@ -52,7 +52,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,6 +83,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.minimumInteractiveComponentSize
 import com.example.data.remote.BillingRepository
+import com.example.data.remote.PlanPromoState
 import com.example.ui.components.CleanCard
 import com.example.ui.components.KpiTile
 import com.example.ui.components.ModernPrimaryButton
@@ -174,6 +177,35 @@ fun DashboardScreen(
                 st.currentMonthDebt > 0.0 ||
                 (st.averageTestPercent > 0.0 && st.averageTestPercent < 60.0)
         }.take(5)
+    }
+
+    // Yangi markaz ro'yxatdan o'tganda: tariflar reklamasi (faqat bir marta)
+    var planPromo by remember { mutableStateOf<List<BillingRepository.Tariff>?>(null) }
+    LaunchedEffect(data.isAdmin, data.center.id) {
+        if (data.isAdmin && PlanPromoState.consume()) {
+            BillingRepository.fetchCenter(staffChatIdentity(data)).onSuccess { b ->
+                planPromo = b.tariffs.filter { it.active }
+            }
+        }
+    }
+    planPromo?.let { list ->
+        AlertDialog(
+            onDismissRequest = { planPromo = null },
+            title = { Text("Xush kelibsiz! 🎁", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Markazingiz hozir BEPUL tarifda. Kengaytirish uchun tariflar:")
+                    list.forEach { t ->
+                        Text(
+                            text = if (t.isFree) "• ${t.name}: ${t.maxStudents} tagacha o'quvchi" else
+                                "• ${t.name}: ${formatSoum(t.priceUzs)} • ${t.maxStudents} o'quvchi • ${t.durationDays} kun",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { planPromo = null }) { Text("Tushunarli") } }
+        )
     }
 
     // Admin: tarif muddati tugashi haqida ogohlantirish

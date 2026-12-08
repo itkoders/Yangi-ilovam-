@@ -180,3 +180,17 @@ object BillingRepository {
         Unit
     }
 }
+
+/** Yangi markaz ro'yxatdan o'tganda bir marta tarif reklamasini ko'rsatish uchun belgi. */
+object PlanPromoState {
+    @Volatile private var pending = false
+
+    fun markNew() { pending = true }
+
+    /** Belgi bo'lsa true qaytaradi va uni o'chiradi (reklama faqat bir marta chiqadi). */
+    fun consume(): Boolean {
+        val was = pending
+        pending = false
+        return was
+    }
+}

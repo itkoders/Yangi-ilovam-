@@ -2905,13 +2905,20 @@ app.post('/api/center/register', async (req, res) => {
     const ownerUid = `admin_${centerId}`;
     const now = nowEpoch();
     const members = JSON.stringify([ownerUid]);
+    // Yangi markaz avtomatik BEPUL tarifga ulanadi (to'lovsiz PRO berilmaydi).
+    const freeRow = (await client.query(
+      'SELECT id, name, max_students FROM tariff_plans WHERE is_free = true ORDER BY active DESC, created_at_epoch ASC LIMIT 1'
+    )).rows[0];
+    const freePlanId = freeRow?.id || 'tariff_free';
+    const freePlanName = freeRow?.name || 'FREE';
+    const freeMax = Number(freeRow?.max_students || 30);
     await client.query(
       `INSERT INTO centers (
         id, owner_uid, name, member_uids, admin_uids, admin_code_hash, last_admin_key,
         test_weight, attendance_weight, homework_weight, parent_portal_enabled,
-        version, created_at_epoch, updated_at_epoch
-      ) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, 50, 25, 25, TRUE, 1, $8, $8)`,
-      [centerId, ownerUid, centerName, members, members, adminKey, adminKey, now]
+        version, created_at_epoch, updated_at_epoch, plan, plan_id, max_students, plan_expires_at_epoch
+      ) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, 50, 25, 25, TRUE, 1, $8, $8, $9, $10, $11, 0)`,
+      [centerId, ownerUid, centerName, members, members, adminKey, adminKey, now, freePlanName, freePlanId, freeMax]
     );
     await client.query(
       `INSERT INTO admin_portals (
@@ -2929,6 +2936,8 @@ app.post('/api/center/register', async (req, res) => {
     });
     return res.status(201).json({
       ok: true,
+      isNew: true,
+      plan: freePlanName,
       centerId,
       centerName,
       role: 'ADMIN',
