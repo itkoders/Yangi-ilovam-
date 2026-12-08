@@ -567,7 +567,7 @@ fun DashboardScreen(
         item {
             SectionHeader(
                 title = "Tezkor boshqaruv",
-                countText = "4 ta"
+                countText = "1 ta"
             )
             Spacer(Modifier.height(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -575,35 +575,6 @@ fun DashboardScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    SoftQuickActionTile(
-                        label = "Elektron jurnal",
-                        subtitle = "Excel uslubida baholash",
-                        icon = Icons.Default.TableView,
-                        accentColor = PrimaryBlue,
-                        onClick = { onNavigateMenu(MenuDestination.JOURNAL) },
-                        modifier = Modifier.weight(1f).testTag("quick_journal")
-                    )
-                    SoftQuickActionTile(
-                        label = "Davomat",
-                        subtitle = "Bugungi keldi/kelmadi",
-                        icon = Icons.AutoMirrored.Filled.FactCheck,
-                        accentColor = SuccessGreen,
-                        onClick = { onNavigateMenu(MenuDestination.ATTENDANCE) },
-                        modifier = Modifier.weight(1f).testTag("quick_attendance")
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    SoftQuickActionTile(
-                        label = "OMR skaner",
-                        subtitle = "Blanka va kamera",
-                        icon = Icons.Default.DocumentScanner,
-                        accentColor = TertiaryIndigo,
-                        onClick = { onNavigateMenu(MenuDestination.OMR) },
-                        modifier = Modifier.weight(1f).testTag("quick_omr")
-                    )
                     SoftQuickActionTile(
                         label = if (data.isAdmin) "Admin paneli" else "To'lovlar",
                         subtitle = if (data.isAdmin) "Ustozlar va ruxsatlar" else "Oylik va qarzdorlik",

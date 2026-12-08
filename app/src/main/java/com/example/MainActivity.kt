@@ -1339,11 +1339,7 @@ private fun AuthenticatedAppShell(
                                                             viewModel.buildTeacherInviteText(teacher, data.center.name)
                                                         },
                                                         onUpdateAdminCode = viewModel::updateAdminCode,
-                                                        onShowMessage = viewModel::showMessage,
-                                                        journalLock = journalLock,
-                                                        onRefreshJournalLocks = viewModel::refreshJournalLocks,
-                                                        onSetJournalDateUnlocked = viewModel::setJournalDateUnlocked,
-                                                        onDecideJournalRequest = viewModel::decideJournalRequest
+                                                        onShowMessage = viewModel::showMessage
                                                     )
                                                 }
                                                 composable(MenuDestination.GROUPS.route) {
@@ -1511,6 +1507,10 @@ private fun AuthenticatedAppShell(
                                                         },
                                                         onOpenAdminPanel = { navigateToMenu(MenuDestination.ADMIN_PANEL) },
                                                         onShowMessage = viewModel::showMessage,
+                                                        journalLock = journalLock,
+                                                        onRefreshJournalLocks = viewModel::refreshJournalLocks,
+                                                        onSetJournalDateUnlocked = viewModel::setJournalDateUnlocked,
+                                                        onDecideJournalRequest = viewModel::decideJournalRequest,
                                                         onSignOut = {
                                                             scope.launch { prefs.clearAllRoleSessions() }
                                                         }

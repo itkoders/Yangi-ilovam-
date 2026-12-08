@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.viewmodel.JournalLockUi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -391,6 +392,10 @@ fun SettingsScreen(
     onCheckForUpdates: (String) -> Unit = {},
     onOpenAdminPanel: () -> Unit = {},
     onShowMessage: (String) -> Unit = {},
+    journalLock: JournalLockUi = JournalLockUi(),
+    onRefreshJournalLocks: () -> Unit = {},
+    onSetJournalDateUnlocked: (String, Boolean, String) -> Unit = { _, _, _ -> },
+    onDecideJournalRequest: (String, Boolean) -> Unit = { _, _ -> },
     onSignOut: () -> Unit
 ) {
     val context = LocalContext.current
@@ -437,6 +442,14 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(10.dp))
                 if (isAdmin) {
+                    JournalUnlockCard(
+                        journalLock = journalLock,
+                        onRefreshJournalLocks = onRefreshJournalLocks,
+                        onSetJournalDateUnlocked = onSetJournalDateUnlocked,
+                        onDecideJournalRequest = onDecideJournalRequest,
+                        onShowMessage = onShowMessage
+                    )
+                    Spacer(Modifier.height(10.dp))
                     Text(
                         text = "Siz markaz administratorisiz. O'qituvchilar, guruhlar, baholash foizlari, moliya va avto-yangilanish sozlamalari Admin panelida joylashgan.",
                         style = MaterialTheme.typography.bodySmall,

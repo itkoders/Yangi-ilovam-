@@ -114,7 +114,6 @@ import com.example.ui.theme.WarningAmber
 import com.example.ui.theme.WarningContainer
 import com.example.BuildConfig
 import com.example.domain.update.AppUpdateChecker
-import com.example.ui.viewmodel.JournalLockUi
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.SessionData
 import java.util.Locale
@@ -156,11 +155,7 @@ fun AdminPanelScreen(
     onSendPayrollNotification: (TeacherKpiSummary) -> Unit = {},
     onBuildInviteText: (TeacherRecord) -> String,
     onUpdateAdminCode: (String) -> Unit = {},
-    onShowMessage: (String) -> Unit,
-    journalLock: JournalLockUi = JournalLockUi(),
-    onRefreshJournalLocks: () -> Unit = {},
-    onSetJournalDateUnlocked: (String, Boolean, String) -> Unit = { _, _, _ -> },
-    onDecideJournalRequest: (String, Boolean) -> Unit = { _, _ -> }
+    onShowMessage: (String) -> Unit
 ) {
     if (!data.isAdmin) {
         Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -395,91 +390,6 @@ fun AdminPanelScreen(
                 }
 
                 AdminSectionTab.GROUPS_STUDENTS -> {
-                    item {
-                        LaunchedEffect(Unit) { onRefreshJournalLocks() }
-                        var unlockDateText by remember { mutableStateOf("") }
-                        CleanCard(modifier = Modifier.fillMaxWidth(), accentGlow = PrimaryBlue) {
-                            Text("Jurnalni muzdan yechish", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "Bugun: ${journalLock.today.ifBlank { "—" }} • Keyingi muzlatish: ${
-                                    if (journalLock.nextFreezeAt > 0L) java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.US)
-                                        .apply { timeZone = java.util.TimeZone.getTimeZone("Asia/Tashkent") }
-                                        .format(java.util.Date(journalLock.nextFreezeAt * 1000L)) else "—"
-                                }",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            if (journalLock.requests.isEmpty()) {
-                                Text("Kutilayotgan o'qituvchi so'rovlari yo'q.", style = MaterialTheme.typography.bodySmall)
-                            } else {
-                                journalLock.requests.forEach { req ->
-                                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                                        Text("${req.teacherName} • ${req.date}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                        Text(req.reason, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Spacer(Modifier.height(4.dp))
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            ModernToolbarButton(
-                                                text = "Tasdiqlash",
-                                                icon = Icons.Default.Check,
-                                                tone = ToolbarButtonTone.PRIMARY,
-                                                onClick = { onDecideJournalRequest(req.id, true) }
-                                            )
-                                            ModernToolbarButton(
-                                                text = "Rad etish",
-                                                icon = Icons.Default.Close,
-                                                tone = ToolbarButtonTone.OUTLINED,
-                                                onClick = { onDecideJournalRequest(req.id, false) }
-                                            )
-                                        }
-                                    }
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                                }
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = unlockDateText,
-                                onValueChange = { unlockDateText = it.take(10) },
-                                label = { Text("Sana (YYYY-MM-DD)") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            ModernPrimaryButton(
-                                text = "Kunni 24 soatga ochish",
-                                onClick = {
-                                    val d = unlockDateText.trim()
-                                    if (Regex("\\d{4}-\\d{2}-\\d{2}").matches(d)) {
-                                        onSetJournalDateUnlocked(d, true, "Admin paneldan ochildi")
-                                        unlockDateText = ""
-                                    } else {
-                                        onShowMessage("Sanani YYYY-MM-DD ko'rinishida kiriting.")
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            if (journalLock.unlocked.isNotEmpty()) {
-                                Spacer(Modifier.height(8.dp))
-                                Text("Ochiq kunlar:", style = MaterialTheme.typography.labelMedium)
-                                journalLock.unlocked.sorted().forEach { d ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(d, style = MaterialTheme.typography.bodyMedium)
-                                        ModernToolbarButton(
-                                            text = "Qayta muzlatish",
-                                            icon = Icons.Default.Lock,
-                                            tone = ToolbarButtonTone.OUTLINED,
-                                            onClick = { onSetJournalDateUnlocked(d, false, "") }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
                     item {
                         CleanCard(modifier = Modifier.fillMaxWidth()) {
                             Text(
