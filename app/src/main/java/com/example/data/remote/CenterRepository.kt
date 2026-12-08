@@ -1798,6 +1798,17 @@ class CenterRepository(
     }
 
     /** Super Admin: markazga ko'k tasdiqlash belgisini qo'yish yoki olib tashlash. */
+    /** Markazni barcha ma'lumotlari bilan birga to'liq o'chiradi. confirmName markaz nomi bilan mos bo'lishi shart. */
+    suspend fun deleteCenterBySuperAdmin(centerId: String, confirmName: String): Result<Unit> = runCatching {
+        PortalApi.superRequest(
+            "DELETE",
+            "/api/super-admin/centers/$centerId",
+            JSONObject().put("confirmName", confirmName)
+        )
+        notifyCenterUpdated(centerId)
+        Unit
+    }
+
     suspend fun setCenterVerifiedBySuperAdmin(centerId: String, verified: Boolean): Result<Unit> {
         return try {
             PortalApi.superRequest(

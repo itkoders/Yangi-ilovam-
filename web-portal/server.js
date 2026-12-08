@@ -8,7 +8,8 @@ const { Pool } = require('pg');
 
 const PORT = Number(process.env.PORT || 3000);
 const NODE_ENV = process.env.NODE_ENV || 'development';
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+// Sessiya kaliti: env bo'lmasa bazada saqlanadi, shunda server qayta ishga tushganda sessiyalar buzilmaydi.
+let SESSION_SECRET = process.env.SESSION_SECRET || '';
 
 function normalizeConnectionString(raw) {
   let value = String(raw || '').trim();
@@ -423,12 +424,29 @@ const SCHEMA_STATEMENTS = [
 ];
 
 let schemaReady = false;
+async function loadSessionSecret() {
+  if (SESSION_SECRET) return;
+  const row = (await pool.query("SELECT value FROM app_settings WHERE key = 'session_secret'")).rows[0];
+  if (row?.value) {
+    SESSION_SECRET = row.value;
+    return;
+  }
+  const fresh = crypto.randomBytes(32).toString('hex');
+  await pool.query(
+    "INSERT INTO app_settings (key, value, updated_at_epoch) VALUES ('session_secret', $1, $2) ON CONFLICT (key) DO NOTHING",
+    [fresh, nowEpoch()]
+  );
+  const stored = (await pool.query("SELECT value FROM app_settings WHERE key = 'session_secret'")).rows[0];
+  SESSION_SECRET = stored?.value || fresh;
+}
+
 async function ensureSchema() {
   if (!pool) throw new Error('NEON_DATABASE_URL sozlanmagan.');
   if (schemaReady) return;
   for (const ddl of SCHEMA_STATEMENTS) {
     await pool.query(ddl);
   }
+  await loadSessionSecret();
   schemaReady = true;
 }
 
@@ -3814,6 +3832,43 @@ app.post('/api/super-admin/tariffs', requireRole('SUPER_ADMIN'), async (req, res
 });
 
 // Super admin: tarifni o'chirish (faqat yashirish; bepul tarif o'chirilmaydi)
+// Markazni to'liq o'chirish: barcha bog'liq ma'lumotlar bilan birga. Tasdiq uchun markaz nomi yuboriladi.
+const CENTER_SCOPED_TABLES = [
+  'chat_thread_blocks', 'test_blocks', 'test_pdfs', 'journal_unlocks', 'journal_unlock_requests',
+  'journal_unlock_log', 'payment_requests', 'admin_portals', 'attendance_records', 'homework_records',
+  'assessment_tests', 'test_attempts', 'payment_records', 'chat_messages', 'notification_records',
+  'parent_portals', 'students', 'study_groups', 'teachers'
+];
+
+app.delete('/api/super-admin/centers/:id', requireRole('SUPER_ADMIN'), async (req, res) => {
+  const centerId = sanitizeShort(req.params.id, 80);
+  let client;
+  try {
+    await ensureSchema();
+    const found = (await pool.query('SELECT name FROM centers WHERE id = $1', [centerId])).rows[0];
+    if (!found) return res.status(404).json({ error: 'Markaz topilmadi.' });
+    const typed = String(req.body?.confirmName || '').trim();
+    if (typed !== String(found.name || '').trim()) {
+      return res.status(400).json({ error: "Tasdiq noto'g'ri: markaz nomini aniq kiriting." });
+    }
+    client = await pool.connect();
+    await client.query('BEGIN');
+    for (const table of CENTER_SCOPED_TABLES) {
+      await client.query(`DELETE FROM ${table} WHERE center_id = $1`, [centerId]);
+    }
+    await client.query('DELETE FROM centers WHERE id = $1', [centerId]);
+    await client.query('COMMIT');
+    responseCache.clear();
+    return res.json({ ok: true, deletedCenterId: centerId, name: found.name });
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    console.error('Markazni o\'chirishda xato:', err.message);
+    return res.status(500).json({ error: "Markazni o'chirib bo'lmadi." });
+  } finally {
+    if (client) client.release();
+  }
+});
+
 app.delete('/api/super-admin/tariffs/:id', requireRole('SUPER_ADMIN'), async (req, res) => {
   try {
     await ensureSchema();
@@ -3880,6 +3935,7 @@ app.get('*', (_req, res) => {
 
 app.listen(PORT, () => {
   console.log(`Ta'lim Nazorati Render Web Portal listening on port ${PORT}`);
+  ensureSchema().catch((e) => console.error('Sxema yuklanmadi:', e.message));
   sweepExpiredPlans().catch((e) => console.error('Tarif muddatini tekshirishda xato:', e.message));
   setInterval(() => {
     sweepExpiredPlans().catch((e) => console.error('Tarif muddatini tekshirishda xato:', e.message));

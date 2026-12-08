@@ -144,6 +144,7 @@ fun SuperAdminHostScreen(
     var showCreateCenterDialog by remember { mutableStateOf(false) }
     var editingCenter by remember { mutableStateOf<CenterGlobalOverview?>(null) }
     var resetKeyTarget by remember { mutableStateOf<CenterGlobalOverview?>(null) }
+    var deleteTarget by remember { mutableStateOf<CenterGlobalOverview?>(null) }
     var showSuperChat by remember { mutableStateOf(false) }
     var showBilling by remember { mutableStateOf(false) }
 
@@ -480,6 +481,7 @@ fun SuperAdminHostScreen(
                                                 },
                                                 onEdit = { editingCenter = overview },
                                                 onResetKey = { resetKeyTarget = overview },
+                                                onDelete = { deleteTarget = overview },
                                                 onToggleVerified = { v ->
                                                     scope.launch {
                                                         isMutating = true
@@ -533,6 +535,7 @@ fun SuperAdminHostScreen(
                                     },
                                     onEdit = { editingCenter = overview },
                                     onResetKey = { resetKeyTarget = overview },
+                                    onDelete = { deleteTarget = overview },
                                     onToggleVerified = { v ->
                                         scope.launch {
                                             isMutating = true
@@ -957,6 +960,53 @@ fun SuperAdminHostScreen(
         )
     }
 
+    deleteTarget?.let { target ->
+        var typed by remember(target.center.id) { mutableStateOf("") }
+        var deleting by remember(target.center.id) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { if (!deleting) deleteTarget = null },
+            title = { Text("Markazni o'chirish", fontWeight = FontWeight.Bold, color = ErrorRed) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "\"${target.center.name}\" markazi va uning barcha o'quvchilari, ustozlari, davomat, uy vazifa, test, to'lov va chat ma'lumotlari butunlay o'chadi. Bu qaytarib bo'lmaydi.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text("Tasdiq uchun markaz nomini aniq yozing:", style = MaterialTheme.typography.labelMedium)
+                    OutlinedTextField(
+                        value = typed,
+                        onValueChange = { typed = it },
+                        singleLine = true,
+                        placeholder = { Text(target.center.name) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !deleting && typed.trim() == target.center.name.trim(),
+                    onClick = {
+                        deleting = true
+                        scope.launch {
+                            val res = repository.deleteCenterBySuperAdmin(target.center.id, typed.trim())
+                            deleting = false
+                            deleteTarget = null
+                            res.onSuccess {
+                                showMessage("${target.center.name} markazi o'chirildi.")
+                                refreshTick++
+                            }.onFailure { err ->
+                                showMessage(err.localizedMessage ?: "O'chirib bo'lmadi")
+                            }
+                        }
+                    }
+                ) { Text("O'chirish", color = ErrorRed, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }, enabled = !deleting) { Text("Bekor qilish") }
+            }
+        )
+    }
+
     resetKeyTarget?.let { target ->
         val c = target.center
         var nextAdminCode by remember(c.id) { mutableStateOf("") }
@@ -1028,7 +1078,8 @@ private fun SuperAdminCenterCard(
     onToggleActive: (Boolean) -> Unit,
     onEdit: () -> Unit,
     onResetKey: () -> Unit,
-    onToggleVerified: (Boolean) -> Unit = {}
+    onToggleVerified: (Boolean) -> Unit = {},
+    onDelete: () -> Unit = {}
 ) {
     val c = overview.center
     val isActive = !c.status.equals("SUSPENDED", ignoreCase = true)
@@ -1080,6 +1131,13 @@ private fun SuperAdminCenterCard(
             ) {
                 Text(if (overview.verified) "Belgini olib tashlash" else "Tasdiqlash (galichka)")
             }
+        }
+        TextButton(
+            onClick = onDelete,
+            enabled = !isMutating,
+            modifier = Modifier.align(Alignment.End)
+        ) {
+            Text("Markazni o'chirish", color = ErrorRed)
         }
         Spacer(Modifier.height(10.dp))
         Row(
