@@ -51,7 +51,7 @@ data class ChatLast(
 )
 
 /** Ro'yxatdagi bitta o'quvchi qatori. */
-data class ChatStudentRow(val id: String, val fullName: String, val last: ChatLast?, val blocked: Boolean = false, val avatar: String = "")
+data class ChatStudentRow(val id: String, val fullName: String, val last: ChatLast?, val blocked: Boolean = false, val avatar: String = "", val verified: Boolean = false)
 
 /** Chatlar ro'yxatining to'liq ma'lumoti. */
 data class ChatThreads(
@@ -65,7 +65,7 @@ data class ChatThreads(
 )
 
 /** O'quvchi-sinfdosh suhbati (ro'yxat uchun). */
-data class ChatPeer(val key: String, val studentId: String, val title: String, val last: ChatLast?, val avatar: String = "", val blocked: Boolean = false)
+data class ChatPeer(val key: String, val studentId: String, val title: String, val last: ChatLast?, val avatar: String = "", val blocked: Boolean = false, val verified: Boolean = false)
 
 /**
  * Kim yozayotgani. Ota-ona: portal kaliti. Admin: admin kaliti (accessKey).
@@ -119,12 +119,15 @@ object ChatRepository {
         identity: ChatIdentity,
         channel: String,
         studentId: String,
-        withProfiles: Boolean
+        withProfiles: Boolean,
+        sinceEpoch: Long = 0L
     ): Result<Pair<List<ChatMessage>, Map<String, ChatProfile>>> = try {
         val query = buildMap {
             put("channel", channel)
             if (studentId.isNotBlank()) put("studentId", studentId)
             if (withProfiles) put("profiles", "1")
+            // Faqat sinceEpoch'dan yangi xabarlar: har 2 soniyada butun ro'yxat yuklanmaydi.
+            if (sinceEpoch > 0L) put("since", sinceEpoch.toString())
         }
         val reply = PortalApi.getWithHeaders("/api/chat/messages", identity.headers(), query)
         val arr = reply.optJSONArray("messages") ?: JSONArray()
@@ -220,7 +223,8 @@ object ChatRepository {
                         fullName = o.optString("fullName"),
                         last = o.optJSONObject("last").toLast(),
                         blocked = o.optBoolean("blocked", false),
-                        avatar = o.optString("avatar")
+                        avatar = o.optString("avatar"),
+                        verified = o.optBoolean("verified", false)
                     )
                 },
                 centerVerified = reply.optBoolean("centerVerified", false),
@@ -235,7 +239,8 @@ object ChatRepository {
                             title = o.optString("title"),
                             last = o.optJSONObject("last").toLast(),
                             avatar = o.optString("avatar"),
-                            blocked = o.optBoolean("blocked", false)
+                            blocked = o.optBoolean("blocked", false),
+                            verified = o.optBoolean("verified", false)
                         )
                     }
                 }
