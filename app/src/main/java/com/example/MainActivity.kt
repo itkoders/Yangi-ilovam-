@@ -106,6 +106,7 @@ import com.example.data.local.ActivePortalSession
 import com.example.data.local.AppThemeMode
 import com.example.data.local.PreferencesStore
 import com.example.data.remote.CenterRepository
+import com.example.data.remote.GoogleSignInHelper
 import com.example.data.remote.PortalApi
 import com.example.domain.model.AssessmentTest
 import com.example.domain.model.ParentPortalSnapshot
@@ -399,7 +400,17 @@ fun AppContent(
                 onAuthSuccess = {},
                 onParentAuthFlowStateChanged = { inFlight -> parentAuthFlowInFlight = inFlight },
                 onVerifyAdminCode = { code, newCenterName ->
-                    val result = repository.verifyOrCreateAdminAccess(code, newCenterName)
+                    // Yangi markaz faqat Google hisobi bilan: avval token olinadi.
+                    val googleToken = if (newCenterName.isNullOrBlank()) {
+                        null
+                    } else {
+                        val activity = context as? android.app.Activity
+                            ?: return@AuthScreen Result.failure(IllegalStateException("Google kirish mumkin emas."))
+                        GoogleSignInHelper.fetchIdToken(activity).getOrElse {
+                            return@AuthScreen Result.failure(it)
+                        }
+                    }
+                    val result = repository.verifyOrCreateAdminAccess(code, newCenterName, googleToken)
                     if (result.isSuccess) {
                         val (centerId, adminKey) = result.getOrThrow()
                         prefs.saveAdminSession(centerId, adminKey)

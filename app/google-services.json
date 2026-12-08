@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "644223052784",
+    "project_id": "talim-nazorati",
+    "storage_bucket": "talim-nazorati.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:644223052784:android:bf5f55d9aa9c6c4e140b35",
+        "android_client_info": {
+          "package_name": "com.aistudio.talimnazorati.qxkmtv"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "644223052784-s764dog1d97qdogb4uv65gkeh15hvo39.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.talimnazorati.qxkmtv",
+            "certificate_hash": "c02480a0aed7f1818dd01d33ef2a95529cc4f77e"
+          }
+        },
+        {
+          "client_id": "644223052784-vpvttau359hisesmkunos545jqlk2dil.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBs3egL5wlrEnu48_JilwSgUxAvI_KmOnk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "644223052784-vpvttau359hisesmkunos545jqlk2dil.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

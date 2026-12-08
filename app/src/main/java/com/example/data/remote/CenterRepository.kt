@@ -328,7 +328,8 @@ class CenterRepository(
 
     suspend fun verifyOrCreateAdminAccess(
         codeInput: String,
-        createNewCenterName: String? = null
+        createNewCenterName: String? = null,
+        googleIdToken: String? = null
     ): Result<Pair<String, String>> {
         val cleanCode = PortalCredentialsGenerator.normalizeAdminCode(codeInput)
         if (!PortalCredentialsGenerator.isValidAdminCode(cleanCode)) {
@@ -343,10 +344,9 @@ class CenterRepository(
             } else {
                 try {
                     // Yangi markaz: serverda ro'yxatdan o'tkaziladi (/api/center/register)
-                    val reply = PortalApi.post(
-                        "/api/center/register",
-                        JSONObject().put("code", cleanCode).put("centerName", requestedName)
-                    )
+                    val body = JSONObject().put("code", cleanCode).put("centerName", requestedName)
+                    if (!googleIdToken.isNullOrBlank()) body.put("googleIdToken", googleIdToken)
+                    val reply = PortalApi.post("/api/center/register", body)
                     if (reply.optBoolean("isNew")) PlanPromoState.markNew()
                     reply.optString("centerId").ifBlank { throw IOException("Markaz yaratilmadi.") }
                 } catch (e: PortalHttpException) {
