@@ -327,37 +327,39 @@ fun DashboardScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            Spacer(Modifier.width(10.dp))
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = Color.White,
-                                shadowElevation = 3.dp,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .defaultMinSize(minHeight = 44.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable { onNavigateMenu(MenuDestination.JOURNAL) }
-                                    .testTag("hero_journal_quick_button")
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            if (!data.isAdmin) {
+                                Spacer(Modifier.width(10.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color.White,
+                                    shadowElevation = 3.dp,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .defaultMinSize(minHeight = 44.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable { onNavigateMenu(MenuDestination.JOURNAL) }
+                                        .testTag("hero_journal_quick_button")
                                 ) {
-                                    Icon(
-                                        Icons.Default.TableView,
-                                        contentDescription = "Elektron jurnal",
-                                        tint = PrimaryBlue,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = "Jurnalni ochish",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = PrimaryBlue,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.TableView,
+                                            contentDescription = "Elektron jurnal",
+                                            tint = PrimaryBlue,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "Jurnalni ochish",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = PrimaryBlue,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -536,7 +538,7 @@ fun DashboardScreen(
         }
 
         // 4. Bugungi darslar jadvali
-        if (todaysGroups.isNotEmpty()) {
+        if (!data.isAdmin && todaysGroups.isNotEmpty()) {
             item {
                 CleanCard(modifier = Modifier.fillMaxWidth()) {
                     Row(
