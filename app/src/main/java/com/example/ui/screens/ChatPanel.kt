@@ -796,9 +796,24 @@ private fun ClassmateRow(c: ChatClassmate, p: ChatPalette, onClick: () -> Unit) 
     }
 }
 
-/** Rasm bo'lsa rasmni, bo'lmasa ism bosh harfli avatarni ko'rsatadi. */
+/** Barcha o'qituvchilar uchun bir xil bayqush avatari. */
 @Composable
-private fun AvatarPhoto(b64: String, name: String, size: Dp) {
+private fun TeacherAvatar(size: Dp) {
+    Image(
+        painter = painterResource(R.drawable.teacher_owl),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.size(size).clip(CircleShape)
+    )
+}
+
+/** Rasm bo'lsa rasmni, bo'lmasa ism bosh harfli avatarni ko'rsatadi. O'qituvchi bo'lsa bayqush. */
+@Composable
+private fun AvatarPhoto(b64: String, name: String, size: Dp, isTeacher: Boolean = false) {
+    if (isTeacher) {
+        TeacherAvatar(size)
+        return
+    }
     val bmp = remember(b64) { base64ToImage(b64) }
     if (bmp != null) {
         Image(
@@ -953,7 +968,9 @@ private fun ChatListItem(row: ListRow, unread: Boolean, p: ChatPalette, onClick:
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (row.avatar.isNotBlank()) {
+        if (row.iconRes == R.drawable.teacher_owl) {
+            TeacherAvatar(size = 54.dp)
+        } else if (row.avatar.isNotBlank()) {
             AvatarPhoto(b64 = row.avatar, name = row.title, size = 54.dp)
         } else {
             Avatar(text = row.title, size = 54.dp, iconRes = row.iconRes)
@@ -1155,7 +1172,9 @@ private fun ChatThreadView(
                         tint = p.text
                     )
                 }
-                if (thread.avatar.isNotBlank()) {
+                if (thread.iconRes == R.drawable.teacher_owl) {
+                    TeacherAvatar(size = 40.dp)
+                } else if (thread.avatar.isNotBlank()) {
                     AvatarPhoto(b64 = thread.avatar, name = thread.title, size = 40.dp)
                 } else {
                     Avatar(text = thread.title, size = 40.dp, iconRes = thread.iconRes)
@@ -1475,7 +1494,7 @@ private fun Bubble(
     ) {
         if (!mine) {
             if (showName) {
-                AvatarPhoto(b64 = profile?.avatar.orEmpty(), name = msg.senderName, size = 30.dp)
+                AvatarPhoto(b64 = profile?.avatar.orEmpty(), name = msg.senderName, size = 30.dp, isTeacher = msg.senderKind == "TEACHER")
             } else {
                 Spacer(Modifier.width(30.dp))
             }
@@ -1792,7 +1811,8 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     title = u.name,
                     subtitle = u.centerName,
                     verified = u.verified,
-                    avatar = u.avatar
+                    avatar = u.avatar,
+                    iconRes = if (u.kind == "TEACHER") R.drawable.teacher_owl else null
                 ),
                 p = p,
                 onBack = { open = null }
@@ -1854,7 +1874,7 @@ private fun SuperUserRow(user: SuperChatUser, p: ChatPalette, onOpen: () -> Unit
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AvatarPhoto(b64 = user.avatar, name = user.name, size = 46.dp)
+        AvatarPhoto(b64 = user.avatar, name = user.name, size = 46.dp, isTeacher = user.kind == "TEACHER")
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
