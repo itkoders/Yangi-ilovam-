@@ -807,8 +807,6 @@ private fun AuthenticatedAppShell(
     }
 
     val navController = rememberNavController()
-    // Qo'llab-quvvatlash kartochkasi: rol bo'yicha rangi; uzoq bosilsa shu sessiya uchun yashiriladi.
-    var supportHidden by remember { mutableStateOf(false) }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: BottomTab.HOME.route
 
@@ -910,14 +908,13 @@ private fun AuthenticatedAppShell(
                             }
                         } else null
                     )
-                    if (!useRail && activeOnlineTest == null && !supportHidden) {
+                    if (!useRail && activeOnlineTest == null) {
                         SupportStrip(
                             accent = supportAccent,
                             onClick = {
                                 SupportChatBus.pending = true
                                 navController.navigate(BottomTab.CHAT.routeFor(isAdminRole))
-                            },
-                            onLongClick = { supportHidden = true }
+                            }
                         )
                     }
                     }

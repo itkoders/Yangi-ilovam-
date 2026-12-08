@@ -9,6 +9,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1020,14 +1021,24 @@ private fun ChatListItem(row: ListRow, unread: Boolean, p: ChatPalette, onClick:
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                if (isSupport) Brush.horizontalGradient(listOf(Color(0xFFDCE7FF), Color(0xFFEFF5FF)))
+                if (isSupport) Brush.horizontalGradient(listOf(Color(0xFFBFD4FF), Color(0xFFEAF2FF)))
                 else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
             )
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (row.iconRes == R.drawable.teacher_owl) {
+        if (isSupport) {
+            Image(
+                painter = painterResource(R.drawable.support_agent),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .border(2.dp, Color(0xFF1D4ED8), CircleShape)
+            )
+        } else if (row.iconRes == R.drawable.teacher_owl) {
             TeacherAvatar(size = 54.dp)
         } else if (row.avatar.isNotBlank()) {
             AvatarPhoto(b64 = row.avatar, name = row.title, size = 54.dp)
