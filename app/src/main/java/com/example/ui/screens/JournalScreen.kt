@@ -974,7 +974,8 @@ private fun resolveJournalCellVisual(
     }
 
     val score = hw?.readinessScore?.toInt()
-    val scoreLabel = score?.toString() ?: "—"
+    // Baho qo'yilmagan katak "+" bilan ko'rinadi, shunda bo'sh joylar darhol seziladi
+    val scoreLabel = score?.toString() ?: "+"
     val scoreColor = when {
         score == null -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
         score >= 95 -> Color(0xFFB7791F)
@@ -1060,7 +1061,7 @@ private fun JournalCellEditorDialog(
                         onClick = { includeGrade = false },
                         label = { Text("Bahosiz") }
                     )
-                    listOf(100, 90, 85, 80, 70, 60, 40, 0).forEach { preset ->
+                    listOf(100, 95, 90, 85, 80, 75, 70, 65, 60, 50, 40, 0).forEach { preset ->
                         FilterChip(
                             selected = includeGrade && scoreFloat.toInt() == preset,
                             onClick = {
