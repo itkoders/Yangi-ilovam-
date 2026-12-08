@@ -68,6 +68,7 @@ const SCHEMA_STATEMENTS = [
   `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE students ADD COLUMN IF NOT EXISTS avatar TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE students ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE students ADD COLUMN IF NOT EXISTS manual_teacher BOOLEAN NOT NULL DEFAULT false`,
   `ALTER TABLE students ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT FALSE`,
   `ALTER TABLE teachers ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT FALSE`,
   `CREATE TABLE IF NOT EXISTS chat_thread_blocks (
@@ -1255,6 +1256,7 @@ app.post('/api/center/students/save', async (req, res) => {
       ON CONFLICT (id) DO UPDATE SET
         teacher_uid = CASE WHEN students.group_id = EXCLUDED.group_id AND students.teacher_uid <> ''
           THEN students.teacher_uid ELSE EXCLUDED.teacher_uid END,
+        manual_teacher = CASE WHEN students.group_id = EXCLUDED.group_id THEN students.manual_teacher ELSE false END,
         member_uids = EXCLUDED.member_uids,
         full_name = EXCLUDED.full_name, phone = EXCLUDED.phone, parent_phone = EXCLUDED.parent_phone,
         group_id = EXCLUDED.group_id, group_name = EXCLUDED.group_name, subject = EXCLUDED.subject,
@@ -1787,7 +1789,7 @@ app.post('/api/center/teachers/save-admin', async (req, res) => {
     );
     await pool.query(
       `UPDATE students SET teacher_uid = $1, version = version + 1, updated_at_epoch = $2
-       WHERE center_id = $3 AND group_id = ANY($4::text[]) AND teacher_uid <> $1`,
+       WHERE center_id = $3 AND group_id = ANY($4::text[]) AND teacher_uid <> $1 AND manual_teacher = false`,
       [teacherUid, now, centerId, groupIds]
     );
     await pool.query(
@@ -3599,7 +3601,8 @@ app.post('/api/center/students/assign-teacher', async (req, res) => {
     }
     const members = [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, teacherUid].filter(Boolean))].slice(0, 50);
     const r = await pool.query(
-      `UPDATE students SET teacher_uid = $1, member_uids = $2::jsonb, version = version + 1, updated_at_epoch = $3
+      `UPDATE students SET teacher_uid = $1, member_uids = $2::jsonb, manual_teacher = true,
+         version = version + 1, updated_at_epoch = $3
        WHERE center_id = $4 AND id = ANY($5::text[]) AND teacher_uid <> $1`,
       [teacherUid, JSON.stringify(members), nowEpoch(), centerId, ids]
     );

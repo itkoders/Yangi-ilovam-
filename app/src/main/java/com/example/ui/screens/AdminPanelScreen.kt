@@ -427,6 +427,35 @@ fun AdminPanelScreen(
                     }
                     item {
                         CleanCard(modifier = Modifier.fillMaxWidth()) {
+                            Text("Ustozlar yuklamasi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(6.dp))
+                            val adminStudents = data.students.count {
+                                it.teacherUid.isBlank() || it.teacherUid == data.center.ownerUid || it.teacherUid.startsWith("admin_")
+                            }
+                            val loadRows = data.teachers.filter { it.active }.map { t ->
+                                Triple(
+                                    t.fullName.ifBlank { "Ustoz" },
+                                    data.students.count { it.teacherUid == t.teacherUid },
+                                    data.groups.count { it.teacherUid == t.teacherUid }
+                                )
+                            } + Triple("Admin (ustozsiz)", adminStudents, data.groups.count { it.teacherUid == data.center.ownerUid })
+                            loadRows.sortedByDescending { it.second }.forEach { (name, studentCount, groupCount) ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "$studentCount o'quvchi • $groupCount guruh",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        CleanCard(modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 text = "O'qituvchilar bo'yicha guruh nazorati",
                                 style = MaterialTheme.typography.titleMedium,
