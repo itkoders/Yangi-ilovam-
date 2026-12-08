@@ -1339,7 +1339,8 @@ private fun AuthenticatedAppShell(
                                                             viewModel.buildTeacherInviteText(teacher, data.center.name)
                                                         },
                                                         onUpdateAdminCode = viewModel::updateAdminCode,
-                                                        onShowMessage = viewModel::showMessage
+                                                        onShowMessage = viewModel::showMessage,
+                                                        onAssignStudentsToTeacher = viewModel::assignStudentsToTeacher
                                                     )
                                                 }
                                                 composable(MenuDestination.GROUPS.route) {

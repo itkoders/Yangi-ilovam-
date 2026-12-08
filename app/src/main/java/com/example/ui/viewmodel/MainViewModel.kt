@@ -1555,6 +1555,20 @@ class MainViewModel(
         }
     }
 
+    fun assignStudentsToTeacher(studentIds: List<String>, teacherUid: String) {
+        val data = requireOnlineAndData() ?: return
+        if (!data.isAdmin) {
+            _snackbarMessage.value = "O'quvchini ustozga faqat markaz admini biriktiradi."
+            return
+        }
+        if (studentIds.isEmpty() || teacherUid.isBlank()) return
+        viewModelScope.launch {
+            repository.assignStudentsToTeacher(data.center, teacherUid, studentIds)
+                .onSuccess { count -> _snackbarMessage.value = "$count ta o'quvchi ustozga biriktirildi." }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Biriktirishda xatolik." }
+        }
+    }
+
     fun recordPayment(
         studentAnalytics: StudentAnalytics,
         monthKey: String,

@@ -3575,6 +3575,38 @@ app.post('/api/parent/submit-test', resolveParent, async (req, res) => {
 });
 
 
+// Admin: o'quvchilarni bitta yoki bir nechta ustozga biriktirish (eski o'quvchilar uchun ham).
+app.post('/api/center/students/assign-teacher', async (req, res) => {
+  const b = req.body || {};
+  const centerId = sanitizeShort(b.centerId, 64);
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const teacherUid = sanitizeShort(b.teacherUid, 120);
+    if (!teacherUid) return res.status(400).json({ error: "Ustoz tanlanishi shart." });
+    const ids = (Array.isArray(b.studentIds) ? b.studentIds : [])
+      .map((x) => sanitizeShort(x, 64))
+      .filter(Boolean)
+      .slice(0, 500);
+    if (!ids.length) return res.status(400).json({ error: "Kamida bitta o'quvchi tanlang." });
+    const isAdminUid = teacherUid === center.owner_uid || teacherUid === `admin_${centerId}`;
+    if (!isAdminUid) {
+      const t = await pool.query('SELECT 1 FROM teachers WHERE center_id = $1 AND teacher_uid = $2 LIMIT 1', [centerId, teacherUid]);
+      if (!t.rows.length) return res.status(400).json({ error: "Bunday ustoz bu markazda topilmadi." });
+    }
+    const members = [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, teacherUid].filter(Boolean))].slice(0, 50);
+    const r = await pool.query(
+      `UPDATE students SET teacher_uid = $1, member_uids = $2::jsonb, version = version + 1, updated_at_epoch = $3
+       WHERE center_id = $4 AND id = ANY($5::text[]) AND teacher_uid <> $1`,
+      [teacherUid, JSON.stringify(members), nowEpoch(), centerId, ids]
+    );
+    res.json({ ok: true, updated: r.rowCount || 0 });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ===================== TARIFLAR VA TO'LOV (chek orqali) =====================
 
 // Tarif muddati tugagan markazlarni bepul (FREE) tarifga qaytaradi.

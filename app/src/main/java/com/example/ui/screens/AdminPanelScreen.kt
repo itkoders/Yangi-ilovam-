@@ -155,7 +155,8 @@ fun AdminPanelScreen(
     onSendPayrollNotification: (TeacherKpiSummary) -> Unit = {},
     onBuildInviteText: (TeacherRecord) -> String,
     onUpdateAdminCode: (String) -> Unit = {},
-    onShowMessage: (String) -> Unit
+    onShowMessage: (String) -> Unit,
+    onAssignStudentsToTeacher: (List<String>, String) -> Unit = { _, _ -> }
 ) {
     if (!data.isAdmin) {
         Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -390,6 +391,40 @@ fun AdminPanelScreen(
                 }
 
                 AdminSectionTab.GROUPS_STUDENTS -> {
+                    item {
+                        var showAssign by remember { mutableStateOf(false) }
+                        val unassigned = data.students.count { s ->
+                            s.teacherUid.isBlank() || s.teacherUid == data.center.ownerUid || s.teacherUid.startsWith("admin_")
+                        }
+                        CleanCard(modifier = Modifier.fillMaxWidth()) {
+                            Text("O'quvchilarni ustozga biriktirish", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Biriktirilmagan o'quvchilar: $unassigned ta",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            ModernPrimaryButton(
+                                text = "Biriktirishni ochish",
+                                onClick = { showAssign = true },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            if (showAssign) {
+                                StudentTeacherAssignDialog(
+                                    students = data.students,
+                                    teachers = data.teachers,
+                                    groups = data.groups,
+                                    adminUid = data.center.ownerUid,
+                                    onDismiss = { showAssign = false },
+                                    onAssign = { ids, uid ->
+                                        onAssignStudentsToTeacher(ids, uid)
+                                        showAssign = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                     item {
                         CleanCard(modifier = Modifier.fillMaxWidth()) {
                             Text(

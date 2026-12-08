@@ -73,6 +73,25 @@ class CenterRepository(
 
     private fun nowEpochSec(): Long = System.currentTimeMillis() / 1000L
 
+    /** Admin: tanlangan o'quvchilarni ustozga biriktiradi. Qaytaradi: yangilangan o'quvchilar soni. */
+    suspend fun assignStudentsToTeacher(center: TutoringCenter, teacherUid: String, studentIds: List<String>): Result<Int> {
+        return try {
+            val res = PortalApi.postAdmin(
+                "/api/center/students/assign-teacher",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("teacherUid", teacherUid)
+                    .put("studentIds", JSONArray(studentIds))
+            )
+            notifyCenterUpdated(center.id)
+            Result.success(res.optInt("updated"))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     private fun notifyCenterUpdated(centerId: String) {
         if (centerId.isNotBlank()) {
             refreshSignals.tryEmit(centerId)
