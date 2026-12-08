@@ -57,6 +57,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -1322,7 +1323,21 @@ private fun ChatThreadView(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().background(p.header).padding(12.dp)
             )
-        } else Surface(color = p.header) {
+        } else Column(modifier = Modifier.fillMaxWidth().background(p.header)) {
+            if (identity.superToken?.isNotBlank() == true && recorder == null) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(QUICK_REPLIES) { text ->
+                        AssistChip(
+                            onClick = { draft = text },
+                            label = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        )
+                    }
+                }
+            }
+        Surface(color = p.header) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(8.dp),
                 verticalAlignment = Alignment.Bottom,
@@ -1373,6 +1388,7 @@ private fun ChatThreadView(
                     }
                 }
             }
+            }
         }
     }
 
@@ -1386,6 +1402,15 @@ private fun ChatThreadView(
         )
     }
 }
+
+/** Super admin uchun tayyor javoblar. Bosilganda matn yozish maydoniga tushadi. */
+private val QUICK_REPLIES = listOf(
+    "To'lov tasdiqlandi ✅",
+    "Rahmat, murojaatingiz ko'rib chiqildi.",
+    "Savolingiz bo'lsa yozing.",
+    "Iltimos, markaz ma'lumotlarini tekshirib ko'ring.",
+    "Tizim yangilandi, qayta kirib ko'ring."
+)
 
 @Composable
 private fun CircleAction(color: Color, enabled: Boolean, description: String, onClick: () -> Unit) {

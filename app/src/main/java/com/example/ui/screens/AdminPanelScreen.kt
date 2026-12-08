@@ -75,6 +75,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -272,11 +275,12 @@ fun AdminPanelScreen(
                         .clip(RoundedCornerShape(22.dp))
                         .background(
                             Brush.linearGradient(
-                                listOf(PrimaryBlueDark, PrimaryBlue, SecondarySky)
+                                listOf(Color(0xFF0B2A6F), PrimaryBlue, Color(0xFF22D3EE))
                             )
                         )
                         .padding(18.dp)
                 ) {
+                    SnowOverlay(modifier = Modifier.matchParentSize())
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
@@ -322,9 +326,18 @@ fun AdminPanelScreen(
                 }
             }
 
-            // Section Filter Chips
+            // Section Filter Chips (yuqori ko'tarilgan konteynerda)
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 3.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                LazyRow(
+                    modifier = Modifier.padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     items(AdminSectionTab.entries, key = { it.name }) { tab ->
                         FilterChip(
                             selected = selectedTab == tab,
@@ -333,6 +346,7 @@ fun AdminPanelScreen(
                             modifier = Modifier.testTag("admin_tab_${tab.name}")
                         )
                     }
+                }
                 }
             }
 
@@ -1737,5 +1751,20 @@ private fun PermissionSwitchRow(
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+/** Qishki bezak: hero kartasi ustida yumshoq qor zarralari. */
+@Composable
+private fun SnowOverlay(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val rnd = java.util.Random(42L)
+        repeat(26) {
+            drawCircle(
+                color = Color.White.copy(alpha = 0.12f + rnd.nextFloat() * 0.18f),
+                radius = 1.5f + rnd.nextFloat() * 3.5f,
+                center = Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height)
+            )
+        }
     }
 }
