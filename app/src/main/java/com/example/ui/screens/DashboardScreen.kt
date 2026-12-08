@@ -55,6 +55,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +80,7 @@ import com.example.R
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.minimumInteractiveComponentSize
+import com.example.data.remote.BillingRepository
 import com.example.ui.components.CleanCard
 import com.example.ui.components.KpiTile
 import com.example.ui.components.ModernPrimaryButton
@@ -172,6 +174,18 @@ fun DashboardScreen(
                 st.currentMonthDebt > 0.0 ||
                 (st.averageTestPercent > 0.0 && st.averageTestPercent < 60.0)
         }.take(5)
+    }
+
+    // Admin: tarif muddati tugashi haqida ogohlantirish
+    var planDaysLeft by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(data.isAdmin, data.center.id) {
+        if (data.isAdmin) {
+            BillingRepository.fetchCenter(staffChatIdentity(data)).onSuccess { b ->
+                planDaysLeft = if (b.planExpiresAt > 0L) {
+                    ((b.planExpiresAt - System.currentTimeMillis() / 1000L) / 86400L)
+                } else null
+            }
+        }
     }
 
     LazyColumn(
@@ -560,6 +574,26 @@ fun DashboardScreen(
                             StatusPill("$groupStudentCount nafar", SuccessContainer, SuccessGreen)
                         }
                     }
+                }
+            }
+        }
+
+        // Admin: tarif muddati 3 kundan kam qolsa
+        val daysLeftNow = planDaysLeft
+        if (data.isAdmin && daysLeftNow != null && daysLeftNow <= 3L) {
+            item {
+                CleanCard(modifier = Modifier.fillMaxWidth(), accentGlow = WarningAmber) {
+                    Text(
+                        text = if (daysLeftNow <= 0L) "Tarif muddati tugadi. Markaz bepul tarifga o'tkaziladi."
+                        else "Tarif muddati $daysLeftNow kundan keyin tugaydi.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Pastdagi \"Profil\" bo'limidan tarifni uzaytiring.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

@@ -18,7 +18,8 @@ object BillingRepository {
         val durationDays: Long,
         val features: String,
         val isFree: Boolean,
-        val active: Boolean
+        val active: Boolean,
+        val recommended: Boolean = false
     )
 
     data class PaymentRequest(
@@ -64,7 +65,8 @@ object BillingRepository {
                 durationDays = o.optLong("durationDays"),
                 features = o.optString("features"),
                 isFree = o.optBoolean("isFree"),
-                active = o.optBoolean("active", true)
+                active = o.optBoolean("active", true),
+                recommended = o.optBoolean("recommended")
             )
         }
     }
@@ -139,7 +141,8 @@ object BillingRepository {
         durationDays: Long,
         features: String,
         isFree: Boolean,
-        active: Boolean
+        active: Boolean,
+        recommended: Boolean = false
     ): Result<Unit> = runCatching {
         val body = JSONObject()
             .put("id", id.orEmpty())
@@ -150,6 +153,7 @@ object BillingRepository {
             .put("features", features.trim().take(2000))
             .put("isFree", isFree)
             .put("active", active)
+            .put("recommended", recommended)
         PortalApi.superRequest("POST", "/api/super-admin/tariffs", body)
         Unit
     }

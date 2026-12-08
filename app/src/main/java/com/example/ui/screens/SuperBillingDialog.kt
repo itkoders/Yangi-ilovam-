@@ -221,7 +221,8 @@ fun SuperBillingDialog(
                         durationDays = t.durationDays,
                         features = t.features,
                         isFree = t.isFree,
-                        active = t.active
+                        active = t.active,
+                        recommended = t.recommended
                     ).onSuccess {
                         creatingTariff = false
                         tariffDraft = null
@@ -271,6 +272,7 @@ private fun TariffEditorDialog(
     var features by remember { mutableStateOf(initial?.features.orEmpty()) }
     var isFree by remember { mutableStateOf(initial?.isFree == true) }
     var active by remember { mutableStateOf(initial?.active != false) }
+    var recommended by remember { mutableStateOf(initial?.recommended == true) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -290,6 +292,10 @@ private fun TariffEditorDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Faol", modifier = Modifier.weight(1f))
                     Switch(checked = active, onCheckedChange = { active = it })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tavsiya etiladi (bitta tarif)", modifier = Modifier.weight(1f))
+                    Switch(checked = recommended, onCheckedChange = { recommended = it })
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
@@ -311,7 +317,8 @@ private fun TariffEditorDialog(
                             durationDays = duration,
                             features = features,
                             isFree = isFree,
-                            active = active
+                            active = active,
+                            recommended = recommended && !isFree
                         )
                     )
                 }

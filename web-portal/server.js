@@ -165,6 +165,7 @@ const SCHEMA_STATEMENTS = [
     created_at_epoch BIGINT NOT NULL DEFAULT 0
   )`,
   `CREATE INDEX IF NOT EXISTS payment_requests_center_idx ON payment_requests (center_id, status)`,
+  `ALTER TABLE tariff_plans ADD COLUMN IF NOT EXISTS recommended BOOLEAN NOT NULL DEFAULT false`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS render_portal_url TEXT NOT NULL DEFAULT ''`,
   `CREATE TABLE IF NOT EXISTS admin_portals (
     admin_key TEXT PRIMARY KEY,
@@ -3644,7 +3645,8 @@ function tariffView(r) {
     durationDays: Number(r.duration_days),
     features: r.features || '',
     isFree: !!r.is_free,
-    active: !!r.active
+    active: !!r.active,
+    recommended: !!r.recommended
   };
 }
 
@@ -3775,6 +3777,7 @@ app.post('/api/super-admin/tariffs', requireRole('SUPER_ADMIN'), async (req, res
     const name = sanitizeShort(req.body?.name, 40).toUpperCase();
     const isFree = req.body?.isFree === true;
     const active = req.body?.active !== false;
+    const recommended = req.body?.recommended === true;
     const priceUzs = Math.min(1_000_000_000_000, Math.max(0, Math.floor(Number(req.body?.priceUzs || 0))));
     const maxStudents = Math.min(100000, Math.max(1, Math.floor(Number(req.body?.maxStudents || 30))));
     const durationDays = Math.min(3650, Math.max(0, Math.floor(Number(req.body?.durationDays || 0))));
@@ -3783,14 +3786,15 @@ app.post('/api/super-admin/tariffs', requireRole('SUPER_ADMIN'), async (req, res
     if (!isFree && durationDays < 1) return res.status(400).json({ error: "Pulli tarif uchun muddat (kun) kiritilishi shart." });
     const now = nowEpoch();
     if (isFree) await pool.query('UPDATE tariff_plans SET is_free = false WHERE id <> $1', [id]);
+    if (recommended && !isFree) await pool.query('UPDATE tariff_plans SET recommended = false WHERE id <> $1', [id]);
     await pool.query(
-      `INSERT INTO tariff_plans (id, name, price_uzs, max_students, duration_days, features, is_free, active, created_at_epoch, updated_at_epoch)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+      `INSERT INTO tariff_plans (id, name, price_uzs, max_students, duration_days, features, is_free, active, created_at_epoch, updated_at_epoch, recommended)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10)
        ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, price_uzs = EXCLUDED.price_uzs,
          max_students = EXCLUDED.max_students, duration_days = EXCLUDED.duration_days,
          features = EXCLUDED.features, is_free = EXCLUDED.is_free, active = EXCLUDED.active,
-         updated_at_epoch = EXCLUDED.updated_at_epoch`,
-      [id, name, priceUzs, maxStudents, isFree ? 0 : durationDays, features, isFree, isFree ? true : active, now]
+         updated_at_epoch = EXCLUDED.updated_at_epoch, recommended = EXCLUDED.recommended`,
+      [id, name, priceUzs, maxStudents, isFree ? 0 : durationDays, features, isFree, isFree ? true : active, now, recommended && !isFree]
     );
     res.json({ ok: true, id });
   } catch (err) {

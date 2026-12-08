@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
@@ -66,10 +67,38 @@ fun CenterProfileScreen(
     var refreshTick by remember { mutableIntStateOf(0) }
     var showPayDialog by remember { mutableStateOf(false) }
 
+    var approvedPlanNotice by remember { mutableStateOf<String?>(null) }
+    var knownPendingIds by remember { mutableStateOf(setOf<String>()) }
+
     LaunchedEffect(refreshTick) {
         BillingRepository.fetchCenter(identity)
-            .onSuccess { billing = it }
+            .onSuccess { nb ->
+                // Ko'rib chiqilayotgan so'rov tasdiqlangan bo'lsa, tabriklash
+                val approved = nb.requests.firstOrNull { it.status == "APPROVED" && it.id in knownPendingIds }
+                if (approved != null) approvedPlanNotice = approved.planName
+                knownPendingIds = nb.requests.filter { it.status == "PENDING" }.map { it.id }.toSet()
+                billing = nb
+            }
             .onFailure { onShowMessage(it.localizedMessage ?: "Tarif ma'lumotini yuklab bo'lmadi.") }
+    }
+
+    // So'rov kutilayotgan bo'lsa, har 60 soniyada yangilanadi
+    LaunchedEffect(billing?.hasPending) {
+        if (billing?.hasPending == true) {
+            while (true) {
+                kotlinx.coroutines.delay(60_000L)
+                refreshTick++
+            }
+        }
+    }
+
+    approvedPlanNotice?.let { plan ->
+        AlertDialog(
+            onDismissRequest = { approvedPlanNotice = null },
+            title = { Text("Tabriklaymiz!") },
+            text = { Text("$plan tarifi faollashtirildi. Endi markaz yangi limitlar bilan ishlaydi.") },
+            confirmButton = { TextButton(onClick = { approvedPlanNotice = null }) { Text("Ajoyib") } }
+        )
     }
 
     LazyColumn(
@@ -272,7 +301,7 @@ private fun PaymentRequestDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var selectedId by remember { mutableStateOf(tariffs.firstOrNull()?.id.orEmpty()) }
+    var selectedId by remember { mutableStateOf((tariffs.firstOrNull { it.recommended } ?: tariffs.firstOrNull())?.id.orEmpty()) }
     var reference by remember { mutableStateOf("") }
     var receipt by remember { mutableStateOf("") }
     var processing by remember { mutableStateOf(false) }
@@ -296,12 +325,27 @@ private fun PaymentRequestDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Tarifni tanlang:", style = MaterialTheme.typography.labelLarge)
                 tariffs.forEach { t ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                    val picked = selectedId == t.id
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().clickable { selectedId = t.id },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (picked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                        )
                     ) {
-                        RadioButton(selected = selectedId == t.id, onClick = { selectedId = t.id })
-                        Text("${t.name} — ${formatSoum(t.priceUzs.toDouble())}", style = MaterialTheme.typography.bodyMedium)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = picked, onClick = { selectedId = t.id })
+                            Text(
+                                "${t.name}${if (t.recommended) " ★" else ""} — ${formatSoum(t.priceUzs.toDouble())}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (picked) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
                     }
                 }
                 OutlinedTextField(
@@ -429,6 +473,17 @@ internal fun TariffCard(
                             color = Color.White,
                             modifier = Modifier.weight(1f)
                         )
+                        if (t.recommended) {
+                            Surface(shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.22f)) {
+                                Text(
+                                    "Tavsiya etiladi",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(6.dp))
+                        }
                         if (isCurrent) {
                             Surface(shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.22f)) {
                                 Text(
