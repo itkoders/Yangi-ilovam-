@@ -107,7 +107,8 @@ import com.example.data.local.AppThemeMode
 import com.example.data.local.PreferencesStore
 import com.example.data.remote.CenterRepository
 import com.example.data.remote.GoogleSignInHelper
-import com.example.ui.screens.SupportFab
+import com.example.ui.screens.SupportChatBus
+import com.example.ui.screens.SupportStrip
 import com.example.data.remote.PortalApi
 import com.example.domain.model.AssessmentTest
 import com.example.domain.model.ParentPortalSnapshot
@@ -806,6 +807,8 @@ private fun AuthenticatedAppShell(
     }
 
     val navController = rememberNavController()
+    // Qo'llab-quvvatlash kartochkasi: rol bo'yicha rangi; uzoq bosilsa shu sessiya uchun yashiriladi.
+    var supportHidden by remember { mutableStateOf(false) }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: BottomTab.HOME.route
 
@@ -858,6 +861,7 @@ private fun AuthenticatedAppShell(
         val isDesktop = maxWidth >= 840.dp
         val sessionSuccessData = (uiState as? UiState.Success)?.data
         val isAdminRole = sessionSuccessData?.isAdmin == true
+        val supportAccent = if (isAdminRole) Color(0xFF1D4ED8) else Color(0xFF0D9488)
 
         val isTopLevelTab = (BottomTab.entries.any { it.route == currentRoute } || currentRoute == CENTER_PROFILE_ROUTE) &&
             activeOnlineTest == null &&
@@ -887,6 +891,7 @@ private fun AuthenticatedAppShell(
                 contentWindowInsets = WindowInsets.safeDrawing,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 topBar = {
+                    Column {
                     TalimTopBar(
                         title = screenTitle,
                         isOnline = vmIsOnline,
@@ -905,10 +910,16 @@ private fun AuthenticatedAppShell(
                             }
                         } else null
                     )
-                },
-                floatingActionButton = {
-                    if (!useRail && activeOnlineTest == null && currentRoute != BottomTab.CHAT.routeFor(isAdminRole)) {
-                        SupportFab(onClick = { navController.navigate(BottomTab.CHAT.routeFor(isAdminRole)) })
+                    if (!useRail && activeOnlineTest == null && !supportHidden) {
+                        SupportStrip(
+                            accent = supportAccent,
+                            onClick = {
+                                SupportChatBus.pending = true
+                                navController.navigate(BottomTab.CHAT.routeFor(isAdminRole))
+                            },
+                            onLongClick = { supportHidden = true }
+                        )
+                    }
                     }
                 },
                 bottomBar = {
