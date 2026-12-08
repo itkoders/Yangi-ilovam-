@@ -78,6 +78,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -1651,11 +1657,21 @@ fun staffChatIdentity(data: SessionData): ChatIdentity {
 
 @Composable
 private fun VerifiedBadge() {
+    val spin = rememberInfiniteTransition(label = "verified_spin")
+    val angle by spin.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 3200, easing = LinearEasing)),
+        label = "verified_angle"
+    )
     Image(
         painter = painterResource(R.drawable.verified_badge),
         contentDescription = "Tasdiqlangan",
         contentScale = ContentScale.Crop,
-        modifier = Modifier.size(20.dp).clip(CircleShape)
+        modifier = Modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .graphicsLayer { rotationY = angle }
     )
 }
 

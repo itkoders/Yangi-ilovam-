@@ -64,6 +64,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.matchParentSize
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -104,8 +110,8 @@ import java.util.TimeZone
 import java.util.Locale
 
 private val FROZEN_COL_WIDTH = 148.dp
-private val DATE_COL_WIDTH = 72.dp
-private val CELL_HEIGHT = 56.dp
+private val DATE_COL_WIDTH = 80.dp
+private val CELL_HEIGHT = 64.dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -717,6 +723,12 @@ fun JournalScreen(
                                                 .padding(4.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
+                                            if (isFrozen(d)) {
+                                                IcyCellBackground(
+                                                    seed = "${stu.id}|$d".hashCode(),
+                                                    modifier = Modifier.matchParentSize()
+                                                )
+                                            }
                                             Column(
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 verticalArrangement = Arrangement.Center
@@ -731,7 +743,7 @@ fun JournalScreen(
                                                 }
                                                 Text(
                                                     text = style.scoreLabel,
-                                                    style = MaterialTheme.typography.labelLarge.merge(TabularNumberStyle),
+                                                    style = MaterialTheme.typography.titleMedium.merge(TabularNumberStyle),
                                                     color = style.scoreColor,
                                                     fontWeight = FontWeight.Bold
                                                 )
@@ -1349,4 +1361,43 @@ private fun JournalHistoryDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Yopish") } }
     )
+}
+
+/** Muzlagan kun katakchasi: muz rangi, yoriqlar, qor zarralari va yaltiroq yuqori qism. */
+@Composable
+private fun IcyCellBackground(seed: Int, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        drawRect(
+            Brush.verticalGradient(
+                listOf(Color(0xFFF5FBFF), Color(0xFFCFEBFA), Color(0xFF9ED3F0))
+            )
+        )
+        val rnd = java.util.Random(seed.toLong())
+        repeat(3) {
+            var x = rnd.nextFloat() * size.width
+            var y = rnd.nextFloat() * size.height
+            val path = Path().apply { moveTo(x, y) }
+            repeat(4) {
+                x += (rnd.nextFloat() - 0.5f) * size.width * 0.4f
+                y += (rnd.nextFloat() - 0.5f) * size.height * 0.5f
+                path.lineTo(x, y)
+            }
+            drawPath(path, Color.White.copy(alpha = 0.9f), style = Stroke(width = 1.2f))
+            drawPath(path, Color(0xFF4FA3D1).copy(alpha = 0.30f), style = Stroke(width = 0.6f))
+        }
+        repeat(8) {
+            drawCircle(
+                color = Color.White.copy(alpha = 0.95f),
+                radius = 0.8f + rnd.nextFloat() * 1.6f,
+                center = Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height)
+            )
+        }
+        drawRect(
+            Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.7f), Color.Transparent),
+                endY = size.height * 0.45f
+            )
+        )
+        drawRect(Color(0xFF7FC3E6), style = Stroke(width = 1.5f))
+    }
 }
