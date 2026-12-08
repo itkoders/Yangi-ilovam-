@@ -1654,14 +1654,13 @@ private fun VerifiedBadge() {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(16.dp)
+            .size(18.dp)
             .clip(CircleShape)
-            .background(PrimaryBlue)
+            .background(Color(0xFFFFF4D6))
     ) {
         Text(
-            text = "✓",
-            color = Color.White,
-            style = MaterialTheme.typography.labelSmall,
+            text = "🎁",
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
             fontWeight = FontWeight.Bold
         )
     }
