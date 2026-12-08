@@ -199,7 +199,8 @@ private data class OpenThread(
     val subtitle: String,
     val iconRes: Int? = null,
     val blocked: Boolean = false,
-    val verified: Boolean = false
+    val verified: Boolean = false,
+    val avatar: String = ""
 )
 
 private data class ListRow(
