@@ -27,7 +27,8 @@ data class SuperChatUser(
     val centerName: String,
     val name: String,
     val last: ChatLast?,
-    val verified: Boolean = false
+    val verified: Boolean = false,
+    val avatar: String = ""
 )
 
 /** Xabar yuboruvchining rasmi va ko'k belgisi. */
@@ -396,7 +397,8 @@ object ChatRepository {
                         mine = l.optBoolean("mine", false),
                         atEpoch = l.optLong("at")
                     ),
-                    verified = o.optBoolean("verified", false)
+                    verified = o.optBoolean("verified", false),
+                    avatar = o.optString("avatar")
                 )
             }
         )

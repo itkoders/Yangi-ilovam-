@@ -71,6 +71,7 @@ const SCHEMA_STATEMENTS = [
   `ALTER TABLE students ADD COLUMN IF NOT EXISTS manual_teacher BOOLEAN NOT NULL DEFAULT false`,
   `ALTER TABLE students ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT FALSE`,
   `ALTER TABLE teachers ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT FALSE`,
+  `ALTER TABLE teachers ADD COLUMN IF NOT EXISTS avatar TEXT NOT NULL DEFAULT ''`,
   `CREATE TABLE IF NOT EXISTS chat_thread_blocks (
     center_id TEXT NOT NULL,
     thread_key TEXT NOT NULL,
@@ -2445,9 +2446,9 @@ async function profilesFor(centerId, rows) {
   }
   if (teacherIds.length) {
     const found = (await pool.query(
-      'SELECT id, verified FROM teachers WHERE center_id = $1 AND id = ANY($2::text[])', [centerId, teacherIds]
+      'SELECT id, avatar, verified FROM teachers WHERE center_id = $1 AND id = ANY($2::text[])', [centerId, teacherIds]
     )).rows;
-    for (const x of found) out[`TEACHER:${x.id}`] = { avatar: '', verified: !!x.verified };
+    for (const x of found) out[`TEACHER:${x.id}`] = { avatar: x.avatar || '', verified: !!x.verified };
   }
   return out;
 }
@@ -2725,8 +2726,8 @@ app.get('/api/super-admin/chat/users', requireRole('SUPER_ADMIN'), async (req, r
     await ensureSchema();
     const centers = (await pool.query('SELECT id, name FROM centers ORDER BY name ASC')).rows;
     const centerName = new Map(centers.map((c) => [c.id, c.name]));
-    const teachers = (await pool.query('SELECT id, center_id, full_name, verified FROM teachers ORDER BY full_name ASC')).rows;
-    const students = (await pool.query('SELECT id, center_id, full_name, verified FROM students ORDER BY full_name ASC')).rows;
+    const teachers = (await pool.query('SELECT id, center_id, full_name, verified, avatar FROM teachers ORDER BY full_name ASC')).rows;
+    const students = (await pool.query('SELECT id, center_id, full_name, verified, avatar FROM students ORDER BY full_name ASC')).rows;
     const lastRows = (await pool.query(
       `SELECT DISTINCT ON (thread_student_id) thread_student_id AS key, body, sender_kind, created_at_epoch
        FROM chat_messages WHERE channel = 'platform'
@@ -2734,7 +2735,7 @@ app.get('/api/super-admin/chat/users', requireRole('SUPER_ADMIN'), async (req, r
     )).rows;
     const lastByKey = new Map(lastRows.map((r) => [r.key, r]));
     const users = [];
-    const push = (key, kind, centerId, name, verified) => {
+    const push = (key, kind, centerId, name, verified, avatar) => {
       const l = lastByKey.get(key);
       users.push({
         key,
@@ -2743,12 +2744,13 @@ app.get('/api/super-admin/chat/users', requireRole('SUPER_ADMIN'), async (req, r
         centerName: centerName.get(centerId) || '',
         name,
         verified: !!verified,
+        avatar: avatar || '',
         last: l ? { body: l.body, mine: l.sender_kind === 'SUPER', at: Number(l.created_at_epoch || 0) } : null,
       });
     };
     for (const c of centers) push(`ADMIN:${c.id}`, 'ADMIN', c.id, `${c.name} — administrator`);
-    for (const t of teachers) push(`TEACHER:${t.id}`, 'TEACHER', t.center_id, t.full_name || "O'qituvchi", t.verified);
-    for (const st of students) push(`PARENT:${st.id}`, 'PARENT', st.center_id, st.full_name || "O'quvchi", st.verified);
+    for (const t of teachers) push(`TEACHER:${t.id}`, 'TEACHER', t.center_id, t.full_name || "O'qituvchi", t.verified, t.avatar);
+    for (const st of students) push(`PARENT:${st.id}`, 'PARENT', st.center_id, st.full_name || "O'quvchi", st.verified, st.avatar);
     res.json({ users });
   } catch (err) {
     res.status(500).json({ error: err.message });

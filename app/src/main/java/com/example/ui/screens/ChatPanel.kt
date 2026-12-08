@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -1151,7 +1154,11 @@ private fun ChatThreadView(
                         tint = p.text
                     )
                 }
-                Avatar(text = thread.title, size = 40.dp, iconRes = thread.iconRes)
+                if (thread.avatar.isNotBlank()) {
+                    AvatarPhoto(b64 = thread.avatar, name = thread.title, size = 40.dp)
+                } else {
+                    Avatar(text = thread.title, size = 40.dp, iconRes = thread.iconRes)
+                }
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -1679,7 +1686,7 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 
-    Box(modifier = modifier.fillMaxSize().background(p.bg)) {
+    Box(modifier = modifier.fillMaxSize().background(p.bg).windowInsetsPadding(WindowInsets.safeDrawing)) {
         val u = open
         if (u == null) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -1783,7 +1790,8 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     studentId = u.key,
                     title = u.name,
                     subtitle = u.centerName,
-                    verified = false
+                    verified = u.verified,
+                    avatar = u.avatar
                 ),
                 p = p,
                 onBack = { open = null }
@@ -1845,7 +1853,7 @@ private fun SuperUserRow(user: SuperChatUser, p: ChatPalette, onOpen: () -> Unit
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Avatar(text = user.name, size = 46.dp)
+        AvatarPhoto(b64 = user.avatar, name = user.name, size = 46.dp)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
