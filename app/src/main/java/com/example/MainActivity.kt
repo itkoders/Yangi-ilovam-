@@ -107,6 +107,7 @@ import com.example.data.local.AppThemeMode
 import com.example.data.local.PreferencesStore
 import com.example.data.remote.CenterRepository
 import com.example.data.remote.GoogleSignInHelper
+import com.example.ui.screens.SupportFab
 import com.example.data.remote.PortalApi
 import com.example.domain.model.AssessmentTest
 import com.example.domain.model.ParentPortalSnapshot
@@ -904,6 +905,11 @@ private fun AuthenticatedAppShell(
                             }
                         } else null
                     )
+                },
+                floatingActionButton = {
+                    if (!useRail && activeOnlineTest == null && currentRoute != BottomTab.CHAT.routeFor(isAdminRole)) {
+                        SupportFab(onClick = { navController.navigate(BottomTab.CHAT.routeFor(isAdminRole)) })
+                    }
                 },
                 bottomBar = {
                     if (!useRail && activeOnlineTest == null) {
