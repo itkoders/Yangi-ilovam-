@@ -626,6 +626,8 @@ fun ParentPortalContent(
                     )
                 }
                 Spacer(Modifier.height(12.dp))
+                ParentRankingBlock(snapshot)
+                Spacer(Modifier.height(12.dp))
                 ModernSecondaryButton(
                     text = "Natijalar kartasini ulashish",
                     icon = Icons.Default.Share,
@@ -1901,3 +1903,61 @@ private fun parsePortalAlerts(json: String): List<PortalAlertEntry> {
         emptyList()
     }
 }
+
+/** Guruh reytingi: farzand o'rni va guruhning eng yaxshi uchtasi (boshqalarning ismi yashirin). */
+@Composable
+private fun ParentRankingBlock(snapshot: ParentPortalSnapshot) {
+    if (snapshot.groupSize <= 0L || snapshot.groupRank <= 0L) {
+        Text(
+            text = "Reyting hali hisoblanmagan.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        return
+    }
+    val top = remember(snapshot.groupTopJson) { parseGroupTopJson(snapshot.groupTopJson) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "Guruh reytingi",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "${snapshot.groupRank} / ${snapshot.groupSize}",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = PrimaryBlue
+            )
+        }
+        top.forEach { (place, label, score) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "$place. $label",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1
+                )
+                Text(
+                    text = String.format(Locale.US, "%.1f ball", score),
+                    style = MaterialTheme.typography.bodySmall.merge(TabularNumberStyle),
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+        Text(
+            text = "Ballar guruhdagi o'quvchilar orasida hisoblanadi. Boshqalarning ismi yashirilgan.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+private fun parseGroupTopJson(json: String): List<Triple<Int, String, Double>> = runCatching {
+    val arr = org.json.JSONArray(json)
+    (0 until arr.length()).map { i ->
+        val o = arr.getJSONObject(i)
+        Triple(o.optInt("place"), o.optString("label"), o.optDouble("score"))
+    }
+}.getOrDefault(emptyList())

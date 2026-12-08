@@ -915,7 +915,10 @@ class CenterRepository(
         attendance: List<AttendanceRecord>,
         homework: List<HomeworkRecord>,
         payments: List<PaymentRecord>,
-        notifications: List<NotificationRecord>
+        notifications: List<NotificationRecord>,
+        groupRank: Int = 0,
+        groupSize: Int = 0,
+        groupTopJson: String = "[]"
     ): Result<Unit> {
         val portalKey = student.portalKey.takeIf { it.matches(Regex("^[a-f0-9]{64}$")) }
             ?: run {
@@ -1033,6 +1036,9 @@ class CenterRepository(
                 .put("recent_homework_json", hwJson)
                 .put("recent_payments_json", payJson)
                 .put("recent_alerts_json", alertJson)
+                .put("group_rank", groupRank)
+                .put("group_size", groupSize)
+                .put("group_top_json", groupTopJson.take(4000))
             PortalApi.postAdmin(
                 "/api/center/parent-snapshot/save-admin",
                 JSONObject()
@@ -2276,6 +2282,9 @@ private fun JSONObject.toParentPortalSnapshot() = ParentPortalSnapshot(
     recentHomeworkJson = colStr("recent_homework_json", "[]"),
     recentPaymentsJson = colStr("recent_payments_json", "[]"),
     recentAlertsJson = colStr("recent_alerts_json", "[]"),
+    groupRank = colLong("group_rank", 0L),
+    groupSize = colLong("group_size", 0L),
+    groupTopJson = colStr("group_top_json", "[]"),
     version = colLong("version", 1L),
     createdAtEpoch = colLong("created_at_epoch", 0L),
     updatedAtEpoch = colLong("updated_at_epoch", 0L)

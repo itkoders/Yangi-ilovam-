@@ -525,6 +525,9 @@ data class ParentPortalSnapshot(
     val recentHomeworkJson: String = "[]",
     val recentPaymentsJson: String = "[]",
     val recentAlertsJson: String = "[]",
+    val groupRank: Long = 0L,
+    val groupSize: Long = 0L,
+    val groupTopJson: String = "[]",
     val version: Long = 1L,
     val createdAtEpoch: Long = 0L,
     val updatedAtEpoch: Long = 0L

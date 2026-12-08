@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.domain.model.GroupComparisonStat
 import com.example.domain.model.StudentAnalytics
 import com.example.ui.components.CleanCard
 import com.example.ui.components.EmptyStateCard
@@ -58,6 +62,7 @@ import com.example.ui.theme.ErrorContainer
 import com.example.ui.theme.ErrorRed
 import com.example.ui.theme.PrimaryBlue
 import com.example.ui.theme.PrimaryContainerBlue
+import com.example.ui.theme.SecondarySky
 import com.example.ui.theme.SuccessContainer
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.TabularNumberStyle
@@ -293,24 +298,34 @@ fun RankingScreen(
     val groupStats = remember(data.groups, data.studentAnalytics) {
         MainViewModel.computeGroupComparisonStats(data.groups, data.studentAnalytics)
     }
+    val topScore = ranked.firstOrNull()?.overallRatingScore ?: 0.0
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            CleanCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Umumiy rivojlanish reytingi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Vaznlar: Test ${data.center.testWeight}% • Davomat ${data.center.attendanceWeight}% • Uy vazifasi ${data.center.homeworkWeight}%. Akademik Rasch Theta alohida ko'rsatiladi.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (data.groups.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            RankingHero(
+                weightsText = "Test ${data.center.testWeight}% • Davomat ${data.center.attendanceWeight}% • Uy vazifasi ${data.center.homeworkWeight}%",
+                studentCount = ranked.size,
+                topScore = topScore
+            )
+        }
+
+        if (data.groups.isNotEmpty()) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 3.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    FlowRow(
+                        modifier = Modifier.padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         FilterChip(
                             selected = selectedGroupFilter == null,
                             onClick = { selectedGroupFilter = null },
@@ -329,43 +344,7 @@ fun RankingScreen(
         }
 
         if (groupStats.isNotEmpty()) {
-            item {
-                CleanCard(modifier = Modifier.fillMaxWidth(), accentGlow = PrimaryBlue) {
-                    Text(
-                        text = "Guruhlar o'zaro reytingi (${groupStats.size})",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    groupStats.forEachIndexed { idx, stat ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${idx + 1}. ${stat.group.name} (${stat.studentCount} nafar)",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = "Test: ${String.format(Locale.US, "%.1f%%", stat.averageTestPercent)} • Davomat: ${String.format(Locale.US, "%.0f%%", stat.attendancePercent)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            StatusPill(
-                                text = String.format(Locale.US, "%.1f ball", stat.averageRatingScore),
-                                containerColor = if (idx == 0) SuccessContainer else PrimaryContainerBlue,
-                                contentColor = if (idx == 0) SuccessGreen else PrimaryBlue
-                            )
-                        }
-                    }
-                }
-            }
+            item { GroupStatsStrip(groupStats) }
         }
 
         if (ranked.isEmpty()) {
@@ -378,7 +357,7 @@ fun RankingScreen(
         } else {
             if (ranked.size >= 3) {
                 item {
-                    TopThreePodiumCard(
+                    RankingPodium(
                         first = ranked[0],
                         second = ranked[1],
                         third = ranked[2],
@@ -386,61 +365,133 @@ fun RankingScreen(
                     )
                 }
             }
-
             itemsIndexed(ranked, key = { _, it -> it.student.id }) { idx, item ->
-                CleanCard(
-                    modifier = Modifier.fillMaxWidth(),
+                RankRow(
+                    place = idx + 1,
+                    item = item,
+                    topScore = topScore,
                     onClick = { onOpenStudent(item.student.id) }
+                )
+            }
+        }
+    }
+}
+
+private val GoldBrush = Brush.linearGradient(listOf(Color(0xFFFFE08A), Color(0xFFF5A623)))
+private val SilverBrush = Brush.linearGradient(listOf(Color(0xFFF3F4F6), Color(0xFF9CA3AF)))
+private val BronzeBrush = Brush.linearGradient(listOf(Color(0xFFF0B27A), Color(0xFFB45309)))
+
+private fun medalBrush(place: Int): Brush = when (place) {
+    1 -> GoldBrush
+    2 -> SilverBrush
+    else -> BronzeBrush
+}
+
+private fun initialsOf(name: String): String =
+    name.trim().split(" ").filter { it.isNotBlank() }.take(2).mapNotNull { it.firstOrNull() }
+        .joinToString("").uppercase().ifBlank { "?" }
+
+@Composable
+private fun RankingHero(weightsText: String, studentCount: Int, topScore: Double) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF0B2A6F), PrimaryBlue, Color(0xFF22D3EE))))
+            .padding(18.dp)
+    ) {
+        RankingSnow(modifier = Modifier.matchParentSize())
+        Column {
+            Text(
+                text = "Umumiy rivojlanish reytingi",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Vaznlar: $weightsText",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.88f)
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                HeroStat("O'quvchilar", "$studentCount")
+                HeroStat("Eng yuqori", String.format(Locale.US, "%.1f", topScore))
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroStat(label: String, value: String) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.16f))
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
+        Text(
+            value,
+            style = MaterialTheme.typography.titleMedium.merge(TabularNumberStyle),
+            fontWeight = FontWeight.Bold,
+            color = Color.White
+        )
+    }
+}
+
+/** Qor zarralari: hero kartasi ustidagi yumshoq bezak. */
+@Composable
+private fun RankingSnow(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val rnd = java.util.Random(7L)
+        repeat(28) {
+            drawCircle(
+                color = Color.White.copy(alpha = 0.10f + rnd.nextFloat() * 0.18f),
+                radius = 1.5f + rnd.nextFloat() * 3.5f,
+                center = Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height)
+            )
+        }
+    }
+}
+
+@Composable
+private fun GroupStatsStrip(groupStats: List<GroupComparisonStat>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "Guruhlar bo'yicha",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            itemsIndexed(groupStats, key = { _, s -> s.group.id }) { idx, stat ->
+                Column(
+                    modifier = Modifier
+                        .width(150.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (idx == 0) SuccessContainer else PrimaryContainerBlue)
+                        .padding(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Icon(
-                                Icons.Default.EmojiEvents,
-                                contentDescription = null,
-                                tint = when (idx) {
-                                    0 -> WarningAmber
-                                    1 -> MaterialTheme.colorScheme.primary
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = "${idx + 1}. ${item.student.fullName}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "${item.student.groupName} • ${item.raschLevelUz}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        StatusPill(
-                            text = String.format(Locale.US, "%.1f ball", item.overallRatingScore),
-                            containerColor = PrimaryContainerBlue,
-                            contentColor = PrimaryBlue
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(String.format(Locale.US, "Test: %.1f%%", item.averageTestPercent), style = MaterialTheme.typography.labelSmall.merge(TabularNumberStyle))
-                        Text(String.format(Locale.US, "Davomat: %.0f%%", item.attendancePercent), style = MaterialTheme.typography.labelSmall.merge(TabularNumberStyle))
-                        Text(String.format(Locale.US, "Vazifa: %.0f%%", item.homeworkCompletionPercent), style = MaterialTheme.typography.labelSmall.merge(TabularNumberStyle))
-                        Text(
-                            text = "Theta: ${item.raschTheta?.let { String.format(Locale.US, "%.2f", it) } ?: "—"}",
-                            style = MaterialTheme.typography.labelSmall.merge(TabularNumberStyle),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                    Text(
+                        text = "${idx + 1}. ${stat.group.name}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${stat.studentCount} nafar",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = String.format(Locale.US, "%.1f ball", stat.averageRatingScore),
+                        style = MaterialTheme.typography.titleSmall.merge(TabularNumberStyle),
+                        fontWeight = FontWeight.Bold,
+                        color = if (idx == 0) SuccessGreen else PrimaryBlue
+                    )
                 }
             }
         }
@@ -448,102 +499,207 @@ fun RankingScreen(
 }
 
 @Composable
-private fun TopThreePodiumCard(
+private fun RankingPodium(
     first: StudentAnalytics,
     second: StudentAnalytics,
     third: StudentAnalytics,
     onOpenStudent: (String) -> Unit
 ) {
-    CleanCard(modifier = Modifier.fillMaxWidth(), accentGlow = WarningAmber) {
-        Text("Eng faol uchlik (Top-3)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Bottom
-        ) {
-            PodiumSlot(
-                rank = 2,
-                item = second,
-                accent = PrimaryBlue,
-                cardHeightDp = 104,
-                modifier = Modifier.weight(1f),
-                onClick = { onOpenStudent(second.student.id) }
-            )
-            PodiumSlot(
-                rank = 1,
-                item = first,
-                accent = WarningAmber,
-                cardHeightDp = 122,
-                modifier = Modifier.weight(1f),
-                onClick = { onOpenStudent(first.student.id) }
-            )
-            PodiumSlot(
-                rank = 3,
-                item = third,
-                accent = SuccessGreen,
-                cardHeightDp = 96,
-                modifier = Modifier.weight(1f),
-                onClick = { onOpenStudent(third.student.id) }
-            )
-        }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        PodiumPlace(2, second, Modifier.weight(1f), 150.dp) { onOpenStudent(second.student.id) }
+        PodiumPlace(1, first, Modifier.weight(1f), 180.dp) { onOpenStudent(first.student.id) }
+        PodiumPlace(3, third, Modifier.weight(1f), 132.dp) { onOpenStudent(third.student.id) }
     }
 }
 
 @Composable
-private fun PodiumSlot(
-    rank: Int,
+private fun PodiumPlace(
+    place: Int,
     item: StudentAnalytics,
-    accent: Color,
-    cardHeightDp: Int,
     modifier: Modifier = Modifier,
+    height: Dp,
     onClick: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = accent.copy(alpha = 0.14f),
+    val tint = when (place) {
+        1 -> Color(0xFFF5A623)
+        2 -> Color(0xFF9CA3AF)
+        else -> Color(0xFFB45309)
+    }
+    Column(
         modifier = modifier
-            .height(cardHeightDp.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .height(height)
+            .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 14.dp, bottomEnd = 14.dp))
+            .background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.08f))))
             .clickable(onClick = onClick)
-            .testTag("podium_rank_$rank")
+            .testTag("podium_rank_$place")
+            .padding(horizontal = 6.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
+        if (place == 1) {
+            Canvas(modifier = Modifier.size(width = 30.dp, height = 20.dp)) {
+                val w = size.width
+                val h = size.height
+                val crown = Path().apply {
+                    moveTo(0f, h)
+                    lineTo(0f, h * 0.35f)
+                    lineTo(w * 0.25f, h * 0.65f)
+                    lineTo(w * 0.5f, h * 0.1f)
+                    lineTo(w * 0.75f, h * 0.65f)
+                    lineTo(w, h * 0.35f)
+                    lineTo(w, h)
+                    close()
+                }
+                drawPath(crown, brush = GoldBrush)
+            }
+            Spacer(Modifier.height(4.dp))
+        } else {
+            Spacer(Modifier.height(24.dp))
+        }
+        Box(contentAlignment = Alignment.BottomEnd) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(if (place == 1) 60.dp else 52.dp)
                     .clip(CircleShape)
-                    .background(accent),
+                    .background(Brush.linearGradient(listOf(PrimaryBlue, SecondarySky)))
+                    .border(3.dp, medalBrush(place), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "$rank",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
+                    text = initialsOf(item.student.fullName),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
                 )
             }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = item.student.fullName,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = String.format(Locale.US, "%.1f ball", item.overallRatingScore),
-                style = MaterialTheme.typography.labelSmall.merge(TabularNumberStyle),
-                color = accent,
-                fontWeight = FontWeight.SemiBold
-            )
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(medalBrush(place))
+                    .border(2.dp, Color.White, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "$place",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF3B2A00)
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = item.student.fullName,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = String.format(Locale.US, "%.1f", item.overallRatingScore),
+            style = MaterialTheme.typography.titleMedium.merge(TabularNumberStyle),
+            fontWeight = FontWeight.Bold,
+            color = tint
+        )
+        Text(
+            text = "ball",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun RankRow(
+    place: Int,
+    item: StudentAnalytics,
+    topScore: Double,
+    onClick: () -> Unit
+) {
+    val score = item.overallRatingScore
+    val unrated = score <= 0.0
+    val fraction = if (topScore > 0.0) (score / topScore).toFloat().coerceIn(0f, 1f) else 0f
+    CleanCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(if (place <= 3) medalBrush(place) else Brush.linearGradient(listOf(PrimaryContainerBlue, PrimaryContainerBlue))),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "$place",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (place <= 3) Color(0xFF3B2A00) else PrimaryBlue
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.student.fullName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (item.student.groupName.isBlank()) "Guruhsiz" else item.student.groupName,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                // Progress chizig'i: eng yuqori ballga nisbatan
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fraction)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Brush.horizontalGradient(listOf(PrimaryBlue, Color(0xFF22D3EE))))
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Test: ${String.format(Locale.US, "%.1f%%", item.averageTestPercent)} • Davomat: ${String.format(Locale.US, "%.0f%%", item.attendancePercent)} • Vazifa: ${String.format(Locale.US, "%.0f%%", item.homeworkCompletionPercent)}",
+                    style = MaterialTheme.typography.labelSmall.merge(TabularNumberStyle),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                if (unrated) {
+                    Text(
+                        text = "Baholanmagan",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Text(
+                        text = String.format(Locale.US, "%.1f", score),
+                        style = MaterialTheme.typography.titleMedium.merge(TabularNumberStyle),
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryBlue
+                    )
+                    Text(
+                        text = "ball",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }

@@ -519,6 +519,30 @@ function renderParentPortal() {
     ['Joriy qarz', formatSoum(s.current_month_debt || 0)]
   ]);
 
+  const rankBox = $('parentRanking');
+  if (rankBox) {
+    clear(rankBox);
+    const size = Number(s.group_size || 0);
+    const rank = Number(s.group_rank || 0);
+    let top = [];
+    try { top = JSON.parse(s.group_top_json || '[]'); } catch (e) { top = []; }
+    if (size > 0 && rank > 0) {
+      const head = el('div', 'row-between');
+      head.appendChild(el('strong', '', "Guruh reytingi"));
+      head.appendChild(el('span', 'muted', `${rank} / ${size}`));
+      rankBox.appendChild(head);
+      top.forEach((t) => {
+        const row = el('div', 'row-between');
+        row.appendChild(el('span', t.isMe ? '' : 'muted', `${t.place}. ${t.label}`));
+        row.appendChild(el('span', '', `${Number(t.score || 0).toFixed(1)} ball`));
+        rankBox.appendChild(row);
+      });
+      rankBox.appendChild(el('div', 'muted', "Ballar guruhdagi o'quvchilar orasida hisoblanadi. Boshqalarning ismi yashirilgan."));
+    } else {
+      rankBox.appendChild(el('div', 'muted', 'Reyting hali hisoblanmagan.'));
+    }
+  }
+
   const testsWrap = $('parentTestsList');
   clear(testsWrap);
   (parentCache.tests || []).forEach((t) => {

@@ -1,5 +1,7 @@
 package com.example.ui.viewmodel
 
+import org.json.JSONArray
+import org.json.JSONObject
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
@@ -1920,7 +1922,12 @@ class MainViewModel(
         )
         val groupTeacher = data.groups.firstOrNull { it.id == student.groupId }?.teacherName.orEmpty()
             .ifBlank { data.profile.displayName }
+        // Guruh reytingi: ota-ona faqat o'z farzandining o'rnini ko'radi, boshqalarning ismi yashiriladi
+        val ranking = buildGroupRanking(student.id, student.groupId, data.studentAnalytics)
         return repository.syncParentPortalSnapshot(
+            groupRank = ranking.rank,
+            groupSize = ranking.size,
+            groupTopJson = ranking.topJson,
             center = data.center,
             student = student,
             analytics = computedAnalytics,
@@ -1931,6 +1938,25 @@ class MainViewModel(
             payments = payments,
             notifications = notifications
         )
+    }
+
+    data class GroupRankingInfo(val rank: Int, val size: Int, val topJson: String)
+
+    fun buildGroupRanking(studentId: String, groupId: String, analytics: List<StudentAnalytics>): GroupRankingInfo {
+        val group = analytics.filter { it.student.groupId == groupId }
+            .sortedByDescending { it.overallRatingScore }
+        val rank = group.indexOfFirst { it.student.id == studentId }.let { if (it < 0) 0 else it + 1 }
+        val top = JSONArray()
+        group.take(3).forEachIndexed { i, a ->
+            top.put(
+                JSONObject()
+                    .put("place", i + 1)
+                    .put("score", String.format(java.util.Locale.US, "%.1f", a.overallRatingScore).toDouble())
+                    .put("isMe", a.student.id == studentId)
+                    .put("label", if (a.student.id == studentId) a.student.fullName else "O'quvchi ${i + 1}")
+            )
+        }
+        return GroupRankingInfo(rank, group.size, top.toString())
     }
 
     fun buildParentInviteText(student: StudentRecord, centerName: String): String {
