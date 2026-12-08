@@ -1924,10 +1924,15 @@ class MainViewModel(
             .ifBlank { data.profile.displayName }
         // Guruh reytingi: ota-ona faqat o'z farzandining o'rnini ko'radi, boshqalarning ismi yashiriladi
         val ranking = buildGroupRanking(student.id, student.groupId, data.studentAnalytics)
+        // Markaz reytingi: butun markaz bo'yicha o'rin (ismlar yashiriladi)
+        val centerRanking = buildCenterRanking(student.id, data.studentAnalytics)
         return repository.syncParentPortalSnapshot(
             groupRank = ranking.rank,
             groupSize = ranking.size,
             groupTopJson = ranking.topJson,
+            centerRank = centerRanking.rank,
+            centerSize = centerRanking.size,
+            centerTopJson = centerRanking.topJson,
             center = data.center,
             student = student,
             analytics = computedAnalytics,
@@ -1942,9 +1947,14 @@ class MainViewModel(
 
     data class GroupRankingInfo(val rank: Int, val size: Int, val topJson: String)
 
-    fun buildGroupRanking(studentId: String, groupId: String, analytics: List<StudentAnalytics>): GroupRankingInfo {
-        val group = analytics.filter { it.student.groupId == groupId }
-            .sortedByDescending { it.overallRatingScore }
+    fun buildGroupRanking(studentId: String, groupId: String, analytics: List<StudentAnalytics>): GroupRankingInfo =
+        rankingInfo(studentId, analytics.filter { it.student.groupId == groupId })
+
+    fun buildCenterRanking(studentId: String, analytics: List<StudentAnalytics>): GroupRankingInfo =
+        rankingInfo(studentId, analytics)
+
+    private fun rankingInfo(studentId: String, list: List<StudentAnalytics>): GroupRankingInfo {
+        val group = list.sortedByDescending { it.overallRatingScore }
         val rank = group.indexOfFirst { it.student.id == studentId }.let { if (it < 0) 0 else it + 1 }
         val top = JSONArray()
         group.take(3).forEachIndexed { i, a ->

@@ -918,7 +918,10 @@ class CenterRepository(
         notifications: List<NotificationRecord>,
         groupRank: Int = 0,
         groupSize: Int = 0,
-        groupTopJson: String = "[]"
+        groupTopJson: String = "[]",
+        centerRank: Int = 0,
+        centerSize: Int = 0,
+        centerTopJson: String = "[]"
     ): Result<Unit> {
         val portalKey = student.portalKey.takeIf { it.matches(Regex("^[a-f0-9]{64}$")) }
             ?: run {
@@ -1039,6 +1042,9 @@ class CenterRepository(
                 .put("group_rank", groupRank)
                 .put("group_size", groupSize)
                 .put("group_top_json", groupTopJson.take(4000))
+                .put("center_rank", centerRank)
+                .put("center_size", centerSize)
+                .put("center_top_json", centerTopJson.take(4000))
             PortalApi.postAdmin(
                 "/api/center/parent-snapshot/save-admin",
                 JSONObject()
@@ -2286,6 +2292,9 @@ private fun JSONObject.toParentPortalSnapshot() = ParentPortalSnapshot(
     groupRank = colLong("group_rank", 0L),
     groupSize = colLong("group_size", 0L),
     groupTopJson = colStr("group_top_json", "[]"),
+    centerRank = colLong("center_rank", 0L),
+    centerSize = colLong("center_size", 0L),
+    centerTopJson = colStr("center_top_json", "[]"),
     version = colLong("version", 1L),
     createdAtEpoch = colLong("created_at_epoch", 0L),
     updatedAtEpoch = colLong("updated_at_epoch", 0L)
