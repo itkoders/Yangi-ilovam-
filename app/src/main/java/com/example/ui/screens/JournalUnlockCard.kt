@@ -10,7 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.*
+import com.example.ui.theme.PrimaryBlue
 import com.example.ui.viewmodel.JournalLockUi
+import androidx.compose.ui.Alignment
 
 /** Admin: jurnalni muzdan yechish, o'qituvchi so'rovlari va ochiq kunlar. Sozlamalarda joylashgan. */
 @Composable
