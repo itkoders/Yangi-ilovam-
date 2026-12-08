@@ -2077,7 +2077,8 @@ private fun JSONObject.toStudentRecord() = StudentRecord(
     portalKey = colStr("portal_key"),
     version = colLong("version", 1L),
     createdAtEpoch = colLong("created_at_epoch", 0L),
-    updatedAtEpoch = colLong("updated_at_epoch", 0L)
+    updatedAtEpoch = colLong("updated_at_epoch", 0L),
+    avatar = colStr("avatar")
 )
 
 private fun JSONObject.toAttendanceRecord() = AttendanceRecord(

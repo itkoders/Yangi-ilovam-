@@ -219,7 +219,9 @@ data class StudentRecord(
     val portalKey: String = "",
     val version: Long = 1L,
     val createdAtEpoch: Long = 0L,
-    val updatedAtEpoch: Long = 0L
+    val updatedAtEpoch: Long = 0L,
+    /** O'quvchi rasmi (base64, kichik JPEG). Reytingda ko'rsatiladi. */
+    val avatar: String = ""
 ) {
     fun netMonthlyFee(): Double = (monthlyFee * (1.0 - (discountPercent.coerceIn(0.0, 100.0) / 100.0)))
 }
