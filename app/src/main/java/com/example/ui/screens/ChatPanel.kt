@@ -1651,19 +1651,12 @@ fun staffChatIdentity(data: SessionData): ChatIdentity {
 
 @Composable
 private fun VerifiedBadge() {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(18.dp)
-            .clip(CircleShape)
-            .background(Color(0xFFFFF4D6))
-    ) {
-        Text(
-            text = "🎁",
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-            fontWeight = FontWeight.Bold
-        )
-    }
+    Image(
+        painter = painterResource(R.drawable.verified_badge),
+        contentDescription = "Tasdiqlangan",
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.size(20.dp).clip(CircleShape)
+    )
 }
 
 @Composable
