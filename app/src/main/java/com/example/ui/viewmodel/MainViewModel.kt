@@ -103,6 +103,9 @@ data class JournalLockUi(
     val loaded: Boolean = false
 )
 
+/** Ota-ona reytingi snapshotlarini qayta hisoblash versiyasi (oshirilsa, admin bir marta qayta sinxronlaydi). */
+private const val RANKING_BACKFILL_VERSION = 1
+
 data class SessionData(
     val profile: UserProfile,
     val center: TutoringCenter,
@@ -528,6 +531,7 @@ class MainViewModel(
 
     private var didAutoBackfillPortals = false
     private var didAutoCheckUpdates = false
+    private var didAutoRankingBackfill = false
     private var lastSyncedTeacherStamp = ""
 
     init {
@@ -542,6 +546,16 @@ class MainViewModel(
                             syncAllStudentPortalsInternal(state.data, silent = true)
                         } else if (state.data.students.isNotEmpty()) {
                             didAutoBackfillPortals = true
+                        }
+                    }
+                    // Reyting: ota-ona snapshotlarida o'rin butun markazga bog'liq. Admin bir marta hammasini qayta sinxronlaydi.
+                    if (!didAutoRankingBackfill && state.data.isAdmin && state.data.students.isNotEmpty()) {
+                        didAutoRankingBackfill = true
+                        viewModelScope.launch {
+                            if (preferencesStore.rankingBackfillVersion.first() < RANKING_BACKFILL_VERSION) {
+                                syncAllStudentPortalsInternal(state.data, silent = true)
+                                preferencesStore.saveRankingBackfillVersion(RANKING_BACKFILL_VERSION)
+                            }
                         }
                     }
                     if (!didAutoCheckUpdates) {

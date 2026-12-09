@@ -515,6 +515,15 @@ fun ParentPortalContent(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+    if (!isPreviewMode && portalKey.isNotBlank() && selectedTab != 5) {
+        SupportStrip(
+            accent = Color(0xFF0D9488),
+            onClick = {
+                SupportChatBus.pending = true
+                selectedTab = 5
+            }
+        )
+    }
     LazyColumn(
         modifier = Modifier
             .weight(1f)
@@ -1909,7 +1918,7 @@ private fun parsePortalAlerts(json: String): List<PortalAlertEntry> {
 private fun ParentRankingBlock(snapshot: ParentPortalSnapshot) {
     if (snapshot.groupSize <= 0L || snapshot.groupRank <= 0L) {
         Text(
-            text = "Reyting hali hisoblanmagan.",
+            text = "Reyting hisoblanmoqda. Admin ilovasi ochilganda yangilanadi.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
