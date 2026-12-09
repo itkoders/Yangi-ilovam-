@@ -583,6 +583,7 @@ fun JournalScreen(
         } else {
             item {
                 CleanCard(modifier = Modifier.fillMaxWidth()) {
+                    JournalLegend()
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1406,6 +1407,37 @@ private fun JournalHistoryDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Yopish") } }
     )
+}
+
+/** Jurnal ranglari izohi: nima nimani anglatishini ko'rsatadi. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun JournalLegend() {
+    val items = listOf(
+        Color(0xFFBFE6FF) to "Muzlagan kun (qulflangan)",
+        Color(0xFFFFF1E6) to "Dam olish kuni",
+        Color(0xFFF5C451) to "95+ ball (oltin)",
+        Color(0xFFE6F0FF) to "Bo'sh katak: + bosing"
+    )
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+    ) {
+        items.forEach { (color, label) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(color)
+                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f), RoundedCornerShape(4.dp))
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }
 
 /** Muzlagan kun katakchasi: muz rangi, yoriqlar, qor zarralari va yaltiroq yuqori qism. */
