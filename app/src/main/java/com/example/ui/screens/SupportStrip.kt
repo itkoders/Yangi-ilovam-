@@ -33,6 +33,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.style.TextOverflow
 import com.example.R
 
 /** Qo'llab-quvvatlash chatini ochish so'rovi. ChatHomeScreen buni ko'rib, xizmat chatini ochadi. */
@@ -95,6 +98,85 @@ fun SupportStrip(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
                 tint = Color.White
+            )
+        }
+    }
+}
+
+/**
+ * Chat ro'yxatidagi alohida "Qo'llab-quvvatlash" kartochkasi: och ko'k karta, katta garnitura
+ * va sarlavha. Boshqa chatlardan ajralib turishi uchun alohida ko'rinishda.
+ */
+@Composable
+fun SupportChatCard(
+    unread: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.horizontalGradient(listOf(Color(0xFFDDEBFF), Color(0xFFEFF7FF))))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(68.dp)
+                .shadow(6.dp, CircleShape)
+                .clip(CircleShape)
+                .background(Color.White),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(R.drawable.support_agent),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(66.dp).clip(CircleShape)
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Qo'llab-quvvatlash xizmati",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF0B3B91),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Spacer(Modifier.width(6.dp))
+                Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFF1D4ED8)) {
+                    Text(
+                        text = "RASMIY",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Savollaringizga shu yerda javob beramiz",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color(0xFF334E7A),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (unread) {
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFE53935))
             )
         }
     }

@@ -668,6 +668,10 @@ private fun ChatListView(
                     }
                 }
                 items(shownRows, key = { it.key }) { row ->
+                    if (row.key == "platform") {
+                        SupportChatCard(unread = isUnread(row), onClick = { onOpen(platformThread()) })
+                        return@items
+                    }
                     ChatListItem(row = row, unread = isUnread(row), p = p, onClick = {
                         onOpen(
                             OpenThread(
