@@ -913,7 +913,8 @@ private fun AuthenticatedAppShell(
                             accent = supportAccent,
                             onClick = {
                                 SupportChatBus.pending = true
-                                navController.navigate(BottomTab.CHAT.routeFor(isAdminRole))
+                                // Pastki menyu bilan bir xil navigatsiya: orqaga/uyga qaytish buzilmaydi
+                                navigateBottomTab(BottomTab.CHAT)
                             }
                         )
                     }
