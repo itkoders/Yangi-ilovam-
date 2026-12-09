@@ -1821,6 +1821,17 @@ class CenterRepository(
         Unit
     }
 
+    /** Super Admin: markazni avto tozalashdan himoyalash yoki himoyani olib tashlash. */
+    suspend fun setCenterKeepForeverBySuperAdmin(centerId: String, keep: Boolean): Result<Unit> = runCatching {
+        PortalApi.superRequest(
+            "POST",
+            "/api/super-admin/centers/$centerId/keep-forever",
+            JSONObject().put("keep", keep)
+        )
+        notifyCenterUpdated(centerId)
+        Unit
+    }
+
     suspend fun setCenterVerifiedBySuperAdmin(centerId: String, verified: Boolean): Result<Unit> {
         return try {
             PortalApi.superRequest(
@@ -2012,7 +2023,8 @@ private fun JSONObject.toCenterOverviewFromPortal(): CenterGlobalOverview {
         groupCount = optInt("groupCount"),
         attemptCount = optInt("attemptCount"),
         collectedRevenue = optDouble("collectedRevenue", 0.0),
-        verified = c.optBoolean("verified", false)
+        verified = c.optBoolean("verified", false),
+        keepForever = c.optBoolean("keepForever", false)
     )
 }
 

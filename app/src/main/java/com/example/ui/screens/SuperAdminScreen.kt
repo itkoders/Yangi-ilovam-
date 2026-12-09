@@ -482,6 +482,19 @@ fun SuperAdminHostScreen(
                                                 onEdit = { editingCenter = overview },
                                                 onResetKey = { resetKeyTarget = overview },
                                                 onDelete = { deleteTarget = overview },
+                                                onToggleKeep = { k ->
+                                                    scope.launch {
+                                                        isMutating = true
+                                                        val res = repository.setCenterKeepForeverBySuperAdmin(overview.center.id, k)
+                                                        isMutating = false
+                                                        res.onSuccess {
+                                                            showMessage("${overview.center.name}: ${if (k) "avto tozalashdan himoyalandi" else "avto tozalash yoqildi"}.")
+                                                            refreshTick++
+                                                        }.onFailure { err ->
+                                                            showMessage(err.localizedMessage ?: "Xatolik")
+                                                        }
+                                                    }
+                                                },
                                                 onToggleVerified = { v ->
                                                     scope.launch {
                                                         isMutating = true
@@ -536,6 +549,19 @@ fun SuperAdminHostScreen(
                                     onEdit = { editingCenter = overview },
                                     onResetKey = { resetKeyTarget = overview },
                                     onDelete = { deleteTarget = overview },
+                                    onToggleKeep = { k ->
+                                        scope.launch {
+                                            isMutating = true
+                                            val res = repository.setCenterKeepForeverBySuperAdmin(overview.center.id, k)
+                                            isMutating = false
+                                            res.onSuccess {
+                                                showMessage("${overview.center.name}: ${if (k) "avto tozalashdan himoyalandi" else "avto tozalash yoqildi"}.")
+                                                refreshTick++
+                                            }.onFailure { err ->
+                                                showMessage(err.localizedMessage ?: "Xatolik")
+                                            }
+                                        }
+                                    },
                                     onToggleVerified = { v ->
                                         scope.launch {
                                             isMutating = true
@@ -1079,6 +1105,7 @@ private fun SuperAdminCenterCard(
     onEdit: () -> Unit,
     onResetKey: () -> Unit,
     onToggleVerified: (Boolean) -> Unit = {},
+    onToggleKeep: (Boolean) -> Unit = {},
     onDelete: () -> Unit = {}
 ) {
     val c = overview.center
@@ -1130,6 +1157,23 @@ private fun SuperAdminCenterCard(
                 enabled = !isMutating
             ) {
                 Text(if (overview.verified) "Belgini olib tashlash" else "Tasdiqlash (galichka)")
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = if (overview.keepForever) "Avto tozalashdan himoyalangan" else "Avto tozalash mumkin (7 kun faolsiz bepul)",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (overview.keepForever) PrimaryBlue else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(
+                onClick = { onToggleKeep(!overview.keepForever) },
+                enabled = !isMutating
+            ) {
+                Text(if (overview.keepForever) "Himoyani olib tashlash" else "Himoyalash")
             }
         }
         TextButton(
