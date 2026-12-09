@@ -656,7 +656,9 @@ data class CenterGlobalOverview(
     val attemptCount: Int = 0,
     val collectedRevenue: Double = 0.0,
     val debtAmount: Double = 0.0,
-    val verified: Boolean = false
+    val verified: Boolean = false,
+    /** true bo'lsa markaz avto tozalashdan himoyalangan. */
+    val keepForever: Boolean = false
 )
 
 data class SuperAdminGlobalStats(

@@ -441,7 +441,8 @@ const SCHEMA_STATEMENTS = [
   )`,
   `CREATE INDEX IF NOT EXISTS push_tokens_center_idx ON push_tokens (center_id)`,
   `UPDATE tariff_plans SET max_students = 20 WHERE is_free = true AND max_students = 30`,
-  `UPDATE centers SET max_students = 20 WHERE plan_id IN (SELECT id FROM tariff_plans WHERE is_free = true) AND max_students = 30`
+  `UPDATE centers SET max_students = 20 WHERE plan_id IN (SELECT id FROM tariff_plans WHERE is_free = true) AND max_students = 30`,
+  `ALTER TABLE centers ADD COLUMN IF NOT EXISTS keep_forever BOOLEAN NOT NULL DEFAULT FALSE`
 ];
 
 let schemaReady = false;
@@ -844,7 +845,8 @@ app.get('/api/super-admin/overview', requireRole('SUPER_ADMIN'), async (_req, re
         updateDownloadUrl: c.update_download_url || '',
         githubUpdateRepo: c.github_update_repo || 'itkoders/Yangi-ilovam-',
         createdAtEpoch: Number(c.created_at_epoch || 0),
-        verified: !!c.verified
+        verified: !!c.verified,
+        keepForever: !!c.keep_forever
       },
       studentCount: stuMap[c.id] || 0,
       teacherCount: teachMap[c.id] || 0,
@@ -3998,6 +4000,21 @@ const CENTER_SCOPED_TABLES = [
   'parent_portals', 'students', 'study_groups', 'teachers'
 ];
 
+// Super Admin: markazni avto tozalashdan himoyalash (yoki himoyani olib tashlash).
+app.post('/api/super-admin/centers/:id/keep-forever', requireRole('SUPER_ADMIN'), async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  try {
+    await ensureSchema();
+    const keep = req.body?.keep === true;
+    const r = await pool.query('UPDATE centers SET keep_forever = $2 WHERE id = $1 RETURNING id, keep_forever', [req.params.id, keep]);
+    if (!r.rows[0]) return res.status(404).json({ error: 'Markaz topilmadi.' });
+    responseCache.clear();
+    res.json({ ok: true, centerId: r.rows[0].id, keepForever: r.rows[0].keep_forever });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.delete('/api/super-admin/centers/:id', requireRole('SUPER_ADMIN'), async (req, res) => {
   const centerId = sanitizeShort(req.params.id, 80);
   let client;
@@ -4054,6 +4071,7 @@ async function sweepInactiveFreeCenters() {
   const rows = (await pool.query(
     `SELECT c.id, c.name FROM centers c
      WHERE c.plan_id IN (SELECT id FROM tariff_plans WHERE is_free = true)
+       AND c.keep_forever = FALSE
        AND c.created_at_epoch < $1
        AND (
          c.updated_at_epoch < $1
