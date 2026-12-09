@@ -93,6 +93,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -1913,7 +1914,7 @@ private fun parsePortalAlerts(json: String): List<PortalAlertEntry> {
     }
 }
 
-/** Guruh reytingi: farzand o'rni va guruhning eng yaxshi uchtasi (boshqalarning ismi yashirin). */
+/** Guruh reytingi: o'quvchi o'rni (gradient karta) va guruhning eng yaxshi uchtasi (ismlar yashirin). */
 @Composable
 private fun ParentRankingBlock(snapshot: ParentPortalSnapshot) {
     if (snapshot.groupSize <= 0L || snapshot.groupRank <= 0L) {
@@ -1925,32 +1926,78 @@ private fun ParentRankingBlock(snapshot: ParentPortalSnapshot) {
         return
     }
     val top = remember(snapshot.groupTopJson) { parseGroupTopJson(snapshot.groupTopJson) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "Guruh reytingi",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                text = "${snapshot.groupRank} / ${snapshot.groupSize}",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = PrimaryBlue
-            )
-        }
-        top.forEach { (place, label, score) ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    val medal = listOf(Color(0xFFF5B301), Color(0xFFA7B1BC), Color(0xFFC27C4E))
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF0B2A6F), Color(0xFF2563EB), Color(0xFF22D3EE))
+                    )
+                )
+                .padding(16.dp)
+        ) {
+            Column {
                 Text(
-                    text = "$place. $label",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = "Sizning o'rningiz",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White.copy(alpha = 0.85f)
+                )
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = "${snapshot.groupRank}",
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = " / ${snapshot.groupSize}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                }
+            }
+        }
+        Text(
+            text = "Guruhning eng yaxshi uchtasi",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold
+        )
+        top.forEach { (place, label, score) ->
+            val color = medal.getOrElse(place - 1) { Color.Gray }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier.size(30.dp).clip(CircleShape).background(color),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "$place",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1F2937)
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
                     maxLines = 1
                 )
                 Text(
                     text = String.format(Locale.US, "%.1f ball", score),
-                    style = MaterialTheme.typography.bodySmall.merge(TabularNumberStyle),
+                    style = MaterialTheme.typography.bodyMedium.merge(TabularNumberStyle),
                     fontWeight = FontWeight.SemiBold
                 )
             }
