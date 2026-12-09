@@ -351,7 +351,15 @@ object RaschEngine {
         val wAtt = center.attendanceWeight / 100.0
         val wHw = center.homeworkWeight / 100.0
         val hwScoreForRating = if (stuHw.isNotEmpty()) (hwCompletion * 0.5 + avgReadiness * 0.5) else 0.0
-        val overallRating = (avgTest * wTest) + (attPercent * wAtt) + (hwScoreForRating * wHw)
+        // Faqat baholangan bo'limlar hisobga olinadi: baho qo'yilmagan bo'lim og'irligi
+        // qolgan bo'limlarga taqsimlanadi (masalan, test 100 va vazifa 100 -> 100).
+        val parts = listOfNotNull(
+            if (stuAttempts.isNotEmpty()) avgTest to wTest else null,
+            if (stuAtt.isNotEmpty()) attPercent to wAtt else null,
+            if (stuHw.isNotEmpty()) hwScoreForRating to wHw else null
+        )
+        val weightSum = parts.sumOf { it.second }
+        val overallRating = if (weightSum > 0.0) parts.sumOf { it.first * it.second } / weightSum else 0.0
 
         val raschMetric = raschByStudent[student.id]
         val latestAttemptTheta = stuAttempts.maxByOrNull { it.submittedAtEpoch }?.raschTheta
