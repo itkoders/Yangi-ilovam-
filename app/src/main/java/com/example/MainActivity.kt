@@ -246,6 +246,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AppNotificationHelper.ensureChannels(this)
+        com.example.notifications.PushIdentityStore.appContext = applicationContext
         pendingOpenTab.value = intent?.getStringExtra(AppNotificationHelper.EXTRA_OPEN_TAB)
         setContent {
             val context = LocalContext.current

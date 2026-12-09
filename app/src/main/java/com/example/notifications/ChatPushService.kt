@@ -13,6 +13,8 @@ class ChatPushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_TOKEN, token).apply()
+        // Ilova yopiq bo'lsa ham serverdagi eski token o'rniga yangisini yuboramiz
+        PushIdentityStore.reregister(applicationContext, token)
     }
 
     companion object {

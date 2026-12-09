@@ -276,6 +276,8 @@ class MainViewModel(
         }
         _sessionInitError.value = null
         viewModelScope.launch {
+            // Super Admin markaz sessiyasiga ega emas: uning token'i alohida tiklanadi
+            if (preferencesStore.activeAuthSession.first().role.equals("SUPER_ADMIN", ignoreCase = true)) return@launch
             val result = withContext(Dispatchers.IO) {
                 val authSession = preferencesStore.activeAuthSession.first()
                 val preferredCenter = authSession.centerId.ifBlank { preferencesStore.activeCenterId.first().orEmpty() }
