@@ -625,7 +625,51 @@ function envSuperAdminCode() {
 }
 
 const app = express();
+app.disable('x-powered-by');
+// Render proxy orqasida: haqiqiy mijoz IP'si (X-Forwarded-For ning oxirgi hopi).
+app.set('trust proxy', 1);
+
+// Oddiy xotiradagi cheklovchi: bucket bo'yicha vaqt oynasida urinishlar soni.
+const rateHits = new Map();
+function hitLimit(bucket, max, windowMs) {
+  const now = Date.now();
+  const recent = (rateHits.get(bucket) || []).filter((t) => now - t < windowMs);
+  if (recent.length >= max) {
+    rateHits.set(bucket, recent);
+    return false;
+  }
+  recent.push(now);
+  rateHits.set(bucket, recent);
+  return true;
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of rateHits) {
+    if (!v.length || now - v[v.length - 1] > 60 * 60 * 1000) rateHits.delete(k);
+  }
+}, 10 * 60 * 1000).unref();
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const TOO_MANY = "Juda ko'p urinish. 15 daqiqadan keyin qayta urinib ko'ring.";
+
+// Ustoz yozuvidan kirish kodlarini olib tashlaydi (klientga yuborilmaydi).
+function stripTeacherSecrets(row) {
+  if (!row) return null;
+  const { portal_code, invite_key, last_invite_key, ...safe } = row;
+  return safe;
+}
+
+// Xavfsizlik sarlavhalari.
+function securityHeaders(_req, res, next) {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  });
+  next();
+}
 app.use(cors());
+app.use(securityHeaders);
 // Test PDF yuklash uchun hajm cheklovi yo'q (300 MB gacha, texnik tashkil etuvchi chegara).
 // Qolgan so'rovlar uchun oldingi 1 MB chegarasi saqlanadi.
 const PDF_UPLOAD_PATH = '/api/center/tests/pdf';
@@ -761,6 +805,7 @@ app.get('/api/super-admin/status', async (_req, res) => {
 
 app.post('/api/super-admin/login', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  if (!hitLimit('sa:' + req.ip, 10, LOGIN_WINDOW_MS)) return res.status(429).json({ error: TOO_MANY });
   try {
     await ensureSchema();
     const code = normalizeAdminCode(req.body?.code);
@@ -881,7 +926,7 @@ app.post('/api/super-admin/centers', requireRole('SUPER_ADMIN'), async (req, res
     const renderPortalUrl = sanitizeShort(req.body?.renderPortalUrl, 300);
 
     if (!name) return res.status(400).json({ error: 'Markaz nomini kiriting.' });
-    if (adminCode.length < 4) return res.status(400).json({ error: "Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak." });
+    if (adminCode.length < 6) return res.status(400).json({ error: "Admin kodi kamida 6 ta belgidan iborat bo'lishi kerak." });
     if (!isSafeHttpsUrl(renderPortalUrl)) return res.status(400).json({ error: "Render URL https:// bilan boshlanishi kerak." });
 
     const centerId = `ctr_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
@@ -964,8 +1009,8 @@ app.post('/api/super-admin/centers/:id/reset-key', requireRole('SUPER_ADMIN'), a
     await ensureSchema();
     const centerId = sanitizeShort(req.params.id, 64);
     const nextCode = normalizeAdminCode(req.body?.newAdminCode);
-    if (nextCode.length < 4) {
-      return res.status(400).json({ error: "Yangi Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak." });
+    if (nextCode.length < 6) {
+      return res.status(400).json({ error: "Yangi Admin kodi kamida 6 ta belgidan iborat bo'lishi kerak." });
     }
     const centerRow = (await pool.query('SELECT name, owner_uid FROM centers WHERE id = $1 LIMIT 1', [centerId])).rows[0];
     if (!centerRow) return res.status(404).json({ error: 'Markaz topilmadi.' });
@@ -1026,6 +1071,7 @@ app.post('/api/super-admin/broadcast', requireRole('SUPER_ADMIN'), async (req, r
 // O'qituvchi sessiyasini tiklash: markaz va o'qituvchi uid'i mos kelsa qator qaytariladi
 app.post('/api/center/teacher-session', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  if (!hitLimit('tsess:' + req.ip, 60, LOGIN_WINDOW_MS)) return res.status(429).json({ error: TOO_MANY });
   const centerId = sanitizeShort(req.body?.centerId, 64);
   const teacherUid = sanitizeShort(req.body?.teacherUid, 128);
   if (!centerId || !teacherUid) return res.status(400).json({ error: "Markaz va o'qituvchi ID kerak." });
@@ -1035,7 +1081,7 @@ app.post('/api/center/teacher-session', async (req, res) => {
       'SELECT * FROM teachers WHERE center_id = $1 AND teacher_uid = $2 LIMIT 1',
       [centerId, teacherUid]
     );
-    res.json({ row: r.rows[0] || null });
+    res.json({ row: stripTeacherSecrets(r.rows[0]) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1970,7 +2016,7 @@ app.post('/api/center/settings/admin-code', async (req, res) => {
   const b = req.body || {};
   const centerId = String(b.centerId || '').trim();
   const code = normalizeAdminCode(b.code || '');
-  if (code.length < 4) return res.status(400).json({ error: "Yangi Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak." });
+  if (code.length < 6) return res.status(400).json({ error: "Yangi Admin kodi kamida 6 ta belgidan iborat bo'lishi kerak." });
   try {
     await ensureSchema();
     const center = await requireAdminCenter(req, centerId);
@@ -3094,14 +3140,14 @@ function registerAttemptAllowed(ip) {
 
 app.post('/api/center/register', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
-  const clientIp = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || 'unknown';
+  const clientIp = req.ip || 'unknown';
   if (!registerAttemptAllowed(clientIp)) {
     return res.status(429).json({ error: "Juda ko'p urinish. Bir soatdan keyin qayta urinib ko'ring." });
   }
   const cleanAdmin = normalizeAdminCode(req.body?.code || '');
   const centerName = sanitizeShort(req.body?.centerName, 120);
-  if (cleanAdmin.length < 4) {
-    return res.status(400).json({ error: "Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak." });
+  if (cleanAdmin.length < 6) {
+    return res.status(400).json({ error: "Admin kodi kamida 6 ta belgidan iborat bo'lishi kerak." });
   }
   if (!centerName) {
     return res.status(400).json({ error: "Markaz nomini kiriting." });
@@ -3193,6 +3239,7 @@ app.post('/api/center/register', async (req, res) => {
 
 app.post('/api/center/login', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  if (!hitLimit('center:' + req.ip, 40, LOGIN_WINDOW_MS)) return res.status(429).json({ error: TOO_MANY });
   try {
     await ensureSchema();
     const mode = String(req.body?.mode || 'ADMIN').toUpperCase();
@@ -3282,8 +3329,8 @@ app.post('/api/center/login', async (req, res) => {
     }
 
     const cleanAdmin = normalizeAdminCode(code);
-    if (cleanAdmin.length < 4) {
-      return res.status(400).json({ error: "Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak." });
+    if (cleanAdmin.length < 6) {
+      return res.status(400).json({ error: "Admin kodi kamida 6 ta belgidan iborat bo'lishi kerak." });
     }
     const adminKey = computeAdminKey(cleanAdmin);
     const portalRow = (await pool.query('SELECT center_id FROM admin_portals WHERE admin_key = $1 LIMIT 1', [adminKey])).rows[0];
@@ -3334,7 +3381,7 @@ app.get('/api/center/dashboard', requireRole('ADMIN', 'TEACHER'), async (req, re
 
     let myTeacher = null;
     if (!isAdmin && teacherId) {
-      myTeacher = (await pool.query('SELECT * FROM teachers WHERE id = $1 LIMIT 1', [teacherId])).rows[0] || null;
+      myTeacher = stripTeacherSecrets((await pool.query('SELECT * FROM teachers WHERE id = $1 LIMIT 1', [teacherId])).rows[0]);
     }
     const allowedGroupIds = myTeacher
       ? new Set([
@@ -3685,6 +3732,8 @@ app.post('/api/center/payments/save', requireRole('ADMIN', 'TEACHER'), async (re
 
 app.post('/api/parent/login', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  if (!hitLimit('parent:' + req.ip, 40, LOGIN_WINDOW_MS)) return res.status(429).json({ error: TOO_MANY });
+  if (!hitLimit('plogin:' + String(req.body?.login || '').trim().toLowerCase().slice(0, 64), 8, LOGIN_WINDOW_MS)) return res.status(429).json({ error: TOO_MANY });
   try {
     await ensureSchema();
     const login = normalizeLogin(req.body?.login);

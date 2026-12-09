@@ -333,7 +333,7 @@ class CenterRepository(
     ): Result<Pair<String, String>> {
         val cleanCode = PortalCredentialsGenerator.normalizeAdminCode(codeInput)
         if (!PortalCredentialsGenerator.isValidAdminCode(cleanCode)) {
-            return Result.failure(IllegalArgumentException("Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak."))
+            return Result.failure(IllegalArgumentException("Admin kodi kamida 6 ta belgidan iborat bo'lishi kerak."))
         }
         val adminKey = PortalCredentialsGenerator.computeAdminKey(cleanCode)
         PortalApi.adminKey = adminKey
@@ -373,7 +373,7 @@ class CenterRepository(
     suspend fun updateAdminAccessCode(center: TutoringCenter, newCodeInput: String): Result<String> {
         val cleanCode = PortalCredentialsGenerator.normalizeAdminCode(newCodeInput)
         if (!PortalCredentialsGenerator.isValidAdminCode(cleanCode)) {
-            return Result.failure(IllegalArgumentException("Yangi Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak."))
+            return Result.failure(IllegalArgumentException("Yangi Admin kodi kamida 6 ta belgidan iborat bo'lishi kerak."))
         }
         val newKey = PortalCredentialsGenerator.computeAdminKey(cleanCode)
         val now = nowEpochSec()
@@ -1722,7 +1722,7 @@ class CenterRepository(
             return Result.failure(IllegalArgumentException("Markaz nomini kiriting."))
         }
         if (!PortalCredentialsGenerator.isValidAdminCode(cleanCode)) {
-            return Result.failure(IllegalArgumentException("Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak."))
+            return Result.failure(IllegalArgumentException("Admin kodi kamida 6 ta belgidan iborat bo'lishi kerak."))
         }
         val cleanUrl = renderPortalUrl.trim().take(300)
         if (cleanUrl.isNotEmpty() && !AppUpdateChecker.isSafeHttpsUrl(cleanUrl)) {
@@ -1857,7 +1857,7 @@ class CenterRepository(
     ): Result<Unit> {
         val cleanCode = PortalCredentialsGenerator.normalizeAdminCode(newAdminCode)
         if (!PortalCredentialsGenerator.isValidAdminCode(cleanCode)) {
-            return Result.failure(IllegalArgumentException("Yangi Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak."))
+            return Result.failure(IllegalArgumentException("Yangi Admin kodi kamida 6 ta belgidan iborat bo'lishi kerak."))
         }
         return try {
             PortalApi.superRequest(

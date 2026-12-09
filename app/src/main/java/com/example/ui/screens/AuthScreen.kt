@@ -520,8 +520,8 @@ fun AuthScreen(
                                             errorMessage = "Iltimos, o‘quv markazi nomini kiriting."
                                             return@ModernPrimaryButton
                                         }
-                                        if (adminCode.trim().length < 4) {
-                                            errorMessage = "Admin kodi kamida 4 ta belgidan iborat bo‘lishi kerak."
+                                        if (adminCode.trim().length < 6) {
+                                            errorMessage = "Admin kodi kamida 6 ta belgidan iborat bo‘lishi kerak."
                                             return@ModernPrimaryButton
                                         }
                                         errorMessage = null
