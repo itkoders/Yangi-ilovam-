@@ -2551,27 +2551,80 @@ async function fcmAccessToken(sa) {
   fcmAccessCache = { token: data.access_token, exp: Date.now() + (Number(data.expires_in) || 3600) * 1000 };
   return fcmAccessCache.token;
 }
-// Markazdagi (ixtiyoriy: bitta kind) qurilmalarga bildirishnoma yuboradi.
-async function sendPushToCenter(centerId, { title, body, kind = '' }) {
+// Berilgan tokenlar ro'yxatiga bildirishnoma yuboradi (FCM v1). Yaroqsiz tokenlar o'chiriladi.
+async function sendPushToTokens(rows, { title, body, data = {} }) {
   const sa = loadFcmServiceAccount();
-  if (!sa) return { sent: 0, skipped: true };
-  const rows = (await pool.query(
-    'SELECT token FROM push_tokens WHERE center_id = $1 AND ($2 = \'\' OR subject_kind = $2)', [centerId, kind]
-  )).rows;
-  if (!rows.length) return { sent: 0 };
+  if (!sa || !rows.length) return { sent: 0, skipped: !sa };
   const accessToken = await fcmAccessToken(sa);
   const url = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
+  // FCM data qiymatlari faqat satr bo'lishi shart.
+  const dataStrings = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v ?? '')]));
   let sent = 0;
   await Promise.all(rows.map(async ({ token }) => {
     const res = await fetch(url, {
       method: 'POST',
       headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ message: { token, notification: { title: String(title).slice(0, 120), body: String(body).slice(0, 240) } } }),
+      body: JSON.stringify({
+        message: {
+          token,
+          notification: { title: String(title).slice(0, 120), body: String(body).slice(0, 240) },
+          data: dataStrings,
+        },
+      }),
     });
     if (res.ok) sent++;
     else if (res.status === 404) await pool.query('DELETE FROM push_tokens WHERE token = $1', [token]).catch(() => {});
   }));
   return { sent };
+}
+
+// Markazdagi (ixtiyoriy: bitta kind) qurilmalarga bildirishnoma yuboradi.
+async function sendPushToCenter(centerId, { title, body, kind = '' }) {
+  const rows = (await pool.query(
+    'SELECT token FROM push_tokens WHERE center_id = $1 AND ($2 = \'\' OR subject_kind = $2)', [centerId, kind]
+  )).rows;
+  return sendPushToTokens(rows, { title, body, data: { kind } });
+}
+
+// Yangi chat xabari uchun qabul qiluvchilarni aniqlab, ularga bildirishnoma yuboradi.
+// Yuboruvchining o'zi hech qachon bildirishnoma olmaydi. Xato bo'lsa xabar yuborilishiga ta'sir qilmaydi.
+async function notifyChatRecipients(user, channel, threadKey, text) {
+  if (!loadFcmServiceAccount()) return { sent: 0, skipped: true };
+  const centerId = user.centerId;
+  let targets = null; // null = markazdagi hamma qurilmalar
+  if (channel === 'direct') {
+    const st = (await pool.query('SELECT teacher_uid FROM students WHERE id = $1 AND center_id = $2', [threadKey, centerId])).rows[0];
+    targets = [{ kind: 'PARENT', id: threadKey }, { kind: 'ADMIN', id: null }];
+    if (st?.teacher_uid) {
+      const ts = (await pool.query('SELECT id FROM teachers WHERE center_id = $1 AND teacher_uid = $2', [centerId, st.teacher_uid])).rows;
+      for (const t of ts) targets.push({ kind: 'TEACHER', id: t.id });
+    }
+  } else if (channel === 'peer') {
+    const other = String(threadKey).replace(/^peer:/, '').split('|').find((x) => x !== user.studentId);
+    if (!other) return { sent: 0 };
+    targets = [{ kind: 'PARENT', id: other }];
+  } else if (channel === 'platform') {
+    // Qo'llab-quvvatlash: faqat Super Admin javoblari bildirishnoma yuboradi.
+    if (user.kind !== 'SUPER') return { sent: 0 };
+    const idx = String(threadKey).indexOf(':');
+    if (idx <= 0) return { sent: 0 };
+    const kind = threadKey.slice(0, idx);
+    const id = threadKey.slice(idx + 1);
+    targets = [{ kind, id: kind === 'ADMIN' ? null : id }];
+  }
+  const rows = (await pool.query('SELECT token, subject_kind, subject_id FROM push_tokens WHERE center_id = $1', [centerId])).rows;
+  const recipients = rows.filter((r) => {
+    if (r.subject_kind === user.kind && r.subject_id === user.id) return false;
+    return targets === null || targets.some((t) => t.kind === r.subject_kind && (t.id === null || t.id === r.subject_id));
+  });
+  const title = channel === 'platform'
+    ? "Qo'llab-quvvatlash xizmati"
+    : (channel === 'center' ? `Markaz chati: ${user.name}` : user.name);
+  return sendPushToTokens(recipients, {
+    title,
+    body: text,
+    data: { channel, threadId: channel === 'center' ? '' : threadKey },
+  });
 }
 
 app.get('/api/chat/messages', chatAuth, async (req, res) => {
@@ -2795,6 +2848,8 @@ app.post('/api/chat/messages', chatAuth, async (req, res) => {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
       [id, user.centerId, channel, threadId, user.kind, user.id, user.name.slice(0, 120), text, now, kind, media]
     );
+    // Qabul qiluvchilarga bildirishnoma (javobni kutmaydi).
+    notifyChatRecipients(user, channel, threadId || access.threadKey || '', text).catch(() => {});
     const senderFlags = await profilesFor(user.centerId, [{ sender_kind: user.kind, sender_id: user.id }]);
     const sentRow = { id, channel, thread_student_id: threadId, sender_kind: user.kind, sender_id: user.id, sender_name: user.name, body: text, kind, media, created_at_epoch: now };
     res.status(201).json({

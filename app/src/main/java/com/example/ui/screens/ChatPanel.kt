@@ -1047,15 +1047,7 @@ private fun ChatListItem(row: ListRow, unread: Boolean, p: ChatPalette, onClick:
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (isSupport) {
-            Image(
-                painter = painterResource(R.drawable.support_agent),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .border(2.dp, Color(0xFF1D4ED8), CircleShape)
-            )
+            SupportAvatar(size = 58.dp)
         } else if (row.iconRes == R.drawable.teacher_owl) {
             TeacherAvatar(size = 54.dp)
         } else if (row.avatar.isNotBlank()) {
@@ -1633,12 +1625,7 @@ private fun Bubble(
         if (!mine) {
             if (showName) {
                 if (msg.senderKind == "SUPER") {
-                    Image(
-                        painter = painterResource(R.drawable.support_agent),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(0xFFE6EEFF))
-                    )
+                    SupportAvatar(size = 30.dp, online = false)
                 } else {
                     AvatarPhoto(b64 = profile?.avatar.orEmpty(), name = msg.senderName, size = 30.dp, isTeacher = msg.senderKind == "TEACHER")
                 }

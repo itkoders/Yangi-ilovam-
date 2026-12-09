@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Surface
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import com.example.R
 
 /** Qo'llab-quvvatlash chatini ochish so'rovi. ChatHomeScreen buni ko'rib, xizmat chatini ochadi. */
@@ -64,15 +66,7 @@ fun SupportStrip(
             .clickable(onClick = onClick)
             .padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp)
     ) {
-        Image(
-            painter = painterResource(R.drawable.support_agent),
-            contentDescription = "Qo'llab-quvvatlash",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(60.dp)
-                .clip(CircleShape)
-                .border(2.dp, Color.White, CircleShape)
-        )
+        SupportAvatar(size = 62.dp)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -123,21 +117,7 @@ fun SupportChatCard(
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 14.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(68.dp)
-                .shadow(6.dp, CircleShape)
-                .clip(CircleShape)
-                .background(Color.White),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                painter = painterResource(R.drawable.support_agent),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(66.dp).clip(CircleShape)
-            )
-        }
+        SupportAvatar(size = 70.dp)
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -178,6 +158,64 @@ fun SupportChatCard(
                     .clip(CircleShape)
                     .background(Color(0xFFE53935))
             )
+        }
+    }
+}
+
+/**
+ * Qo'llab-quvvatlash avatari: ko'k-oltin gradient halqa, oq ichki ramka, yumshoq soya
+ * va (ixtiyoriy) "onlayn" yashil nuqta. Barcha joylarda bir xil ko'rinadi.
+ */
+@Composable
+fun SupportAvatar(
+    size: Dp,
+    modifier: Modifier = Modifier,
+    online: Boolean = true
+) {
+    Box(modifier = modifier.size(size)) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .shadow(size * 0.12f, CircleShape)
+                .clip(CircleShape)
+                .background(
+                    Brush.sweepGradient(
+                        listOf(Color(0xFF1D4ED8), Color(0xFF38BDF8), Color(0xFFF5C451), Color(0xFF1D4ED8))
+                    )
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize(0.92f)
+                    .clip(CircleShape)
+                    .background(Color.White),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.support_agent),
+                    contentDescription = "Qo'llab-quvvatlash",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(0.94f).clip(CircleShape)
+                )
+            }
+        }
+        if (online) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(size * 0.28f)
+                    .clip(CircleShape)
+                    .background(Color.White),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(size * 0.18f)
+                        .clip(CircleShape)
+                        .background(Color(0xFF22C55E))
+                )
+            }
         }
     }
 }
