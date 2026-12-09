@@ -82,7 +82,7 @@ object PortalCredentialsGenerator {
         code.trim().replace(Regex("\\s+"), "")
 
     fun isValidAdminCode(code: String): Boolean =
-        normalizeAdminCode(code).length >= 4
+        normalizeAdminCode(code).length >= 6
 
     fun computeAdminKey(code: String): String {
         val normalized = "admin_access:${normalizeAdminCode(code)}"

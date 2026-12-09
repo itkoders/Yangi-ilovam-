@@ -859,7 +859,7 @@ fun AdminPanelScreen(
                             }
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                text = "Administrator paneliga kod orqali kirish kalitini shu yerdan istalgan vaqt o'zgartira olasiz (kamida 4 ta belgi).",
+                                text = "Administrator paneliga kod orqali kirish kalitini shu yerdan istalgan vaqt o'zgartira olasiz (kamida 6 ta belgi).",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -890,8 +890,8 @@ fun AdminPanelScreen(
                                 icon = Icons.Default.Key,
                                 onClick = {
                                     val clean = newAdminCode.trim()
-                                    if (clean.length < 4) {
-                                        onShowMessage("Admin kodi kamida 4 ta belgidan iborat bo'lishi kerak.")
+                                    if (clean.length < 6) {
+                                        onShowMessage("Admin kodi kamida 6 ta belgidan iborat bo'lishi kerak.")
                                     } else {
                                         onUpdateAdminCode(clean)
                                         newAdminCode = ""
