@@ -891,7 +891,8 @@ app.get('/api/super-admin/overview', requireRole('SUPER_ADMIN'), async (_req, re
         githubUpdateRepo: c.github_update_repo || 'itkoders/Yangi-ilovam-',
         createdAtEpoch: Number(c.created_at_epoch || 0),
         verified: !!c.verified,
-        keepForever: !!c.keep_forever
+        keepForever: !!c.keep_forever,
+        planId: c.plan_id || ''
       },
       studentCount: stuMap[c.id] || 0,
       teacherCount: teachMap[c.id] || 0,
@@ -916,13 +917,23 @@ app.get('/api/super-admin/overview', requireRole('SUPER_ADMIN'), async (_req, re
   }
 });
 
+// Tarif (tariff_plans) ni topadi: faqat faol tarif qaytadi.
+async function resolveTariff(planId) {
+  if (!planId) return null;
+  const r = await pool.query('SELECT id, name, max_students FROM tariff_plans WHERE id = $1 AND active = true LIMIT 1', [planId]);
+  return r.rows[0] || null;
+}
+
 app.post('/api/super-admin/centers', requireRole('SUPER_ADMIN'), async (req, res) => {
   try {
     await ensureSchema();
     const name = sanitizeShort(req.body?.name, 120);
     const adminCode = normalizeAdminCode(req.body?.adminCode);
-    const plan = sanitizeShort(req.body?.plan || 'PRO', 24).toUpperCase() || 'PRO';
-    const maxStudents = Math.min(100000, Math.max(10, Number(req.body?.maxStudents || 500)));
+    const planId = sanitizeShort(req.body?.planId, 64);
+    const tariff = await resolveTariff(planId);
+    if (planId && !tariff) return res.status(400).json({ error: "Tarif topilmadi yoki faol emas." });
+    const plan = tariff ? String(tariff.name).toUpperCase().slice(0, 24) : (sanitizeShort(req.body?.plan || 'PRO', 24).toUpperCase() || 'PRO');
+    const maxStudents = Math.min(100000, Math.max(10, Number(req.body?.maxStudents || (tariff ? tariff.max_students : 500))));
     const renderPortalUrl = sanitizeShort(req.body?.renderPortalUrl, 300);
 
     if (!name) return res.status(400).json({ error: 'Markaz nomini kiriting.' });
@@ -952,6 +963,7 @@ app.post('/api/super-admin/centers', requireRole('SUPER_ADMIN'), async (req, res
       ) VALUES ($1, $2, $3, $4, TRUE, 1, $5, $5)`,
       [adminKey, centerId, name, ownerUid, now]
     );
+    if (tariff) await pool.query('UPDATE centers SET plan_id = $2 WHERE id = $1', [centerId, tariff.id]);
     res.json({ id: centerId, name });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -963,8 +975,11 @@ app.patch('/api/super-admin/centers/:id', requireRole('SUPER_ADMIN'), async (req
     await ensureSchema();
     const centerId = sanitizeShort(req.params.id, 64);
     const status = String(req.body?.status || 'ACTIVE').toUpperCase() === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE';
-    const plan = sanitizeShort(req.body?.plan || 'PRO', 24).toUpperCase() || 'PRO';
-    const maxStudents = Math.min(100000, Math.max(10, Number(req.body?.maxStudents || 500)));
+    const planId = sanitizeShort(req.body?.planId, 64);
+    const tariff = await resolveTariff(planId);
+    if (planId && !tariff) return res.status(400).json({ error: "Tarif topilmadi yoki faol emas." });
+    const plan = tariff ? String(tariff.name).toUpperCase().slice(0, 24) : (sanitizeShort(req.body?.plan || 'PRO', 24).toUpperCase() || 'PRO');
+    const maxStudents = Math.min(100000, Math.max(10, Number(req.body?.maxStudents || (tariff ? tariff.max_students : 500))));
     const renderPortalUrl = sanitizeShort(req.body?.renderPortalUrl, 300);
     const latestVerCode = Math.min(1000000, Math.max(0, Number(req.body?.latestVersionCode || 0)));
     const latestVerName = sanitizeShort(req.body?.latestVersionName, 32);
@@ -984,6 +999,8 @@ app.patch('/api/super-admin/centers/:id', requireRole('SUPER_ADMIN'), async (req
       WHERE id = $10`,
       [status, plan, maxStudents, renderPortalUrl, latestVerCode, latestVerName, updateDownloadUrl, githubRepo, nowEpoch(), centerId]
     );
+    // planId yuborilgan bo'lsa tarif bog'lanishi ham yangilanadi (bo'sh bo'lsa tozalanadi)
+    if (req.body?.planId !== undefined) await pool.query('UPDATE centers SET plan_id = $2 WHERE id = $1', [centerId, tariff ? tariff.id : '']);
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });

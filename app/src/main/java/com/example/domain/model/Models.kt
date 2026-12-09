@@ -108,6 +108,7 @@ data class TutoringCenter(
     val githubUpdateRepo: String = "",
     val status: String = "ACTIVE",
     val plan: String = "PRO",
+    val planId: String = "",
     val maxStudents: Long = 500L,
     val renderPortalUrl: String = "",
     val version: Long = 1L,
