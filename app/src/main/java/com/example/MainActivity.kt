@@ -121,6 +121,9 @@ import com.example.domain.model.NotificationType
 import com.example.domain.update.AppUpdateChecker
 import com.example.domain.update.AppUpdateInstaller
 import com.example.notifications.AppNotificationHelper
+import com.example.notifications.currentFcmToken
+import com.example.data.remote.ChatIdentity
+import com.example.data.remote.ChatRepository
 import com.example.notifications.AppSoundEngine
 import com.example.notifications.LocalSoundEngine
 import com.example.notifications.NotificationFormatter
@@ -473,6 +476,12 @@ fun AppContent(
                     if (!didPromptPortalPerm && !hasNotifPermission && notificationSettings.enabled) {
                         didPromptPortalPerm = true
                         requestNotificationPermission()
+                    }
+                }
+                // Ilova yopiq bo'lsa ham bildirishnoma kelishi uchun ota-ona tokenini darhol ro'yxatdan o'tkazamiz
+                LaunchedEffect(portalSession.portalKey) {
+                    if (portalSession.portalKey.isNotBlank()) {
+                        currentFcmToken()?.let { ChatRepository.registerPushToken(ChatIdentity(portalKey = portalSession.portalKey), it) }
                     }
                 }
                 var retryTrigger by remember { mutableStateOf(0) }
@@ -1098,6 +1107,11 @@ private fun AuthenticatedAppShell(
 
                             is UiState.Success -> {
                                 val data = state.data
+                                // Xodim (admin/ustoz): bildirishnoma ruxsati va tokenni darhol ro'yxatdan o'tkazamiz
+                                LaunchedEffect(data.center.id, data.profile.userId) {
+                                    if (!hasNotifPermission) requestNotificationPermission()
+                                    currentFcmToken()?.let { ChatRepository.registerPushToken(staffChatIdentity(data), it) }
+                                }
                                 val activeOverlayMode = when {
                                     activeOnlineTest != null -> 1
                                     activePortalPreview != null -> 3
