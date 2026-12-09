@@ -2634,6 +2634,7 @@ async function fcmAccessToken(sa) {
 // Berilgan tokenlar ro'yxatiga bildirishnoma yuboradi (FCM v1). Yaroqsiz tokenlar o'chiriladi.
 async function sendPushToTokens(rows, { title, body, data = {} }) {
   const sa = loadFcmServiceAccount();
+  if (!sa) console.warn('[push] FIREBASE_SERVICE_ACCOUNT_JSON yaroqsiz yoki yo\'q — bildirishnoma yuborilmadi');
   if (!sa || !rows.length) return { sent: 0, skipped: !sa };
   const accessToken = await fcmAccessToken(sa);
   const url = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;

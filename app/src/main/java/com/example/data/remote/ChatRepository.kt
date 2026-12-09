@@ -151,6 +151,7 @@ object ChatRepository {
     /** Qurilmaning bildirishnoma (FCM) tokenini serverga saqlaydi. */
     suspend fun registerPushToken(identity: ChatIdentity, token: String): Result<Unit> = try {
         PortalApi.postWithHeaders("/api/push/token", identity.headers(), JSONObject().put("token", token))
+        com.example.notifications.PushIdentityStore.remember(identity.headers())
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e
