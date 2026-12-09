@@ -184,6 +184,7 @@ fun AdminPanelScreen(
     var broadcastMessage by remember { mutableStateOf("") }
     var newAdminCode by remember { mutableStateOf("") }
     var showAdminCode by remember { mutableStateOf(false) }
+    var showGradeTable by remember { mutableStateOf(false) }
 
     var centerName by remember(data.center.name) { mutableStateOf(data.center.name) }
     var testW by remember(data.center.testWeight) { mutableStateOf(data.center.testWeight.toString()) }
@@ -824,6 +825,20 @@ fun AdminPanelScreen(
                                 },
                                 modifier = Modifier.testTag("admin_save_weights_btn")
                             )
+                            Spacer(Modifier.height(8.dp))
+                            ModernSecondaryButton(
+                                text = "Ball jadvali (katakchalar)",
+                                icon = Icons.Default.Sync,
+                                onClick = { showGradeTable = true }
+                            )
+                            if (showGradeTable) {
+                                GradeTableDialog(
+                                    centerId = data.center.id,
+                                    students = data.students,
+                                    onDismiss = { showGradeTable = false },
+                                    onMessage = onShowMessage
+                                )
+                            }
                             Spacer(Modifier.height(8.dp))
                             ModernSecondaryButton(
                                 text = "Barcha o'quvchi kabinetlarini sinxronlash",
