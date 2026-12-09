@@ -3016,8 +3016,29 @@ async function verifyGoogleIdToken(idToken) {
   return { email: String(data.email).toLowerCase(), sub: String(data.sub) };
 }
 
+// Bitta IP'dan ro'yxatdan o'tish urinishlari: soatiga ko'pi bilan 5 ta (xotirani va avtomatlashtirishni cheklash).
+const REGISTER_WINDOW_MS = 60 * 60 * 1000;
+const REGISTER_MAX_PER_WINDOW = 5;
+const MAX_CENTERS_PER_GOOGLE_ACCOUNT = 2;
+const registerHits = new Map();
+function registerAttemptAllowed(ip) {
+  const now = Date.now();
+  const recent = (registerHits.get(ip) || []).filter((t) => now - t < REGISTER_WINDOW_MS);
+  if (recent.length >= REGISTER_MAX_PER_WINDOW) {
+    registerHits.set(ip, recent);
+    return false;
+  }
+  recent.push(now);
+  registerHits.set(ip, recent);
+  return true;
+}
+
 app.post('/api/center/register', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const clientIp = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || 'unknown';
+  if (!registerAttemptAllowed(clientIp)) {
+    return res.status(429).json({ error: "Juda ko'p urinish. Bir soatdan keyin qayta urinib ko'ring." });
+  }
   const cleanAdmin = normalizeAdminCode(req.body?.code || '');
   const centerName = sanitizeShort(req.body?.centerName, 120);
   if (cleanAdmin.length < 4) {
@@ -3030,6 +3051,12 @@ app.post('/api/center/register', async (req, res) => {
   const google = await verifyGoogleIdToken(req.body?.googleIdToken).catch(() => null);
   if (!google) {
     return res.status(401).json({ error: "Yangi markaz yaratish uchun Google hisobi bilan kiring." });
+  }
+  const ownedCenters = (await pool.query(
+    'SELECT COUNT(*)::int AS n FROM centers WHERE owner_google_sub = $1', [google.sub]
+  )).rows[0]?.n || 0;
+  if (ownedCenters >= MAX_CENTERS_PER_GOOGLE_ACCOUNT) {
+    return res.status(403).json({ error: `Bu Google hisobida ko'pi bilan ${MAX_CENTERS_PER_GOOGLE_ACCOUNT} ta markaz ochish mumkin.` });
   }
 
   let client;
