@@ -1410,6 +1410,7 @@ private fun JournalHistoryDialog(
 }
 
 /** Jurnal ranglari izohi: nima nimani anglatishini ko'rsatadi. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun JournalLegend() {
     val items = listOf(
