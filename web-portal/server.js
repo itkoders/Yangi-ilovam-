@@ -462,10 +462,34 @@ async function loadSessionSecret() {
   SESSION_SECRET = stored?.value || fresh;
 }
 
+// Ball jadvali: admin nomlagan katakchalar (ustunlar) va har bir o'quvchining katakdagi bahosi.
+const GRADE_SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS grade_columns (
+    id TEXT PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE INDEX IF NOT EXISTS grade_columns_center_idx ON grade_columns (center_id)`,
+  `CREATE TABLE IF NOT EXISTS grade_scores (
+    column_id TEXT NOT NULL,
+    student_id TEXT NOT NULL,
+    center_id TEXT NOT NULL,
+    score DOUBLE PRECISION NOT NULL,
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (column_id, student_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS grade_scores_center_idx ON grade_scores (center_id)`,
+];
+
 async function ensureSchema() {
   if (!pool) throw new Error('NEON_DATABASE_URL sozlanmagan.');
   if (schemaReady) return;
   for (const ddl of SCHEMA_STATEMENTS) {
+    await pool.query(ddl);
+  }
+  for (const ddl of GRADE_SCHEMA_STATEMENTS) {
     await pool.query(ddl);
   }
   await loadSessionSecret();
@@ -1615,6 +1639,113 @@ async function studentsInCenter(centerId, ids) {
   )).rows;
   return new Map(rows.map((r) => [r.id, r.group_id]));
 }
+
+// --- BALL JADVALI (faqat admin): katakchalar va baholar ---
+app.get('/api/center/grade-table', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const centerId = String(req.query.centerId || '').trim();
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const columns = (await pool.query(
+      'SELECT id, name, sort_order FROM grade_columns WHERE center_id = $1 ORDER BY sort_order ASC, created_at_epoch ASC',
+      [centerId]
+    )).rows;
+    const scores = (await pool.query(
+      'SELECT column_id, student_id, score FROM grade_scores WHERE center_id = $1',
+      [centerId]
+    )).rows;
+    res.json({ columns, scores });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/grade-columns/save', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const name = String(b.name || '').trim().slice(0, 60);
+  if (!name) return res.status(400).json({ error: "Katakcha nomi bo'sh bo'lmasin." });
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const id = String(b.id || '').trim() || `gc_${crypto.randomBytes(8).toString('hex')}`;
+    const order = (await pool.query(
+      'SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM grade_columns WHERE center_id = $1', [centerId]
+    )).rows[0].n;
+    await pool.query(
+      `INSERT INTO grade_columns (id, center_id, name, sort_order, created_at_epoch)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name
+       WHERE grade_columns.center_id = EXCLUDED.center_id`,
+      [id, centerId, name, Number(order), nowEpoch()]
+    );
+    res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/center/grade-columns/delete', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const id = String(b.id || '').trim();
+  if (!id) return res.status(400).json({ error: "Katakcha ID kerak." });
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    await pool.query('DELETE FROM grade_scores WHERE column_id = $1 AND center_id = $2', [id, centerId]);
+    await pool.query('DELETE FROM grade_columns WHERE id = $1 AND center_id = $2', [id, centerId]);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// score null bo'lsa baho o'chiriladi (katakcha "qo'yilmagan" holatga qaytadi)
+app.post('/api/center/grade-scores/save', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const columnId = String(b.columnId || '').trim();
+  const studentId = String(b.studentId || '').trim();
+  const raw = b.score;
+  const clear = raw === null || raw === undefined || raw === '';
+  const score = clear ? null : Number(raw);
+  if (!columnId || !studentId) return res.status(400).json({ error: "Katakcha yoki o'quvchi ko'rsatilmagan." });
+  if (!clear && (!Number.isFinite(score) || score < 0 || score > 100)) {
+    return res.status(400).json({ error: "Baho 0 dan 100 gacha bo'lishi kerak." });
+  }
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const col = (await pool.query(
+      'SELECT id FROM grade_columns WHERE id = $1 AND center_id = $2', [columnId, centerId]
+    )).rows[0];
+    if (!col) return res.status(404).json({ error: 'Katakcha topilmadi.' });
+    const groups = await studentsInCenter(centerId, [studentId]);
+    if (!groups.has(studentId)) return res.status(404).json({ error: 'Talaba topilmadi.' });
+    if (clear) {
+      await pool.query('DELETE FROM grade_scores WHERE column_id = $1 AND student_id = $2', [columnId, studentId]);
+    } else {
+      await pool.query(
+        `INSERT INTO grade_scores (column_id, student_id, center_id, score, updated_at_epoch)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (column_id, student_id) DO UPDATE SET score = EXCLUDED.score, updated_at_epoch = EXCLUDED.updated_at_epoch`,
+        [columnId, studentId, centerId, score, nowEpoch()]
+      );
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 app.post('/api/center/homework/save', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
