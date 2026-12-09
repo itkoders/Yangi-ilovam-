@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -78,6 +82,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.data.local.AppThemeMode
+import com.example.data.remote.BillingRepository
 import com.example.data.remote.CenterRepository
 import com.example.domain.model.CenterGlobalOverview
 import com.example.domain.model.GlobalAnnouncement
@@ -170,7 +175,10 @@ fun SuperAdminHostScreen(
         scope.launch { snackbarHostState.showSnackbar(msg) }
     }
 
+    // Tariflar (kartochkalar uchun): server billing ro'yxatidan
+    var tariffs by remember { mutableStateOf<List<BillingRepository.Tariff>>(emptyList()) }
     LaunchedEffect(isOnline, refreshTick) {
+        if (isOnline) BillingRepository.fetchSuper().onSuccess { tariffs = it.tariffs.filter { t -> t.active } }
         if (!isOnline) return@LaunchedEffect
         isLoading = true
         loadError = null
@@ -794,6 +802,12 @@ fun SuperAdminHostScreen(
         var adminCode by remember { mutableStateOf("") }
         var plan by remember { mutableStateOf("PRO") }
         var maxStudents by remember { mutableStateOf("500") }
+        var planId by remember { mutableStateOf("") }
+        LaunchedEffect(tariffs) {
+            if (planId.isBlank()) tariffs.firstOrNull { it.recommended }?.let { t ->
+                planId = t.id; plan = t.name; maxStudents = t.maxStudents.toString()
+            }
+        }
         var portalUrl by remember { mutableStateOf(portalBaseUrl) }
 
         AlertDialog(
@@ -814,19 +828,15 @@ fun SuperAdminHostScreen(
                     OutlinedTextField(
                         value = adminCode,
                         onValueChange = { adminCode = it },
-                        label = { Text("Boshlang'ich Admin kodi (kam. 4 belgi) *") },
+                        label = { Text("Boshlang'ich Admin kodi (kam. 6 belgi) *") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("STARTER", "PRO", "ENTERPRISE").forEach { p ->
-                            FilterChip(
-                                selected = plan == p,
-                                onClick = { plan = p },
-                                label = { Text(p) }
-                            )
-                        }
-                    }
+                    TariffPlanPicker(
+                        tariffs = tariffs,
+                        selectedId = planId,
+                        onSelect = { t -> planId = t.id; plan = t.name; maxStudents = t.maxStudents.toString() }
+                    )
                     OutlinedTextField(
                         value = maxStudents,
                         onValueChange = { maxStudents = it.filter { ch -> ch.isDigit() } },
@@ -853,6 +863,7 @@ fun SuperAdminHostScreen(
                                 centerName = name,
                                 adminCode = adminCode,
                                 plan = plan,
+                                planId = planId,
                                 maxStudents = maxStudents.toLongOrNull() ?: 500L,
                                 renderPortalUrl = portalUrl
                             )
@@ -882,6 +893,7 @@ fun SuperAdminHostScreen(
         val c = target.center
         var plan by remember(c.id) { mutableStateOf(c.plan.ifBlank { "PRO" }) }
         var maxStudents by remember(c.id) { mutableStateOf(c.maxStudents.toString()) }
+        var planId by remember(c.id) { mutableStateOf(c.planId) }
         var portalUrl by remember(c.id) { mutableStateOf(c.renderPortalUrl) }
         var verCode by remember(c.id) { mutableStateOf(c.latestAppVersionCode.toString()) }
         var verName by remember(c.id) { mutableStateOf(c.latestAppVersionName) }
@@ -896,11 +908,11 @@ fun SuperAdminHostScreen(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("STARTER", "PRO", "ENTERPRISE").forEach { p ->
-                            FilterChip(selected = plan == p, onClick = { plan = p }, label = { Text(p) })
-                        }
-                    }
+                    TariffPlanPicker(
+                        tariffs = tariffs,
+                        selectedId = planId,
+                        onSelect = { t -> planId = t.id; plan = t.name; maxStudents = t.maxStudents.toString() }
+                    )
                     OutlinedTextField(
                         value = maxStudents,
                         onValueChange = { maxStudents = it.filter { ch -> ch.isDigit() } },
@@ -957,6 +969,7 @@ fun SuperAdminHostScreen(
                                 centerId = c.id,
                                 status = c.status,
                                 plan = plan,
+                                planId = planId,
                                 maxStudents = maxStudents.toLongOrNull() ?: 500L,
                                 renderPortalUrl = portalUrl,
                                 latestVersionCode = verCode.toLongOrNull() ?: 0L,
@@ -1237,6 +1250,79 @@ private fun SuperAdminCenterCard(
                     enabled = !isMutating,
                     onClick = onEdit
                 )
+            }
+        }
+    }
+}
+
+/** Tarif kartochkalari: nom, narx, o'quvchi limiti va imkoniyatlar. Tanlangan tarif ajralib turadi. */
+@Composable
+private fun TariffPlanPicker(
+    tariffs: List<BillingRepository.Tariff>,
+    selectedId: String,
+    onSelect: (BillingRepository.Tariff) -> Unit
+) {
+    if (tariffs.isEmpty()) {
+        Text(
+            text = "Tariflar yuklanmoqda yoki hali yaratilmagan.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        tariffs.forEach { t ->
+            val selected = t.id == selectedId
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onSelect(t) }
+                    .testTag("tariff_card_${t.id}"),
+                shape = RoundedCornerShape(16.dp),
+                color = if (selected) PrimaryContainerBlue else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(
+                    if (selected) 2.dp else 1.dp,
+                    if (selected) PrimaryBlue else MaterialTheme.colorScheme.outlineVariant
+                ),
+                shadowElevation = if (selected) 4.dp else 0.dp
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(t.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            if (t.recommended) {
+                                Spacer(Modifier.width(6.dp))
+                                StatusPill(text = "TAVSIYA", containerColor = PrimaryBlue, contentColor = Color.White)
+                            }
+                        }
+                        if (selected) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = PrimaryBlue)
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    val priceText = if (t.isFree || t.priceUzs == 0L) {
+                        "Bepul"
+                    } else {
+                        formatSoum(t.priceUzs.toDouble()) + if (t.durationDays > 0) " / ${t.durationDays} kun" else ""
+                    }
+                    Text(priceText, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = PrimaryBlue)
+                    Text(
+                        text = "${t.maxStudents} tagacha o'quvchi",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    t.features.split("\n", ",").map { it.trim() }.filter { it.isNotEmpty() }.take(4).forEach { f ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
+                            Icon(Icons.Default.Check, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(f, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
             }
         }
     }

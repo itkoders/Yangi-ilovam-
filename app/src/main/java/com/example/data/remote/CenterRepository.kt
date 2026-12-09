@@ -1714,7 +1714,8 @@ class CenterRepository(
         adminCode: String,
         plan: String = "PRO",
         maxStudents: Long = 500L,
-        renderPortalUrl: String = ""
+        renderPortalUrl: String = "",
+        planId: String = ""
     ): Result<TutoringCenter> {
         val cleanName = centerName.trim().take(120)
         val cleanCode = PortalCredentialsGenerator.normalizeAdminCode(adminCode)
@@ -1738,6 +1739,7 @@ class CenterRepository(
                     .put("name", cleanName)
                     .put("adminCode", cleanCode)
                     .put("plan", safePlan)
+                    .apply { if (planId.isNotBlank()) put("planId", planId.trim()) }
                     .put("maxStudents", safeQuota)
                     .put("renderPortalUrl", cleanUrl)
             )
@@ -1774,7 +1776,8 @@ class CenterRepository(
         latestVersionCode: Long,
         latestVersionName: String,
         updateDownloadUrl: String,
-        githubRepo: String
+        githubRepo: String,
+        planId: String = ""
     ): Result<Unit> {
         val cleanPortalUrl = renderPortalUrl.trim().take(300)
         if (cleanPortalUrl.isNotEmpty() && !AppUpdateChecker.isSafeHttpsUrl(cleanPortalUrl)) {
@@ -1792,6 +1795,7 @@ class CenterRepository(
                 JSONObject()
                     .put("status", if (status.equals("SUSPENDED", ignoreCase = true)) "SUSPENDED" else "ACTIVE")
                     .put("plan", plan.trim().uppercase(Locale.US).ifBlank { "PRO" }.take(24))
+                    .apply { if (planId.isNotBlank()) put("planId", planId.trim()) }
                     .put("maxStudents", maxStudents.coerceIn(10L, 100_000L))
                     .put("renderPortalUrl", cleanPortalUrl)
                     .put("latestVersionCode", latestVersionCode.coerceIn(0L, 1_000_000L))
@@ -2010,6 +2014,7 @@ private fun JSONObject.toCenterOverviewFromPortal(): CenterGlobalOverview {
             name = c.optString("name", "Ta'lim Nazorati Markazi"),
             status = c.optString("status", "ACTIVE"),
             plan = c.optString("plan", "PRO"),
+            planId = c.optString("planId", ""),
             maxStudents = c.optLong("maxStudents", 500L),
             renderPortalUrl = c.optString("renderPortalUrl"),
             latestAppVersionCode = c.optLong("latestAppVersionCode", 0L),
