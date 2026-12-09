@@ -1088,9 +1088,11 @@ app.post('/api/super-admin/broadcast', requireRole('SUPER_ADMIN'), async (req, r
 // O'qituvchi sessiyasini tiklash: markaz va o'qituvchi uid'i mos kelsa qator qaytariladi
 app.post('/api/center/teacher-session', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
-  if (!hitLimit('tsess:' + req.ip, 60, LOGIN_WINDOW_MS)) return res.status(429).json({ error: TOO_MANY });
   const centerId = sanitizeShort(req.body?.centerId, 64);
   const teacherUid = sanitizeShort(req.body?.teacherUid, 128);
+  // Bir xil IP (maktab tarmog'i) dagi ko'p o'qituvchilar bir-biriga xalaqit bermasligi uchun
+  // limit o'qituvchi hisobi bo'yicha qo'yiladi, IP bo'yicha emas.
+  if (!hitLimit('tsess:' + centerId + ':' + teacherUid, 60, LOGIN_WINDOW_MS)) return res.status(429).json({ error: TOO_MANY });
   if (!centerId || !teacherUid) return res.status(400).json({ error: "Markaz va o'qituvchi ID kerak." });
   try {
     await ensureSchema();
@@ -1098,7 +1100,12 @@ app.post('/api/center/teacher-session', async (req, res) => {
       'SELECT * FROM teachers WHERE center_id = $1 AND teacher_uid = $2 LIMIT 1',
       [centerId, teacherUid]
     );
-    res.json({ row: stripTeacherSecrets(r.rows[0]) });
+    const row = r.rows[0];
+    // Ilova har ishga tushganda yangi 12 soatlik token oladi (dashboard uchun)
+    const token = row && row.active !== false
+      ? signToken({ role: 'TEACHER', centerId, teacherId: row.id, teacherUid, displayName: row.full_name || "O'qituvchi" })
+      : '';
+    res.json({ row: stripTeacherSecrets(row), token });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

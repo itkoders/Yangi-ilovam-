@@ -136,7 +136,40 @@ class CenterRepository(
         }.flowOn(Dispatchers.IO)
     }
 
-    private suspend fun fetchCenterSnapshot(centerId: String): CenterCloudSnapshot = coroutineScope {
+    private suspend fun fetchCenterSnapshot(centerId: String): CenterCloudSnapshot {
+        // Admin kaliti yo'q, o'qituvchi tokeni bor: rol bo'yicha dashboard orqali yuklanadi
+        if (PortalApi.adminKey.isNullOrBlank() && !PortalApi.bearerToken.isNullOrBlank()) {
+            return fetchDashboardSnapshot(centerId)
+        }
+        return fetchAdminSnapshot(centerId)
+    }
+
+    private suspend fun fetchDashboardSnapshot(centerId: String): CenterCloudSnapshot {
+        val d = PortalApi.getDashboard()
+        fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
+        val c = d.optJSONObject("center")
+        val center = TutoringCenter(
+            id = c?.optString("id").orEmpty().ifBlank { centerId },
+            name = c?.optString("name").orEmpty().ifBlank { "Ta'lim Nazorati Markazi" },
+            plan = c?.optString("plan").orEmpty().ifBlank { "PRO" },
+            status = c?.optString("status").orEmpty().ifBlank { "ACTIVE" },
+            renderPortalUrl = c?.optString("renderPortalUrl").orEmpty()
+        )
+        return CenterCloudSnapshot(
+            center = center,
+            teachers = d.optJSONArray("teachers")?.objects()?.map { it.toTeacherRecord() } ?: emptyList(),
+            groups = d.optJSONArray("groups")?.objects()?.map { it.toStudyGroup() } ?: emptyList(),
+            students = d.optJSONArray("students")?.objects()?.map { it.toStudentRecord() } ?: emptyList(),
+            attendance = d.optJSONArray("attendance")?.objects()?.map { it.toAttendanceRecord() } ?: emptyList(),
+            homework = d.optJSONArray("homework")?.objects()?.map { it.toHomeworkRecord() } ?: emptyList(),
+            tests = d.optJSONArray("tests")?.objects()?.map { it.toAssessmentTest() } ?: emptyList(),
+            attempts = d.optJSONArray("attempts")?.objects()?.map { it.toTestAttempt() } ?: emptyList(),
+            payments = d.optJSONArray("payments")?.objects()?.map { it.toPaymentRecord() } ?: emptyList(),
+            notifications = d.optJSONArray("notifications")?.objects()?.map { it.toNotificationRecord() } ?: emptyList()
+        )
+    }
+
+    private suspend fun fetchAdminSnapshot(centerId: String): CenterCloudSnapshot = coroutineScope {
         val centerDef = async { fetchCenterById(centerId) }
         val teachersDef = async { fetchTeachers(centerId) }
         val groupsDef = async { fetchGroups(centerId) }
@@ -239,6 +272,9 @@ class CenterRepository(
         }
         if (role.equals(UserRole.ADMIN.name, ignoreCase = true) && accessKey.isNotBlank()) {
             PortalApi.adminKey = accessKey.trim()
+        } else if (!role.equals(UserRole.ADMIN.name, ignoreCase = true)) {
+            // Boshqa rol sessiyasida eski admin kaliti qolib ketmasligi uchun
+            PortalApi.adminKey = null
         }
         return try {
             val center = fetchCenterById(cleanCenterId)
@@ -260,6 +296,10 @@ class CenterRepository(
                         IllegalStateException("Sizning o'qituvchi hisobingiz administrator tomonidan vaqtincha bloklangan.")
                     )
                 }
+                PortalApi.bearerToken = teacherReply.optString("token").takeIf { it.isNotBlank() }
+                    ?: return Result.failure(
+                        IllegalStateException("Sessiya tiklanmadi. Kirish sahifasidan qayta kiring.")
+                    )
                 val uid = accessKey.ifBlank { "claimed_teacher" }
                 val profile = UserProfile(
                     id = uid,
@@ -407,6 +447,8 @@ class CenterRepository(
             )
             val inv = reply.optJSONObject("invite")
                 ?: return Result.failure(IllegalArgumentException("Login yoki kirish kodi noto'g'ri. Markaz administratoridan tekshiring."))
+            PortalApi.adminKey = null
+            PortalApi.bearerToken = reply.optString("token").takeIf { it.isNotBlank() }
             Result.success(inv.toTeacherInviteFromPortal())
         } catch (e: CancellationException) {
             throw e

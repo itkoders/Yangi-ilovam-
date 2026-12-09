@@ -43,6 +43,17 @@ object PortalApi {
     @Volatile
     var adminKey: String? = null
 
+    /** O'qituvchi/admin sessiya tokeni (serverda 12 soat). Dashboard so'rovlari uchun. */
+    @Volatile
+    var bearerToken: String? = null
+
+    /** Rol bo'yicha markaz ma'lumoti (serverda o'qituvchiga faqat o'z guruhlari). */
+    suspend fun getDashboard(): JSONObject {
+        val token = bearerToken?.takeIf { it.isNotBlank() }
+            ?: throw IOException("Sessiya tugagan. Kirish sahifasidan qayta kiring.")
+        return getWithKey("/api/center/dashboard", "Authorization", "Bearer $token")
+    }
+
     /** Markaz jadvalidagi qatorlarni serverdan o'qiydi (faqat admin sessiyasi uchun). */
     suspend fun getCenterRows(table: String, centerId: String): List<JSONObject> = withContext(Dispatchers.IO) {
         val key = adminKey?.takeIf { it.isNotBlank() }
