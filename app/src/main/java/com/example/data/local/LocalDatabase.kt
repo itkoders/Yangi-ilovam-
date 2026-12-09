@@ -2,6 +2,7 @@ package com.example.data.local
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -54,6 +55,13 @@ class PreferencesStore(private val context: Context) {
     private val keyNotifPortalDigest = stringPreferencesKey("notif_last_portal_digest")
     private val keyUiTapSoundsEnabled = booleanPreferencesKey("ui_tap_sounds_enabled")
     private val keyBackgroundSyncEnabled = booleanPreferencesKey("background_sync_enabled")
+    private val keyRankingBackfillVersion = intPreferencesKey("ranking_backfill_version")
+
+    val rankingBackfillVersion: Flow<Int> = context.dataStore.data.map { prefs -> prefs[keyRankingBackfillVersion] ?: 0 }
+
+    suspend fun saveRankingBackfillVersion(version: Int) {
+        context.dataStore.edit { prefs -> prefs[keyRankingBackfillVersion] = version }
+    }
 
     val telegramConfig: Flow<TelegramConfig> = context.dataStore.data.map { prefs ->
         TelegramConfig(
