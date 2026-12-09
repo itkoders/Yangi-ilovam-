@@ -1108,8 +1108,16 @@ private fun AuthenticatedAppShell(
                             is UiState.Success -> {
                                 val data = state.data
                                 // Xodim (admin/ustoz): bildirishnoma ruxsati va tokenni darhol ro'yxatdan o'tkazamiz
+                                val staffContext = LocalContext.current
+                                val staffPermLauncher = rememberLauncherForActivityResult(
+                                    ActivityResultContracts.RequestPermission()
+                                ) { }
                                 LaunchedEffect(data.center.id, data.profile.userId) {
-                                    if (!hasNotifPermission) requestNotificationPermission()
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                        !AppNotificationHelper.hasNotificationPermission(staffContext)
+                                    ) {
+                                        staffPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
                                     currentFcmToken()?.let { ChatRepository.registerPushToken(staffChatIdentity(data), it) }
                                 }
                                 val activeOverlayMode = when {
