@@ -1555,6 +1555,16 @@ app.post('/api/center/notifications/create', async (req, res) => {
         String(b.type || 'INFO').slice(0, 32), String(b.title || '').trim().slice(0, 160),
         String(b.message || '').trim().slice(0, 800), b.sentTelegram === true, nowEpoch()]
     );
+    // Ota-ona qurilmasiga push: ilova yopiq bo'lsa ham bildirishnoma kelishi uchun
+    const pushTitle = String(b.title || '').trim().slice(0, 160) || 'Yangi xabar';
+    const pushBody = String(b.message || '').trim().slice(0, 240) || String(b.type || '');
+    const pushStudent = String(b.studentId || '').trim();
+    if (pushStudent) {
+      pushToStudentParents(centerId, [pushStudent], pushTitle, pushBody, String(b.type || 'INFO').toLowerCase());
+    } else {
+      sendPushToCenter(centerId, { title: pushTitle, body: pushBody, kind: 'PARENT' })
+        .catch((e) => console.error('[push] markaz ota-onalari:', e.message));
+    }
     res.json({ ok: true, id });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -2653,6 +2663,18 @@ async function sendPushToCenter(centerId, { title, body, kind = '' }) {
     'SELECT token FROM push_tokens WHERE center_id = $1 AND ($2 = \'\' OR subject_kind = $2)', [centerId, kind]
   )).rows;
   return sendPushToTokens(rows, { title, body, data: { kind } });
+}
+
+// Talaba ota-onalari qurilmalariga bildirishnoma (javobni kutmaydi; xatolar logga yoziladi).
+function pushToStudentParents(centerId, studentIds, title, body, kind) {
+  const ids = [...new Set((studentIds || []).map(String).filter(Boolean))];
+  if (!ids.length || !loadFcmServiceAccount()) return;
+  pool.query(
+    "SELECT token FROM push_tokens WHERE center_id = $1 AND subject_kind = 'PARENT' AND subject_id = ANY($2::text[])",
+    [centerId, ids]
+  )
+    .then((r) => sendPushToTokens(r.rows, { title, body, data: { kind, centerId } }))
+    .catch((e) => console.error('[push] ota-ona:', e.message));
 }
 
 // Yangi chat xabari uchun qabul qiluvchilarni aniqlab, ularga bildirishnoma yuboradi.
@@ -4268,6 +4290,8 @@ app.post('/api/super-admin/payment-requests/:id/decide', requireRole('SUPER_ADMI
       [pr.center_id, plan.name, Number(plan.max_students), plan.id, expiresAt, now]
     );
     await pool.query("UPDATE payment_requests SET status = 'APPROVED', decided_at_epoch = $2 WHERE id = $1", [id, now]);
+    sendPushToCenter(pr.center_id, { title: 'Tarif faollashtirildi', body: `${plan.name} tarifi faollashtirildi`, kind: 'ADMIN' })
+      .catch((e) => console.error('[push] tarif:', e.message));
     res.json({ ok: true, status: 'APPROVED', expiresAt });
   } catch (err) {
     res.status(500).json({ error: err.message });
