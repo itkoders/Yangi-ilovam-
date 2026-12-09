@@ -205,6 +205,7 @@ object AppNotificationHelper {
     const val CHANNEL_HOMEWORK_ATTENDANCE = "talim_vazifa_davomat_v2"
     const val CHANNEL_TESTS_RASCH = "talim_test_rasch_v2"
     const val CHANNEL_PORTAL_SUMMARY = "talim_kabinet_xulosa_v2"
+    const val CHANNEL_CHAT = "talim_chat_v1"
     const val CHANNEL_BACKGROUND_SERVICE = "talim_orqa_fon_sinxron_v1"
 
     private val LEGACY_CHANNEL_IDS = listOf(
@@ -254,6 +255,14 @@ object AppNotificationHelper {
         val urgentSoundUri = Uri.parse("android.resource://${context.packageName}/${R.raw.notif_bell_urgent}")
 
         val channels = listOf(
+            NotificationChannel(
+                CHANNEL_CHAT,
+                "Chat xabarlari",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Yangi chat xabarlari va qo'llab-quvvatlash javoblari"
+                enableVibration(true)
+            },
             NotificationChannel(
                 CHANNEL_PAYMENTS,
                 "To'lov va oylik hisobotlar",

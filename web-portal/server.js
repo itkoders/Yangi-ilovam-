@@ -2632,12 +2632,18 @@ async function sendPushToTokens(rows, { title, body, data = {} }) {
           token,
           notification: { title: String(title).slice(0, 120), body: String(body).slice(0, 240) },
           data: dataStrings,
+          android: { priority: 'HIGH', notification: { channel_id: 'talim_chat_v1' } },
         },
       }),
     });
     if (res.ok) sent++;
-    else if (res.status === 404) await pool.query('DELETE FROM push_tokens WHERE token = $1', [token]).catch(() => {});
+    else {
+      const detail = (await res.text().catch(() => '')).slice(0, 300);
+      console.warn(`[push] yuborilmadi status=${res.status} ${detail}`);
+      if (res.status === 404) await pool.query('DELETE FROM push_tokens WHERE token = $1', [token]).catch(() => {});
+    }
   }));
+  console.log(`[push] yuborildi=${sent}/${rows.length}`);
   return { sent };
 }
 
@@ -2912,7 +2918,7 @@ app.post('/api/chat/messages', chatAuth, async (req, res) => {
       [id, user.centerId, channel, threadId, user.kind, user.id, user.name.slice(0, 120), text, now, kind, media]
     );
     // Qabul qiluvchilarga bildirishnoma (javobni kutmaydi).
-    notifyChatRecipients(user, channel, threadId || access.threadKey || '', text).catch(() => {});
+    notifyChatRecipients(user, channel, threadId || access.threadKey || '', text).catch((e) => console.error('[push] xato:', e.message));
     const senderFlags = await profilesFor(user.centerId, [{ sender_kind: user.kind, sender_id: user.id }]);
     const sentRow = { id, channel, thread_student_id: threadId, sender_kind: user.kind, sender_id: user.id, sender_name: user.name, body: text, kind, media, created_at_epoch: now };
     res.status(201).json({

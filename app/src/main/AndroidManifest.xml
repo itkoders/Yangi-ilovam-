@@ -68,6 +68,10 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- FCM xabarlari (ilova yopiq bo'lsa ham) shu kanal orqali ko'rinadi -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="talim_chat_v1" />
     </application>
 
 </manifest>
