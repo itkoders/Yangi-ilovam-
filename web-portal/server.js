@@ -147,7 +147,7 @@ const SCHEMA_STATEMENTS = [
     updated_at_epoch BIGINT NOT NULL DEFAULT 0
   )`,
   `INSERT INTO tariff_plans (id, name, price_uzs, max_students, duration_days, features, is_free, active, created_at_epoch, updated_at_epoch)
-   SELECT 'tariff_free', 'FREE', 0, 30, 0, 'Bepul tarif', true, true, 0, 0
+   SELECT 'tariff_free', 'FREE', 0, 20, 0, 'Bepul tarif', true, true, 0, 0
    WHERE NOT EXISTS (SELECT 1 FROM tariff_plans WHERE is_free = true)`,
   `CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
@@ -439,7 +439,9 @@ const SCHEMA_STATEMENTS = [
     subject_id TEXT NOT NULL,
     updated_at_epoch BIGINT NOT NULL DEFAULT 0
   )`,
-  `CREATE INDEX IF NOT EXISTS push_tokens_center_idx ON push_tokens (center_id)`
+  `CREATE INDEX IF NOT EXISTS push_tokens_center_idx ON push_tokens (center_id)`,
+  `UPDATE tariff_plans SET max_students = 20 WHERE is_free = true AND max_students = 30`,
+  `UPDATE centers SET max_students = 20 WHERE plan_id IN (SELECT id FROM tariff_plans WHERE is_free = true) AND max_students = 30`
 ];
 
 let schemaReady = false;
@@ -3084,7 +3086,7 @@ app.post('/api/center/register', async (req, res) => {
     )).rows[0];
     const freePlanId = freeRow?.id || 'tariff_free';
     const freePlanName = freeRow?.name || 'FREE';
-    const freeMax = Number(freeRow?.max_students || 30);
+    const freeMax = Number(freeRow?.max_students || 20);
     await client.query(
       `INSERT INTO centers (
         id, owner_uid, name, member_uids, admin_uids, admin_code_hash, last_admin_key,
@@ -4025,6 +4027,48 @@ app.delete('/api/super-admin/centers/:id', requireRole('SUPER_ADMIN'), async (re
   }
 });
 
+// Bepul markazni butunlay o'chirish (tranzaksiya bilan). Qaytarib bo'lmaydi.
+async function deleteCenterCascade(centerId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const table of CENTER_SCOPED_TABLES) {
+      await client.query(`DELETE FROM ${table} WHERE center_id = $1`, [centerId]);
+    }
+    await client.query('DELETE FROM centers WHERE id = $1', [centerId]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+  responseCache.clear();
+}
+
+// Bepul tarifdagi markazlar: 7 kundan beri faol bo'lmasa (yoki o'quvchisi bo'lmasa) avtomatik o'chiriladi.
+const FREE_INACTIVE_DAYS = 7;
+async function sweepInactiveFreeCenters() {
+  await ensureSchema();
+  const cutoff = Date.now() - FREE_INACTIVE_DAYS * 24 * 60 * 60 * 1000;
+  const rows = (await pool.query(
+    `SELECT c.id, c.name FROM centers c
+     WHERE c.plan_id IN (SELECT id FROM tariff_plans WHERE is_free = true)
+       AND c.created_at_epoch < $1
+       AND (
+         c.updated_at_epoch < $1
+         OR NOT EXISTS (SELECT 1 FROM students s WHERE s.center_id = c.id)
+       )
+     LIMIT 50`,
+    [cutoff]
+  )).rows;
+  for (const row of rows) {
+    await deleteCenterCascade(row.id);
+    console.log(`Faol bo'lmagan bepul markaz o'chirildi: ${row.name} (${row.id})`);
+  }
+  return rows.length;
+}
+
 app.delete('/api/super-admin/tariffs/:id', requireRole('SUPER_ADMIN'), async (req, res) => {
   try {
     await ensureSchema();
@@ -4096,4 +4140,8 @@ app.listen(PORT, () => {
   setInterval(() => {
     sweepExpiredPlans().catch((e) => console.error('Tarif muddatini tekshirishda xato:', e.message));
   }, 10 * 60 * 1000);
+  sweepInactiveFreeCenters().catch((e) => console.error('Bepul markazlarni tozalashda xato:', e.message));
+  setInterval(() => {
+    sweepInactiveFreeCenters().catch((e) => console.error('Bepul markazlarni tozalashda xato:', e.message));
+  }, 60 * 60 * 1000);
 });
