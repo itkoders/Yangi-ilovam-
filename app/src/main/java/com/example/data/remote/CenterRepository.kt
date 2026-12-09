@@ -120,8 +120,16 @@ class CenterRepository(
             }
         }
         return flow {
+            // Ilova yangilangandan keyin sessiya kaliti hali tiklanmagan bo'lishi mumkin:
+            // ilk so'rov shu vaqtda ketmasligi uchun kalit paydo bo'lguncha qisqa kutiladi.
+            var keyWaits = 0
             while (true) {
                 try {
+                    if (PortalApi.adminKey.isNullOrBlank() && PortalApi.bearerToken.isNullOrBlank() && keyWaits < 30) {
+                        keyWaits++
+                        kotlinx.coroutines.delay(500L)
+                        continue
+                    }
                     emit(fetchCenterSnapshot(centerId))
                 } catch (e: CancellationException) {
                     throw e
