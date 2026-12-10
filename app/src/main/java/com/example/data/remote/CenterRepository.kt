@@ -1205,8 +1205,8 @@ class CenterRepository(
         val docId = existingRecord?.id?.takeIf { it.isNotBlank() }
             ?: "${student.id}_${date.replace("-", "")}"
         return try {
-            // Davomat serverda saqlanadi: /api/center/attendance/save (admin kaliti bilan)
-            PortalApi.postAdmin(
+            // Davomat serverda saqlanadi: /api/center/attendance/save (admin kaliti yoki ustoz tokeni bilan)
+            PortalApi.postAuthorized(
                 "/api/center/attendance/save",
                 JSONObject()
                     .put("centerId", center.id)
@@ -1246,7 +1246,7 @@ class CenterRepository(
         return try {
             val now = nowEpochSec()
             val uid = center.ownerUid.ifBlank { "admin_${center.id}" }
-            PortalApi.postAdmin(
+            PortalApi.postAuthorized(
                 "/api/center/homework/save",
                 JSONObject()
                     .put("centerId", center.id)
@@ -1293,7 +1293,7 @@ class CenterRepository(
                         .put("version", existing?.version ?: 0L)
                 )
             }
-            PortalApi.postAdmin(
+            PortalApi.postAuthorized(
                 "/api/center/attendance/bulk",
                 JSONObject()
                     .put("centerId", center.id)
@@ -1329,7 +1329,7 @@ class CenterRepository(
             val safeDate = assignedDate.replace("-", "")
             val idArray = JSONArray()
             students.forEach { idArray.put(it.id) }
-            PortalApi.postAdmin(
+            PortalApi.postAuthorized(
                 "/api/center/homework/bulk",
                 JSONObject()
                     .put("centerId", center.id)

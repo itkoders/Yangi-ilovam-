@@ -1258,10 +1258,13 @@ app.post('/api/center/attendance/save', async (req, res) => {
   }
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
+    const teacherUid = access.teacherUid;
     const student = (await pool.query('SELECT id FROM students WHERE id = $1 AND center_id = $2 LIMIT 1', [studentId, centerId])).rows[0];
     if (!student) return res.status(404).json({ error: "Talaba topilmadi." });
+    if (teacherUid && !(await ownStudentIds(centerId, [studentId], teacherUid)).has(studentId)) return res.status(403).json({ error: "Bu o'quvchi sizning guruhingizda emas." });
 
     const docId = `${studentId}_${date.replace(/-/g, '')}`;
     const monthKey = date.slice(0, 7);
@@ -1641,6 +1644,16 @@ async function studentsInCenter(centerId, ids) {
 }
 
 // Ball jadvali: admin kaliti yoki shu markaz o'qituvchisining tokeni
+async function ownStudentIds(centerId, ids, teacherUid) {
+  const list = (ids || []).map((x) => String(x || '')).filter(Boolean);
+  if (!list.length || !teacherUid) return new Set();
+  const rows = (await pool.query(
+    'SELECT id FROM students WHERE center_id = $1 AND id = ANY($2::text[]) AND teacher_uid = $3',
+    [centerId, list, teacherUid]
+  )).rows;
+  return new Set(rows.map((r) => r.id));
+}
+
 async function requireGradeAccess(req, centerId) {
   const center = await requireAdminCenter(req, centerId);
   if (center) return { center, teacherUid: null };
@@ -1781,10 +1794,13 @@ app.post('/api/center/homework/save', async (req, res) => {
   }
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
+    const teacherUid = access.teacherUid;
     const groups = await studentsInCenter(centerId, [studentId]);
     if (!groups.has(studentId)) return res.status(404).json({ error: 'Talaba topilmadi.' });
+    if (teacherUid && !(await ownStudentIds(centerId, [studentId], teacherUid)).has(studentId)) return res.status(403).json({ error: 'Bu o\'quvchi sizning guruhingizda emas.' });
     const id = String(b.id || '').trim() || `hw_${studentId}_${assignedDate.replace(/-/g, '')}`;
     const uid = center.owner_uid || `admin_${centerId}`;
     await pool.query(
@@ -1822,9 +1838,12 @@ app.post('/api/center/homework/bulk', async (req, res) => {
   }
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
+    const teacherUid = access.teacherUid;
     const groups = await studentsInCenter(centerId, ids);
+    if (teacherUid) { const own = await ownStudentIds(centerId, [...groups.keys()], teacherUid); for (const id of [...groups.keys()]) if (!own.has(id)) groups.delete(id); }
     const uid = center.owner_uid || `admin_${centerId}`;
     const members = JSON.stringify(memberListFor(center, uid));
     const safeDate = assignedDate.replace(/-/g, '');
@@ -1865,9 +1884,12 @@ app.post('/api/center/attendance/bulk', async (req, res) => {
   }
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
+    const teacherUid = access.teacherUid;
     const groups = await studentsInCenter(centerId, items.map((i) => i && i.id));
+    if (teacherUid) { const own = await ownStudentIds(centerId, [...groups.keys()], teacherUid); for (const id of [...groups.keys()]) if (!own.has(id)) groups.delete(id); }
     const uid = center.owner_uid || `admin_${centerId}`;
     const members = JSON.stringify(memberListFor(center, uid));
     const monthKey = date.slice(0, 7);
