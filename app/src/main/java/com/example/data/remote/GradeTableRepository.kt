@@ -33,11 +33,13 @@ object GradeTableRepository {
         return GradeTable(columns, scores)
     }
 
-    suspend fun saveColumn(centerId: String, id: String?, name: String) {
-        PortalApi.postAdmin(
+    /** Saqlangan katakcha ID sini qaytaradi. */
+    suspend fun saveColumn(centerId: String, id: String?, name: String): String {
+        val reply = PortalApi.postAdmin(
             "/api/center/grade-columns/save",
             JSONObject().put("centerId", centerId).put("id", id ?: "").put("name", name)
         )
+        return reply.optString("id")
     }
 
     suspend fun deleteColumn(centerId: String, id: String) {
