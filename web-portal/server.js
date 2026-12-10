@@ -2429,7 +2429,7 @@ const HOMEWORK_CREDIT = { BAJARILDI: 1, QISMAN: 0.5, BAJARILMADI: 0 };
 async function computeCenterRatings(centerId, day = null) {
   // day = { today, dayStart } bo'lsa faqat bugungi natijalar olinadi (ota-ona kabineti: har kuni 00:00 da 0)
   const testSql = day
-    ? 'SELECT student_id, AVG(percentage) AS avg_pct FROM test_attempts WHERE center_id = $1 AND submitted_at_epoch >= $2 GROUP BY student_id'
+    ? 'SELECT student_id, AVG(percentage) AS avg_pct FROM test_attempts WHERE center_id = $1 AND updated_at_epoch >= $2 GROUP BY student_id'
     : 'SELECT student_id, AVG(percentage) AS avg_pct FROM test_attempts WHERE center_id = $1 GROUP BY student_id';
   const hwSql = day
     ? 'SELECT student_id, completion_status, readiness_score FROM homework_records WHERE center_id = $1 AND assigned_date = $2 AND updated_at_epoch >= $3'
@@ -2575,7 +2575,7 @@ app.get('/api/parent/snapshot-key', async (req, res) => {
       try {
         const tests = (await pool.query(
           `SELECT percentage, test_title, correct_count, wrong_count, rasch_theta, mode
-             FROM test_attempts WHERE center_id = $1 AND student_id = $2 AND submitted_at_epoch >= $3
+             FROM test_attempts WHERE center_id = $1 AND student_id = $2 AND updated_at_epoch >= $3
             ORDER BY submitted_at_epoch DESC`,
           [cid, sid, dayStart]
         )).rows;
