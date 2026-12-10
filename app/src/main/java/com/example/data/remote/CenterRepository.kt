@@ -292,21 +292,16 @@ class CenterRepository(
             PortalApi.adminKey = null
         }
         return try {
-            val center = fetchCenterById(cleanCenterId)
-                ?: return Result.failure(IllegalStateException("Markaz topilmadi. Kirish sahifasidan qayta kiring."))
-            if (center.status.equals("SUSPENDED", ignoreCase = true)) {
-                return Result.failure(
-                    IllegalStateException("Ushbu markaz faoliyati Super Admin tomonidan vaqtincha to'xtatilgan.")
-                )
-            }
-
-            if (role.equals(UserRole.TEACHER.name, ignoreCase = true)) {
+            val isTeacherSession = role.equals(UserRole.TEACHER.name, ignoreCase = true)
+            var teacherRecord: TeacherRecord? = null
+            // O'qituvchi markaz ma'lumotini admin kaliti bilan emas, token bilan (dashboard) oladi
+            val center: TutoringCenter = if (isTeacherSession) {
                 val teacherReply = PortalApi.post(
                     "/api/center/teacher-session",
                     JSONObject().put("centerId", cleanCenterId).put("teacherUid", accessKey)
                 )
-                val teacher = teacherReply.optJSONObject("row")?.toTeacherRecord()
-                if (teacher != null && !teacher.active) {
+                teacherRecord = teacherReply.optJSONObject("row")?.toTeacherRecord()
+                if (teacherRecord != null && !teacherRecord.active) {
                     return Result.failure(
                         IllegalStateException("Sizning o'qituvchi hisobingiz administrator tomonidan vaqtincha bloklangan.")
                     )
@@ -315,6 +310,27 @@ class CenterRepository(
                     ?: return Result.failure(
                         IllegalStateException("Sessiya tiklanmadi. Kirish sahifasidan qayta kiring.")
                     )
+                val c = PortalApi.getDashboard().optJSONObject("center")
+                    ?: return Result.failure(IllegalStateException("Markaz topilmadi. Kirish sahifasidan qayta kiring."))
+                TutoringCenter(
+                    id = c.optString("id").ifBlank { cleanCenterId },
+                    name = c.optString("name").ifBlank { "Ta'lim Nazorati Markazi" },
+                    plan = c.optString("plan").ifBlank { "PRO" },
+                    status = c.optString("status").ifBlank { "ACTIVE" },
+                    renderPortalUrl = c.optString("renderPortalUrl")
+                )
+            } else {
+                fetchCenterById(cleanCenterId)
+                    ?: return Result.failure(IllegalStateException("Markaz topilmadi. Kirish sahifasidan qayta kiring."))
+            }
+            if (center.status.equals("SUSPENDED", ignoreCase = true)) {
+                return Result.failure(
+                    IllegalStateException("Ushbu markaz faoliyati Super Admin tomonidan vaqtincha to'xtatilgan.")
+                )
+            }
+
+            if (isTeacherSession) {
+                val teacher = teacherRecord
                 val uid = accessKey.ifBlank { "claimed_teacher" }
                 val profile = UserProfile(
                     id = uid,
