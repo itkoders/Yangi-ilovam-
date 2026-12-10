@@ -2351,6 +2351,7 @@ private fun JSONObject.toParentPortalSnapshot() = ParentPortalSnapshot(
     groupName = colStr("group_name"),
     subject = colStr("subject"),
     teacherName = colStr("teacher_name"),
+    teacherVerified = optBoolean("teacher_verified", false),
     enrolledDate = colStr("enrolled_date"),
     portalLogin = colStr("portal_login"),
     parentPortalEnabled = colBool("parent_portal_enabled", true),

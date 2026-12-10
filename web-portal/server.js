@@ -2398,6 +2398,20 @@ app.get('/api/parent/snapshot-key', async (req, res) => {
         const { group } = rankingForStudent(ratings, found.student.id, found.student.group_id || '');
         const me = ratings.find((r) => r.id === found.student.id);
         if (me) snap.overall_rating_score = Number(me.score.toFixed(1));
+        // Ustoz galichkasi: faqat super admin tasdiqlagan ustoz uchun
+        const grp = (await pool.query(
+          'SELECT teacher_uid FROM study_groups WHERE id = $1 AND center_id = $2 LIMIT 1',
+          [found.student.group_id || '', found.student.center_id]
+        )).rows[0];
+        let teacherVerified = false;
+        if (grp && grp.teacher_uid) {
+          const t = (await pool.query(
+            'SELECT verified FROM teachers WHERE center_id = $1 AND teacher_uid = $2 LIMIT 1',
+            [found.student.center_id, grp.teacher_uid]
+          )).rows[0];
+          teacherVerified = !!(t && t.verified);
+        }
+        snap.teacher_verified = teacherVerified;
         snap.group_rank = group.rank;
         snap.group_size = group.size;
         snap.group_top_json = JSON.stringify(group.top);
