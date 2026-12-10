@@ -504,6 +504,7 @@ data class ParentPortalSnapshot(
     val groupName: String = "",
     val subject: String = "",
     val teacherName: String = "",
+    val teacherVerified: Boolean = false,
     val enrolledDate: String = "",
     val portalLogin: String = "",
     val parentPortalEnabled: Boolean = true,
