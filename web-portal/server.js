@@ -2072,7 +2072,7 @@ app.post('/api/center/journal/test-score', async (req, res) => {
     const now = nowEpoch();
     const submitted = Math.floor(new Date(`${date}T12:00:00Z`).getTime() / 1000);
     // ID sana va test nomidan tuziladi: bir kunda turli testlar bir-birini ustiga yozmasin
-    const titleKey = Buffer.from(title, 'utf8').toString('hex').slice(0, 80);
+    const titleKey = require('crypto').createHash('sha1').update(title, 'utf8').digest('hex').slice(0, 24);
     const id = `mt_${studentId}_${date.replace(/-/g, '')}_${titleKey}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 200);
     const pct = Math.round(percentage * 10) / 10;
     await pool.query(
