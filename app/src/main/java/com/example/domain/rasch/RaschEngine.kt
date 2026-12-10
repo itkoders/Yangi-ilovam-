@@ -349,9 +349,9 @@ object RaschEngine {
         val avgReadiness = if (stuHw.isNotEmpty()) stuHw.map { it.readinessScore.toDouble() }.average() else 0.0
 
         val wTest = center.testWeight / 100.0
-        val wAtt = center.attendanceWeight / 100.0
         val wHw = center.homeworkWeight / 100.0
         val hwScoreForRating = if (stuHw.isNotEmpty()) (hwCompletion * 0.5 + avgReadiness * 0.5) else 0.0
+        // Davomat ballga kirmaydi (faqat ko'rsatiladi). Faqat test, vazifa va baholar hisobga olinadi.
         // Faqat baholangan bo'limlar hisobga olinadi: baho qo'yilmagan bo'lim og'irligi
         // qolgan bo'limlarga taqsimlanadi (masalan, test 100 va vazifa 100 -> 100).
         // Ball jadvali katakchalari (gradeScores: "katakcha|o'quvchi" -> baho) o'rtachasi, og'irligi 25%
@@ -360,7 +360,6 @@ object RaschEngine {
         val wGrade = 0.25
         val parts = listOfNotNull(
             if (stuAttempts.isNotEmpty()) avgTest to wTest else null,
-            if (stuAtt.isNotEmpty()) attPercent to wAtt else null,
             if (stuHw.isNotEmpty()) hwScoreForRating to wHw else null,
             if (stuGrades.isNotEmpty()) avgGrade to wGrade else null
         )

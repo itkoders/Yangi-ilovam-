@@ -2422,15 +2422,13 @@ app.post('/api/center/parent-snapshot/save-admin', async (req, res) => {
 // Umumiy reyting = qo'yilgan bo'limlar bo'yicha og'irlikli o'rtacha:
 // test (o'rtacha foiz), davomat (KELDI 1, KECHIKDI 0.75, SABABLI 0.85), vazifa (50% bajarilish + 50% tayyorlik),
 // ball jadvali katakchalari (25%). Bo'lim baho qo'yilmagan bo'lsa og'irligi qolganlarga taqsimlanadi.
-const ATTENDANCE_CREDIT = { KELDI: 1, KECHIKDI: 0.75, SABABLI: 0.85, KELMADI: 0 };
 const HOMEWORK_CREDIT = { BAJARILDI: 1, QISMAN: 0.5, BAJARILMADI: 0 };
 
 async function computeCenterRatings(centerId) {
-  const [centerRes, studentsRes, testsRes, attRes, hwRes, gradesRes] = await Promise.all([
+  const [centerRes, studentsRes, testsRes, hwRes, gradesRes] = await Promise.all([
     pool.query('SELECT test_weight, attendance_weight, homework_weight FROM centers WHERE id = $1 LIMIT 1', [centerId]),
     pool.query('SELECT id, full_name, group_id FROM students WHERE center_id = $1', [centerId]),
     pool.query('SELECT student_id, AVG(percentage) AS avg_pct FROM test_attempts WHERE center_id = $1 GROUP BY student_id', [centerId]),
-    pool.query('SELECT student_id, status, COUNT(*) AS n FROM attendance_records WHERE center_id = $1 GROUP BY student_id, status', [centerId]),
     pool.query(
       'SELECT student_id, completion_status, readiness_score FROM homework_records WHERE center_id = $1', [centerId]
     ),
@@ -2438,20 +2436,12 @@ async function computeCenterRatings(centerId) {
   ]);
   const center = centerRes.rows[0] || {};
   const wTest = Number(center.test_weight ?? 50) / 100;
-  const wAtt = Number(center.attendance_weight ?? 25) / 100;
+  // Davomat ballga kirmaydi: reyting faqat test, uy vazifasi va baholardan hisoblanadi
   const wHw = Number(center.homework_weight ?? 25) / 100;
   const wGrade = 0.25;
 
   const testAvg = new Map(testsRes.rows.map((r) => [r.student_id, Number(r.avg_pct)]));
   const gradeAvg = new Map(gradesRes.rows.map((r) => [r.student_id, Number(r.avg_score)]));
-  const attByStudent = new Map();
-  for (const r of attRes.rows) {
-    const e = attByStudent.get(r.student_id) || { total: 0, weighted: 0 };
-    const n = Number(r.n);
-    e.total += n;
-    e.weighted += n * (ATTENDANCE_CREDIT[r.status] ?? 1);
-    attByStudent.set(r.student_id, e);
-  }
   const hwByStudent = new Map();
   for (const r of hwRes.rows) {
     const e = hwByStudent.get(r.student_id) || { n: 0, pts: 0, ready: 0 };
@@ -2464,8 +2454,6 @@ async function computeCenterRatings(centerId) {
   return studentsRes.rows.map((st) => {
     const parts = [];
     if (testAvg.has(st.id)) parts.push([testAvg.get(st.id), wTest]);
-    const att = attByStudent.get(st.id);
-    if (att && att.total > 0) parts.push([(att.weighted / att.total) * 100, wAtt]);
     const hw = hwByStudent.get(st.id);
     if (hw && hw.n > 0) parts.push([((hw.pts / hw.n) * 100 * 0.5) + ((hw.ready / hw.n) * 0.5), wHw]);
     if (gradeAvg.has(st.id)) parts.push([gradeAvg.get(st.id), wGrade]);
