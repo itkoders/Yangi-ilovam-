@@ -634,7 +634,7 @@ fun ParentPortalContent(
                     CircularGoalGauge(
                         progress = (snapshot.overallRatingScore / 100.0).toFloat(),
                         valueText = String.format(Locale.US, "%.0f", snapshot.overallRatingScore),
-                        label = "Reyting",
+                        label = "Bugun",
                         accentColor = PrimaryBlue,
                         modifier = Modifier.size(82.dp)
                     )
@@ -653,7 +653,7 @@ fun ParentPortalContent(
                             appendLine("TA'LIM NAZORATI — O'quvchi natijalari")
                             appendLine("Markaz: ${snapshot.centerName}")
                             appendLine("O'quvchi: ${snapshot.studentName} (${snapshot.groupName})")
-                            appendLine("Umumiy reyting: ${String.format(Locale.US, "%.1f", snapshot.overallRatingScore)} / 100 ($badgeText)")
+                            appendLine("Bugungi natijalar (${snapshot.todayDate.ifBlank { "bugun" }}, 00:00 dan): reyting ${String.format(Locale.US, "%.1f", snapshot.overallRatingScore)} / 100 ($badgeText)")
                             appendLine("O'rtacha test: ${String.format(Locale.US, "%.1f%%", snapshot.averageTestPercent)} | Daraja: ${snapshot.raschLevelUz}")
                             appendLine("Davomat: ${String.format(Locale.US, "%.0f%%", snapshot.attendancePercent)} | Vazifa: ${String.format(Locale.US, "%.0f%%", snapshot.homeworkCompletionPercent)}")
                         }
