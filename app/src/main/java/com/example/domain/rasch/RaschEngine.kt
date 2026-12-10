@@ -319,7 +319,8 @@ object RaschEngine {
         homework: List<HomeworkRecord>,
         payments: List<PaymentRecord>,
         raschByStudent: Map<String, RaschPersonMetric>,
-        currentMonthKey: String
+        currentMonthKey: String,
+        gradeScores: Map<String, Double> = emptyMap()
     ): StudentAnalytics {
         val stuAttempts = attempts.filter { it.studentId == student.id }
         val avgTest = if (stuAttempts.isNotEmpty()) stuAttempts.map { it.percentage }.average() else 0.0
@@ -353,10 +354,15 @@ object RaschEngine {
         val hwScoreForRating = if (stuHw.isNotEmpty()) (hwCompletion * 0.5 + avgReadiness * 0.5) else 0.0
         // Faqat baholangan bo'limlar hisobga olinadi: baho qo'yilmagan bo'lim og'irligi
         // qolgan bo'limlarga taqsimlanadi (masalan, test 100 va vazifa 100 -> 100).
+        // Ball jadvali katakchalari (gradeScores: "katakcha|o'quvchi" -> baho) o'rtachasi, og'irligi 25%
+        val stuGrades = gradeScores.filterKeys { it.endsWith("|${student.id}") }.values.toList()
+        val avgGrade = if (stuGrades.isNotEmpty()) stuGrades.average() else 0.0
+        val wGrade = 0.25
         val parts = listOfNotNull(
             if (stuAttempts.isNotEmpty()) avgTest to wTest else null,
             if (stuAtt.isNotEmpty()) attPercent to wAtt else null,
-            if (stuHw.isNotEmpty()) hwScoreForRating to wHw else null
+            if (stuHw.isNotEmpty()) hwScoreForRating to wHw else null,
+            if (stuGrades.isNotEmpty()) avgGrade to wGrade else null
         )
         val weightSum = parts.sumOf { it.second }
         val overallRating = if (weightSum > 0.0) parts.sumOf { it.first * it.second } / weightSum else 0.0

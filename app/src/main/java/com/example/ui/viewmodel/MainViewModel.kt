@@ -57,6 +57,7 @@ import com.example.domain.model.UserRole
 import com.example.domain.omr.OmrProcessor
 import com.example.domain.portal.PortalCredentialsGenerator
 import com.example.domain.rasch.RaschEngine
+import com.example.data.remote.GradeTableRepository
 import com.example.domain.update.AppUpdateChecker
 import com.example.domain.update.AppUpdateInfo
 import com.example.notifications.NotificationFormatter
@@ -137,6 +138,7 @@ class MainViewModel(
     private val _sessionInitError = MutableStateFlow<String?>(null)
     private val _selectedRaschTestId = MutableStateFlow<String?>(null)
     private val _refreshNonce = MutableStateFlow(0)
+    private val _gradeScores = MutableStateFlow<Map<String, Double>>(emptyMap())
     private val _isOnline = MutableStateFlow(true)
     val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
 
@@ -446,6 +448,12 @@ class MainViewModel(
                     val todayStr = todayDate()
                     val monthKey = currentMonthKey()
 
+                    // Ball jadvali (faqat admin ko'ra oladi); olinmasa oxirgi ma'lum qiymat ishlatiladi
+                    if (isAdmin) {
+                        runCatching { GradeTableRepository.fetch(effectiveCenter.id).scores }
+                            .onSuccess { _gradeScores.value = it }
+                    }
+                    val gradeScores = _gradeScores.value
                     val analytics = visibleStudents.map { stu ->
                         RaschEngine.computeStudentAnalytics(
                             student = stu,
@@ -455,7 +463,8 @@ class MainViewModel(
                             homework = visibleHomework,
                             payments = visiblePayments,
                             raschByStudent = raschByStudent,
-                            currentMonthKey = monthKey
+                            currentMonthKey = monthKey,
+                            gradeScores = gradeScores
                         )
                     }.sortedByDescending { it.overallRatingScore }
 
@@ -1934,6 +1943,7 @@ class MainViewModel(
             homework = homework,
             payments = payments,
             raschByStudent = raschByStudent,
+            gradeScores = _gradeScores.value,
             currentMonthKey = currentMonthKey()
         )
         val groupTeacher = data.groups.firstOrNull { it.id == student.groupId }?.teacherName.orEmpty()
