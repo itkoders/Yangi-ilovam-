@@ -181,6 +181,7 @@ fun DashboardScreen(
 
     // Yangi markaz ro'yxatdan o'tganda: tariflar reklamasi (faqat bir marta)
     var planPromo by remember { mutableStateOf<List<BillingRepository.Tariff>?>(null) }
+    var showTeacherGrades by remember { mutableStateOf(false) }
     LaunchedEffect(data.isAdmin, data.center.id) {
         if (data.isAdmin && PlanPromoState.consume()) {
             BillingRepository.fetchCenter(staffChatIdentity(data)).onSuccess { b ->
@@ -682,6 +683,24 @@ fun DashboardScreen(
                             onNavigateMenu(if (data.isAdmin) MenuDestination.ADMIN_PANEL else MenuDestination.PAYMENTS)
                         },
                         modifier = Modifier.weight(1f).testTag("quick_payment")
+                    )
+                    if (!data.isAdmin && data.myTeacherRecord != null) {
+                        SoftQuickActionTile(
+                            label = "Ball jadvali",
+                            subtitle = "O'quvchilarga baho",
+                            icon = Icons.Default.Payments,
+                            accentColor = SecondarySky,
+                            onClick = { showTeacherGrades = true },
+                            modifier = Modifier.weight(1f).testTag("teacher_grade_table")
+                        )
+                    }
+                }
+                if (showTeacherGrades) {
+                    GradeTableDialog(
+                        centerId = data.center.id,
+                        students = data.students,
+                        onDismiss = { showTeacherGrades = false },
+                        onMessage = onShowMessage
                     )
                 }
             }
