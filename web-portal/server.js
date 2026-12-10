@@ -1377,11 +1377,17 @@ app.post('/api/center/students/save', async (req, res) => {
   }
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
+    const teacherUid = access.teacherUid;
 
-    const teacherUid = String(b.teacherUid || '').trim() || center.owner_uid || `admin_${centerId}`;
-    const members = [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, teacherUid].filter(Boolean))].slice(0, 50);
+    if (teacherUid) {
+      const row = (await pool.query('SELECT teacher_uid FROM students WHERE id = $1 AND center_id = $2 LIMIT 1', [id, centerId])).rows[0];
+      if (row && row.teacher_uid !== teacherUid) return res.status(403).json({ error: "Bu yozuv sizga tegishli emas." });
+    }
+    const studentTeacherUid = teacherUid || String(b.teacherUid || '').trim() || center.owner_uid || `admin_${centerId}`;
+    const members = [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, studentTeacherUid].filter(Boolean))].slice(0, 50);
     const portalKey = computePortalKey(portalLogin, portalCode);
     const version = Math.max(1, Number(b.version || 1));
     const now = nowEpoch();
@@ -1405,7 +1411,7 @@ app.post('/api/center/students/save', async (req, res) => {
         portal_code = EXCLUDED.portal_code, portal_key = EXCLUDED.portal_key,
         version = EXCLUDED.version, updated_at_epoch = EXCLUDED.updated_at_epoch`,
       [
-        id, centerId, center.owner_uid || '', teacherUid, JSON.stringify(members),
+        id, centerId, center.owner_uid || '', studentTeacherUid, JSON.stringify(members),
         fullName, String(b.phone || '').trim().slice(0, 40), String(b.parentPhone || '').trim().slice(0, 40),
         String(b.groupId || '').slice(0, 64), String(b.groupName || '').slice(0, 120),
         String(b.subject || 'Umumiy').trim().slice(0, 100), String(b.enrolledDate || '').trim().slice(0, 32),
@@ -1456,10 +1462,16 @@ app.post('/api/center/groups/save', async (req, res) => {
   if (!id || !name) return res.status(400).json({ error: "Guruh nomini kiriting." });
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
-    const teacherUid = String(b.teacherUid || '').trim() || center.owner_uid || `admin_${centerId}`;
-    const members = [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, teacherUid].filter(Boolean))].slice(0, 50);
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
+    const teacherUid = access.teacherUid;
+    if (teacherUid) {
+      const row = (await pool.query('SELECT teacher_uid FROM study_groups WHERE id = $1 AND center_id = $2 LIMIT 1', [id, centerId])).rows[0];
+      if (row && row.teacher_uid !== teacherUid) return res.status(403).json({ error: "Bu yozuv sizga tegishli emas." });
+    }
+    const groupTeacherUid = teacherUid || String(b.teacherUid || '').trim() || center.owner_uid || `admin_${centerId}`;
+    const members = [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, groupTeacherUid].filter(Boolean))].slice(0, 50);
     const version = Math.max(1, Number(b.version || 1));
     const now = nowEpoch();
     await pool.query(
@@ -1475,7 +1487,7 @@ app.post('/api/center/groups/save', async (req, res) => {
         assigned_teacher_id = EXCLUDED.assigned_teacher_id,
         version = EXCLUDED.version, updated_at_epoch = EXCLUDED.updated_at_epoch`,
       [
-        id, centerId, center.owner_uid || '', teacherUid, JSON.stringify(members), name,
+        id, centerId, center.owner_uid || '', groupTeacherUid, JSON.stringify(members), name,
         String(b.subject || '').trim().slice(0, 100), String(b.teacherName || '').trim().slice(0, 120),
         String(b.scheduleDays || '').trim().slice(0, 100), String(b.lessonTime || '').trim().slice(0, 50),
         String(b.assignedTeacherId || '').slice(0, 64), version, now
@@ -1495,8 +1507,14 @@ app.post('/api/center/groups/delete', async (req, res) => {
   if (!groupId) return res.status(400).json({ error: "Guruh ID kerak." });
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
+    const teacherUid = access.teacherUid;
+    if (teacherUid) {
+      const row = (await pool.query('SELECT teacher_uid FROM study_groups WHERE id = $1 AND center_id = $2 LIMIT 1', [groupId, centerId])).rows[0];
+      if (row && row.teacher_uid !== teacherUid) return res.status(403).json({ error: "Bu yozuv sizga tegishli emas." });
+    }
     const now = nowEpoch();
     await pool.query(
       "UPDATE students SET group_id = '', group_name = 'Guruhsiz', updated_at_epoch = $1 WHERE center_id = $2 AND group_id = $3",
@@ -1961,9 +1979,15 @@ app.post('/api/center/tests/save-admin', async (req, res) => {
   }
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
-    const uid = center.owner_uid || `admin_${centerId}`;
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
+    const teacherUid = access.teacherUid;
+    if (teacherUid) {
+      const row = (await pool.query('SELECT teacher_uid FROM assessment_tests WHERE id = $1 AND center_id = $2 LIMIT 1', [id, centerId])).rows[0];
+      if (row && row.teacher_uid !== teacherUid) return res.status(403).json({ error: "Bu yozuv sizga tegishli emas." });
+    }
+    const uid = teacherUid || center.owner_uid || `admin_${centerId}`;
     const members = JSON.stringify(memberListFor(center, uid));
     const now = nowEpoch();
     const anchorCalibrated = questions.some((q) => String(q?.anchorId || '').trim() !== '');
