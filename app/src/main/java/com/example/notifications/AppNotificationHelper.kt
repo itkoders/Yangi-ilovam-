@@ -372,7 +372,8 @@ object AppNotificationHelper {
             topAlert?.let { "${it.first}|${it.second}" }.orEmpty(),
             topTest.orEmpty(),
             topHw.orEmpty(),
-            snapshot.groupRank.toString()
+            snapshot.groupRank.toString(),
+            snapshot.todayDate
         ).joinToString("::")
     }
 
@@ -392,6 +393,7 @@ object AppNotificationHelper {
         val oldTest = oldParts.getOrNull(6).orEmpty()
         val oldHw = oldParts.getOrNull(7).orEmpty()
         val oldRank = oldParts.getOrNull(8)?.toLongOrNull() ?: 0L
+        val oldDay = oldParts.getOrNull(9).orEmpty()
 
         val newAlert = firstAlertPair(snapshot.recentAlertsJson)
         val newAlertStr = newAlert?.let { "${it.first}|${it.second}" }.orEmpty()
@@ -424,7 +426,8 @@ object AppNotificationHelper {
 
         // O'rin o'zgarishi: eski o'rin 0 bo'lsa (eski digest) xabar yuborilmaydi
         val newRank = snapshot.groupRank
-        if (oldRank > 0L && newRank > 0L && newRank != oldRank) {
+        // Reyting har kuni 00:00 da 0 dan qayta hisoblanadi: kun almashganda o'rin o'zgarishi haqida xabar yubormaymiz
+        if (oldRank > 0L && newRank > 0L && newRank != oldRank && oldDay == snapshot.todayDate) {
             val up = newRank < oldRank
             return Triple(
                 if (up) "🏆 Guruhdagi o'rni yaxshilandi: ${snapshot.studentName}" else "📉 Guruhdagi o'rni o'zgardi: ${snapshot.studentName}",
