@@ -371,7 +371,8 @@ object AppNotificationHelper {
             snapshot.lateCount.toString(),
             topAlert?.let { "${it.first}|${it.second}" }.orEmpty(),
             topTest.orEmpty(),
-            topHw.orEmpty()
+            topHw.orEmpty(),
+            snapshot.groupRank.toString()
         ).joinToString("::")
     }
 
@@ -390,6 +391,7 @@ object AppNotificationHelper {
         val oldAlert = oldParts.getOrNull(5).orEmpty()
         val oldTest = oldParts.getOrNull(6).orEmpty()
         val oldHw = oldParts.getOrNull(7).orEmpty()
+        val oldRank = oldParts.getOrNull(8)?.toLongOrNull() ?: 0L
 
         val newAlert = firstAlertPair(snapshot.recentAlertsJson)
         val newAlertStr = newAlert?.let { "${it.first}|${it.second}" }.orEmpty()
@@ -417,6 +419,17 @@ object AppNotificationHelper {
                 "🌟 Ball va uy vazifasi: ${snapshot.studentName}",
                 "📚 $newHw",
                 NotificationType.VAZIFA
+            )
+        }
+
+        // O'rin o'zgarishi: eski o'rin 0 bo'lsa (eski digest) xabar yuborilmaydi
+        val newRank = snapshot.groupRank
+        if (oldRank > 0L && newRank > 0L && newRank != oldRank) {
+            val up = newRank < oldRank
+            return Triple(
+                if (up) "🏆 Guruhdagi o'rni yaxshilandi: ${snapshot.studentName}" else "📉 Guruhdagi o'rni o'zgardi: ${snapshot.studentName}",
+                "Oldin ${oldRank}-o'rin edi, endi ${newRank}-o'rin.",
+                NotificationType.TEST
             )
         }
 
