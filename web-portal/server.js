@@ -2278,8 +2278,9 @@ app.post('/api/center/settings/weights', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const b = req.body || {};
   const centerId = String(b.centerId || '').trim();
-  const t = Math.round(Number(b.testWeight)), a = Math.round(Number(b.attendanceWeight)), h = Math.round(Number(b.homeworkWeight));
-  if (t + a + h !== 100 || [t, a, h].some((x) => x < 0 || x > 100)) {
+  // Davomat ballga kirmaydi: faqat test va uy vazifasi foizi yig'indisi 100 bo'lishi kerak
+  const t = Math.round(Number(b.testWeight)), a = 0, h = Math.round(Number(b.homeworkWeight));
+  if (t + h !== 100 || [t, h].some((x) => x < 0 || x > 100)) {
     return res.status(400).json({ error: "Baholash foizlari yig'indisi 100% bo'lishi shart." });
   }
   try {

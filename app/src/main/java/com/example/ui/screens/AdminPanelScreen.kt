@@ -190,7 +190,6 @@ fun AdminPanelScreen(
 
     var centerName by remember(data.center.name) { mutableStateOf(data.center.name) }
     var testW by remember(data.center.testWeight) { mutableStateOf(data.center.testWeight.toString()) }
-    var attW by remember(data.center.attendanceWeight) { mutableStateOf(data.center.attendanceWeight.toString()) }
     var hwW by remember(data.center.homeworkWeight) { mutableStateOf(data.center.homeworkWeight.toString()) }
     var parentPortal by remember(data.center.parentPortalEnabled) { mutableStateOf(data.center.parentPortalEnabled) }
 
@@ -765,7 +764,7 @@ fun AdminPanelScreen(
                             Text("Markaz nomi va umumiy baholash tizimi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "Test %, Davomat % va Uy vazifasi % yig'indisi 100% bo'lishi shart.",
+                                text = "Test % va Uy vazifasi % yig'indisi 100% bo'lishi shart. Davomat ballga kirmaydi.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -783,14 +782,6 @@ fun AdminPanelScreen(
                                     value = testW,
                                     onValueChange = { testW = it.filter { ch -> ch.isDigit() } },
                                     label = { Text("Test %") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                OutlinedTextField(
-                                    value = attW,
-                                    onValueChange = { attW = it.filter { ch -> ch.isDigit() } },
-                                    label = { Text("Davomat %") },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
@@ -820,8 +811,8 @@ fun AdminPanelScreen(
                                     onSaveWeights(
                                         centerName,
                                         testW.toIntOrNull() ?: 50,
-                                        attW.toIntOrNull() ?: 25,
-                                        hwW.toIntOrNull() ?: 25,
+                                        0, // Davomat ballga kirmaydi
+                                        hwW.toIntOrNull() ?: 50,
                                         parentPortal
                                     )
                                 },
