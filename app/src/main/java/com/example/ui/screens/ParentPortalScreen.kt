@@ -2011,6 +2011,39 @@ private fun ParentRankingBlock(snapshot: ParentPortalSnapshot) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        RatingExplainer()
+    }
+}
+
+/** "Reyting nima?" tugmasi: reyting qanday hisoblanishini oddiy tilda tushuntiradi. */
+@Composable
+private fun RatingExplainer() {
+    var open by remember { mutableStateOf(false) }
+    TextButton(
+        onClick = { open = true },
+        modifier = Modifier.testTag("portal_rating_explainer")
+    ) {
+        Text("Reyting nima?")
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            confirmButton = {
+                TextButton(onClick = { open = false }) { Text("Tushunarli") }
+            },
+            title = { Text("Reyting qanday hisoblanadi?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Umumiy reyting 100 ballik shkala bo'yicha, quyidagi qismlar og'irligi bilan hisoblanadi. Og'irliklarni markaz belgilaydi:")
+                    Text("• Testlar: topshirilgan testlar foizining o'rtachasi.")
+                    Text("• Davomat: keldi 100%, kechikdi 75%, sababli 85%, kelmadi 0%.")
+                    Text("• Uy vazifasi: bajarilish holati (50%) va tayyorgarlik balli (50%).")
+                    Text("• Baholar: kiritilgan baholarning o'rtachasi (25% og'irlik).")
+                    Text("Faqat hisoblangan qismlar olinadi: masalan, baho qo'yilmagan bo'lsa, qolgan qismlar o'zaro teng taqsimlanadi.")
+                    Text("Guruh o'rni shu reyting bo'yicha belgilanadi.")
+                }
+            }
+        )
     }
 }
 
