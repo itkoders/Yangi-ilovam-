@@ -2300,7 +2300,8 @@ class MainViewModel(
                 students = groupStudents,
                 analyticsList = data.studentAnalytics,
                 attendance = data.attendance,
-                homework = data.homework
+                homework = data.homework,
+                attempts = data.attempts
             )
             if (asExcel) {
                 DocumentImportExportEngine.exportReportXlsx(context, table)
