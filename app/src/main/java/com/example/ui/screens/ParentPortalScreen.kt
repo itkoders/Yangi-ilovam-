@@ -1924,11 +1924,15 @@ private fun parsePortalAlerts(json: String): List<PortalAlertEntry> {
 @Composable
 private fun ParentRankingBlock(snapshot: ParentPortalSnapshot) {
     if (snapshot.groupSize <= 0L || snapshot.groupRank <= 0L) {
-        Text(
-            text = "Reyting hisoblanmoqda. Admin ilovasi ochilganda yangilanadi.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        // Bugun hali faollik bo'lmasa o'rin hisoblanmaydi; "Reyting nima?" tugmasi doim ko'rinadi
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = "Bugun hali natija yo'q. Test, davomat yoki vazifa kiritilgach reyting hisoblanadi.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            RatingExplainer()
+        }
         return
     }
     val top = remember(snapshot.groupTopJson) { parseGroupTopJson(snapshot.groupTopJson) }
