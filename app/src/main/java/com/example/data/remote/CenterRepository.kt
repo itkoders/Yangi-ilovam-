@@ -797,7 +797,7 @@ class CenterRepository(
             val now = nowEpochSec()
             val nextVersion = if (existingGroup == null) 1L else existingGroup.version + 1L
 
-            PortalApi.postAdmin(
+            PortalApi.postAuthorized(
                 "/api/center/groups/save",
                 JSONObject()
                     .put("centerId", center.id)
@@ -823,7 +823,7 @@ class CenterRepository(
 
     suspend fun deleteGroup(center: TutoringCenter, groupId: String): Result<Unit> {
         return try {
-            PortalApi.postAdmin(
+            PortalApi.postAuthorized(
                 "/api/center/groups/delete",
                 JSONObject().put("centerId", center.id).put("groupId", groupId)
             )
@@ -939,7 +939,7 @@ class CenterRepository(
             if (staffIdentity != null) {
                 PortalApi.postWithHeaders("/api/center/students/save-staff", staffIdentity.headers(), studentPayload)
             } else {
-                PortalApi.postAdmin("/api/center/students/save", studentPayload)
+                PortalApi.postAuthorized("/api/center/students/save", studentPayload)
             }
 
             notifyCenterUpdated(center.id)
@@ -1417,7 +1417,7 @@ class CenterRepository(
             val safeDuration = durationMinutes.coerceIn(1, 360).toLong()
             val members = mergedMembers(center, uid)
 
-            PortalApi.postAdmin(
+            PortalApi.postAuthorized(
                 "/api/center/tests/save-admin",
                 JSONObject()
                     .put("centerId", center.id)
