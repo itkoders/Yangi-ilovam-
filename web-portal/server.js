@@ -2484,6 +2484,11 @@ function rankingForStudent(ratings, studentId, groupId) {
   return { group };
 }
 
+function center0Weight(found, key, fallback) {
+  const v = found && found.center ? found.center[key] : undefined;
+  return v === undefined || v === null ? fallback : v;
+}
+
 async function studentByPortalKey(portalKey) {
   if (!/^[a-f0-9]{64}$/.test(portalKey)) return null;
   const st = (await pool.query('SELECT * FROM students WHERE portal_key = $1 LIMIT 1', [portalKey])).rows[0];
@@ -2606,6 +2611,43 @@ app.get('/api/parent/snapshot-key', async (req, res) => {
         }
       } catch (e) {
         console.warn('[attendance/homework] xato:', e.message);
+      }
+      // Bugungi natijalar: har kuni Toshkent vaqti bilan 00:00 da 0 dan boshlanadi.
+      // Tarix bazada saqlanadi, faqat "Bugun" ko'rinishi yangilanadi.
+      try {
+        const today = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);
+        const dayStart = Math.floor(Date.parse(`${today}T00:00:00Z`) / 1000) - 5 * 3600;
+        const ATT_LABEL_T = { KELDI: 'Keldi', KELMADI: 'Kelmadi', KECHIKDI: 'Kechikdi', SABABLI: 'Sababli kelmadi' };
+        const todayTests = (await pool.query(
+          'SELECT percentage FROM test_attempts WHERE center_id = $1 AND student_id = $2 AND submitted_at_epoch >= $3',
+          [found.student.center_id, found.student.id, dayStart]
+        )).rows;
+        const todayHw = (await pool.query(
+          'SELECT readiness_score, completion_status FROM homework_records WHERE center_id = $1 AND student_id = $2 AND assigned_date = $3',
+          [found.student.center_id, found.student.id, today]
+        )).rows;
+        const todayAtt = (await pool.query(
+          'SELECT status FROM attendance_records WHERE center_id = $1 AND student_id = $2 AND date = $3 LIMIT 1',
+          [found.student.center_id, found.student.id, today]
+        )).rows[0];
+        const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
+        const tPct = avg(todayTests.map((r) => Number(r.percentage || 0)));
+        const hReady = avg(todayHw.map((r) => Number(r.readiness_score || 0)));
+        const hDone = avg(todayHw.map((r) => (r.completion_status === 'BAJARILDI' ? 100 : r.completion_status === 'QISMAN' ? 50 : 0)));
+        const hwScore = todayHw.length ? hDone * 0.5 + hReady * 0.5 : 0;
+        const wT = Number(center0Weight(found, 'test_weight', 50)) / 100;
+        const wH = Number(center0Weight(found, 'homework_weight', 25)) / 100;
+        const parts = [];
+        if (todayTests.length) parts.push([tPct, wT]);
+        if (todayHw.length) parts.push([hwScore, wH]);
+        const wSum = parts.reduce((a, [, w]) => a + w, 0);
+        snap.today_date = today;
+        snap.today_test_percent = Number(tPct.toFixed(1));
+        snap.today_homework_score = Number(hwScore.toFixed(1));
+        snap.today_attendance_label = todayAtt ? (ATT_LABEL_T[todayAtt.status] || todayAtt.status) : '';
+        snap.today_rating = Number((wSum > 0 ? parts.reduce((a, [v, w]) => a + v * w, 0) / wSum : 0).toFixed(1));
+      } catch (e) {
+        console.warn('[today] xato:', e.message);
       }
     }
     res.json({ row: snap });

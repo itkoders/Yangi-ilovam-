@@ -640,6 +640,8 @@ fun ParentPortalContent(
                     )
                 }
                 Spacer(Modifier.height(12.dp))
+                TodayResultsCard(snapshot)
+                Spacer(Modifier.height(12.dp))
                 ParentRankingBlock(snapshot)
                 Spacer(Modifier.height(12.dp))
                 ModernSecondaryButton(
@@ -2012,6 +2014,41 @@ private fun ParentRankingBlock(snapshot: ParentPortalSnapshot) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         RatingExplainer()
+    }
+}
+
+/** Bugungi natijalar: har kuni 00:00 da 0 dan boshlanadi. Tarix saqlanadi. */
+@Composable
+private fun TodayResultsCard(snapshot: ParentPortalSnapshot) {
+    val att = snapshot.todayAttendanceLabel.ifBlank { "—" }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(14.dp)
+            .testTag("parent_today_results"),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = "Bugungi natijalar (${snapshot.todayDate.ifBlank { "bugun" }}, 00:00 dan)",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold
+        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TodayStat("Davomat", att)
+            TodayStat("Test", String.format(Locale.US, "%.0f%%", snapshot.todayTestPercent))
+            TodayStat("Vazifa", String.format(Locale.US, "%.0f", snapshot.todayHomeworkScore))
+            TodayStat("Reyting", String.format(Locale.US, "%.0f", snapshot.todayRating))
+        }
+    }
+}
+
+@Composable
+private fun TodayStat(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text = value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
