@@ -120,6 +120,7 @@ class CenterRepository(
             }
         }
         return flow {
+            var failures = 0
             while (true) {
                 try {
                     // Kalit yo'q bo'lsa (kirish sahifasi, sessiya tiklanmoqda) so'rov yuborilmaydi va
@@ -129,10 +130,18 @@ class CenterRepository(
                         continue
                     }
                     emit(fetchCenterSnapshot(centerId))
+                    failures = 0
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     logNeonError(e, NeonOperationType.LIST, "centers/$centerId")
+                    // Vaqtinchalik uzilish (tarmoq, server) xato ekranini darhol chiqarmaydi:
+                    // 3 marta qayta uriniladi, shundan keyin haqiqiy xato ko'rsatiladi.
+                    failures++
+                    if (failures < 3) {
+                        kotlinx.coroutines.delay(2_000L)
+                        continue
+                    }
                     throw e
                 }
                 withTimeoutOrNull(POLL_INTERVAL_MS) {
