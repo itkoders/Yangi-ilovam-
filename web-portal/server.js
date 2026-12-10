@@ -2425,15 +2425,23 @@ app.post('/api/center/parent-snapshot/save-admin', async (req, res) => {
 // ball jadvali katakchalari (25%). Bo'lim baho qo'yilmagan bo'lsa og'irligi qolganlarga taqsimlanadi.
 const HOMEWORK_CREDIT = { BAJARILDI: 1, QISMAN: 0.5, BAJARILMADI: 0 };
 
-async function computeCenterRatings(centerId) {
+async function computeCenterRatings(centerId, day = null) {
+  // day = { today, dayStart } bo'lsa faqat bugungi natijalar olinadi (ota-ona kabineti: har kuni 00:00 da 0)
+  const testSql = day
+    ? 'SELECT student_id, AVG(percentage) AS avg_pct FROM test_attempts WHERE center_id = $1 AND submitted_at_epoch >= $2 GROUP BY student_id'
+    : 'SELECT student_id, AVG(percentage) AS avg_pct FROM test_attempts WHERE center_id = $1 GROUP BY student_id';
+  const hwSql = day
+    ? 'SELECT student_id, completion_status, readiness_score FROM homework_records WHERE center_id = $1 AND assigned_date = $2'
+    : 'SELECT student_id, completion_status, readiness_score FROM homework_records WHERE center_id = $1';
+  const gradeQuery = day
+    ? Promise.resolve({ rows: [] })
+    : pool.query('SELECT student_id, AVG(score) AS avg_score FROM grade_scores WHERE center_id = $1 GROUP BY student_id', [centerId]).catch(() => ({ rows: [] }));
   const [centerRes, studentsRes, testsRes, hwRes, gradesRes] = await Promise.all([
     pool.query('SELECT test_weight, attendance_weight, homework_weight FROM centers WHERE id = $1 LIMIT 1', [centerId]),
     pool.query('SELECT id, full_name, group_id FROM students WHERE center_id = $1', [centerId]),
-    pool.query('SELECT student_id, AVG(percentage) AS avg_pct FROM test_attempts WHERE center_id = $1 GROUP BY student_id', [centerId]),
-    pool.query(
-      'SELECT student_id, completion_status, readiness_score FROM homework_records WHERE center_id = $1', [centerId]
-    ),
-    pool.query('SELECT student_id, AVG(score) AS avg_score FROM grade_scores WHERE center_id = $1 GROUP BY student_id', [centerId]).catch(() => ({ rows: [] })),
+    day ? pool.query(testSql, [centerId, day.dayStart]) : pool.query(testSql, [centerId]),
+    day ? pool.query(hwSql, [centerId, day.today]) : pool.query(hwSql, [centerId]),
+    gradeQuery,
   ]);
   const center = centerRes.rows[0] || {};
   const wTest = Number(center.test_weight ?? 50) / 100;
@@ -2514,141 +2522,121 @@ app.get('/api/parent/snapshot-key', async (req, res) => {
     if (!found) return res.status(401).json({ error: "Login yoki kirish kodi noto'g'ri." });
     const snap = (await pool.query('SELECT * FROM parent_portals WHERE portal_key = $1 LIMIT 1', [portalKey])).rows[0] || null;
     if (snap) {
-      // Reyting har so'rovda joriy ma'lumotdan hisoblanadi (admin ilovasi ochilishini kutmaydi)
+      const cid = found.student.center_id;
+      const sid = found.student.id;
+      // Ota-ona kabineti: hamma natija (to'lovlardan tashqari) har kuni Toshkent vaqti bilan 00:00 da 0 dan boshlanadi.
+      // Tarix bazada saqlanadi; bu yerda faqat bugungi yozuvlar olinadi.
+      const today = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);
+      const dayStart = Math.floor(Date.parse(`${today}T00:00:00Z`) / 1000) - 5 * 3600;
+      const day = { today, dayStart };
+      const ATT_LABEL = { KELDI: 'Keldi', KELMADI: 'Kelmadi', KECHIKDI: 'Kechikdi', SABABLI: 'Sababli kelmadi' };
+      const HW_LABEL = { BAJARILDI: 'Bajarildi', QISMAN: 'Qisman bajarildi', BAJARILMADI: 'Bajarilmadi' };
+      snap.today_date = today;
+
+      // 1) Bugungi reyting va guruh o'rni
       try {
-        const ratings = await computeCenterRatings(found.student.center_id);
-        const { group } = rankingForStudent(ratings, found.student.id, found.student.group_id || '');
-        const me = ratings.find((r) => r.id === found.student.id);
-        if (me) snap.overall_rating_score = Number(me.score.toFixed(1));
-        // Ustoz galichkasi: faqat super admin tasdiqlagan ustoz uchun
-        const grp = (await pool.query(
-          'SELECT teacher_uid FROM study_groups WHERE id = $1 AND center_id = $2 LIMIT 1',
-          [found.student.group_id || '', found.student.center_id]
-        )).rows[0];
-        let teacherVerified = false;
-        if (grp && grp.teacher_uid) {
-          const t = (await pool.query(
-            'SELECT verified FROM teachers WHERE center_id = $1 AND teacher_uid = $2 LIMIT 1',
-            [found.student.center_id, grp.teacher_uid]
-          )).rows[0];
-          teacherVerified = !!(t && t.verified);
-        }
-        snap.teacher_verified = teacherVerified;
+        const ratings = await computeCenterRatings(cid, day);
+        const { group } = rankingForStudent(ratings, sid, found.student.group_id || '');
+        const me = ratings.find((r) => r.id === sid);
+        const score = me ? Number(me.score.toFixed(1)) : 0;
+        snap.overall_rating_score = score;
+        snap.today_rating = score;
         snap.group_rank = group.rank;
         snap.group_size = group.size;
         snap.group_top_json = JSON.stringify(group.top);
       } catch (e) {
         console.warn('[rating] hisoblashda xato:', e.message);
       }
-      // Test natijalari har so'rovda joriy ma'lumotdan olinadi: ustoz kiritgan ball
-      // admin ilovasi sinxronlashini kutmaydi
+
+      // 2) Ustoz galichkasi: faqat super admin tasdiqlagan ustoz uchun
+      try {
+        const grp = (await pool.query(
+          'SELECT teacher_uid FROM study_groups WHERE id = $1 AND center_id = $2 LIMIT 1',
+          [found.student.group_id || '', cid]
+        )).rows[0];
+        let teacherVerified = false;
+        if (grp && grp.teacher_uid) {
+          const t = (await pool.query(
+            'SELECT verified FROM teachers WHERE center_id = $1 AND teacher_uid = $2 LIMIT 1',
+            [cid, grp.teacher_uid]
+          )).rows[0];
+          teacherVerified = !!(t && t.verified);
+        }
+        snap.teacher_verified = teacherVerified;
+      } catch (e) {
+        console.warn('[teacher] xato:', e.message);
+      }
+
+      // 3) Bugungi test natijalari
       try {
         const tests = (await pool.query(
           `SELECT percentage, test_title, correct_count, wrong_count, rasch_theta, mode
-             FROM test_attempts WHERE center_id = $1 AND student_id = $2
+             FROM test_attempts WHERE center_id = $1 AND student_id = $2 AND submitted_at_epoch >= $3
             ORDER BY submitted_at_epoch DESC`,
-          [found.student.center_id, found.student.id]
+          [cid, sid, dayStart]
         )).rows;
-        if (tests.length > 0) {
-          const avg = tests.reduce((sum, r) => sum + Number(r.percentage || 0), 0) / tests.length;
-          snap.average_test_percent = Number(avg.toFixed(1));
-          snap.recent_tests_json = JSON.stringify(tests.slice(0, 12).map((a) => ({
-            title: a.test_title || 'Test',
-            mode: a.mode === 'QOLDA' ? "Qo'lda" : 'Onlayn',
-            correct: Number(a.correct_count || 0),
-            total: Number(a.correct_count || 0) + Number(a.wrong_count || 0),
-            pct: Number(a.percentage || 0),
-            theta: Number(a.rasch_theta || 0),
-            wrong: ''
-          })));
-        }
+        const avg = tests.length ? tests.reduce((a, r) => a + Number(r.percentage || 0), 0) / tests.length : 0;
+        snap.average_test_percent = Number(avg.toFixed(1));
+        snap.today_test_percent = Number(avg.toFixed(1));
+        snap.recent_tests_json = JSON.stringify(tests.slice(0, 12).map((a) => ({
+          title: a.test_title || 'Test',
+          mode: a.mode === 'QOLDA' ? "Qo'lda" : 'Onlayn',
+          correct: Number(a.correct_count || 0),
+          total: Number(a.correct_count || 0) + Number(a.wrong_count || 0),
+          pct: Number(a.percentage || 0),
+          theta: Number(a.rasch_theta || 0),
+          wrong: ''
+        })));
       } catch (e) {
-        console.warn('[tests] natijalarni olishda xato:', e.message);
+        console.warn('[tests] xato:', e.message);
       }
-      // Davomat va uy vazifasi ham har so'rovda joriy ma'lumotdan (admin sinxronlashisiz).
-      // Hisoblash qoidalari ilovadagi RaschEngine bilan bir xil.
+
+      // 4) Bugungi davomat
       try {
-        const ATT_LABEL = { KELDI: 'Keldi', KELMADI: 'Kelmadi', KECHIKDI: 'Kechikdi', SABABLI: 'Sababli kelmadi' };
-        const HW_LABEL = { BAJARILDI: 'Bajarildi', QISMAN: 'Qisman bajarildi', BAJARILMADI: 'Bajarilmadi' };
         const attRows = (await pool.query(
-          'SELECT date, status, note FROM attendance_records WHERE center_id = $1 AND student_id = $2 ORDER BY date DESC',
-          [found.student.center_id, found.student.id]
+          'SELECT date, status, note FROM attendance_records WHERE center_id = $1 AND student_id = $2 AND date = $3 ORDER BY date DESC',
+          [cid, sid, today]
         )).rows;
-        if (attRows.length > 0) {
-          const cnt = (k) => attRows.filter((r) => r.status === k).length;
-          const weighted = cnt('KELDI') * 1 + cnt('KECHIKDI') * 0.75 + cnt('SABABLI') * 0.85;
-          snap.attendance_percent = Number(((weighted / attRows.length) * 100).toFixed(1));
-          snap.absent_count = cnt('KELMADI');
-          snap.late_count = cnt('KECHIKDI');
-          snap.excused_count = cnt('SABABLI');
-          snap.recent_attendance_json = JSON.stringify(attRows.slice(0, 15).map((r) => ({
-            date: r.date, status: ATT_LABEL[r.status] || r.status, statusKey: r.status, note: r.note || ''
-          })));
-        } else {
-          snap.attendance_percent = 100;
-          snap.absent_count = 0;
-          snap.late_count = 0;
-          snap.excused_count = 0;
-          snap.recent_attendance_json = '[]';
-        }
+        const cnt = (k) => attRows.filter((r) => r.status === k).length;
+        const weighted = cnt('KELDI') * 1 + cnt('KECHIKDI') * 0.75 + cnt('SABABLI') * 0.85;
+        snap.attendance_percent = attRows.length ? Number(((weighted / attRows.length) * 100).toFixed(1)) : 0;
+        snap.absent_count = cnt('KELMADI');
+        snap.late_count = cnt('KECHIKDI');
+        snap.excused_count = cnt('SABABLI');
+        snap.today_attendance_label = attRows.length ? (ATT_LABEL[attRows[0].status] || attRows[0].status) : '';
+        snap.recent_attendance_json = JSON.stringify(attRows.slice(0, 15).map((r) => ({
+          date: r.date, status: ATT_LABEL[r.status] || r.status, statusKey: r.status, note: r.note || ''
+        })));
+      } catch (e) {
+        console.warn('[attendance] xato:', e.message);
+      }
+
+      // 5) Bugungi uy vazifasi
+      try {
         const hwRows = (await pool.query(
           `SELECT assigned_date, title, completion_status, readiness_score, teacher_comment
-             FROM homework_records WHERE center_id = $1 AND student_id = $2 ORDER BY assigned_date DESC`,
-          [found.student.center_id, found.student.id]
+             FROM homework_records WHERE center_id = $1 AND student_id = $2 AND assigned_date = $3
+            ORDER BY assigned_date DESC`,
+          [cid, sid, today]
         )).rows;
-        if (hwRows.length > 0) {
-          const pts = hwRows.reduce((sum, r) => sum + (r.completion_status === 'BAJARILDI' ? 1 : r.completion_status === 'QISMAN' ? 0.5 : 0), 0);
-          snap.homework_completion_percent = Number(((pts / hwRows.length) * 100).toFixed(1));
-          snap.average_readiness_score = Number((hwRows.reduce((sum, r) => sum + Number(r.readiness_score || 0), 0) / hwRows.length).toFixed(1));
-          snap.recent_homework_json = JSON.stringify(hwRows.slice(0, 12).map((r) => ({
-            date: r.assigned_date,
-            title: r.title || '',
-            status: HW_LABEL[r.completion_status] || r.completion_status,
-            statusKey: r.completion_status,
-            score: Number(r.readiness_score || 0),
-            comment: r.teacher_comment || ''
-          })));
-        }
+        const pts = hwRows.reduce((a, r) => a + (r.completion_status === 'BAJARILDI' ? 1 : r.completion_status === 'QISMAN' ? 0.5 : 0), 0);
+        const done = hwRows.length ? (pts / hwRows.length) * 100 : 0;
+        const ready = hwRows.length ? hwRows.reduce((a, r) => a + Number(r.readiness_score || 0), 0) / hwRows.length : 0;
+        snap.homework_completion_percent = Number(done.toFixed(1));
+        snap.average_readiness_score = Number(ready.toFixed(1));
+        snap.today_homework_score = Number((hwRows.length ? done * 0.5 + ready * 0.5 : 0).toFixed(1));
+        snap.recent_homework_json = JSON.stringify(hwRows.slice(0, 12).map((r) => ({
+          date: r.assigned_date,
+          title: r.title || '',
+          status: HW_LABEL[r.completion_status] || r.completion_status,
+          statusKey: r.completion_status,
+          score: Number(r.readiness_score || 0),
+          comment: r.teacher_comment || ''
+        })));
       } catch (e) {
-        console.warn('[attendance/homework] xato:', e.message);
+        console.warn('[homework] xato:', e.message);
       }
-      // Bugungi natijalar: har kuni Toshkent vaqti bilan 00:00 da 0 dan boshlanadi.
-      // Tarix bazada saqlanadi, faqat "Bugun" ko'rinishi yangilanadi.
-      try {
-        const today = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);
-        const dayStart = Math.floor(Date.parse(`${today}T00:00:00Z`) / 1000) - 5 * 3600;
-        const ATT_LABEL_T = { KELDI: 'Keldi', KELMADI: 'Kelmadi', KECHIKDI: 'Kechikdi', SABABLI: 'Sababli kelmadi' };
-        const todayTests = (await pool.query(
-          'SELECT percentage FROM test_attempts WHERE center_id = $1 AND student_id = $2 AND submitted_at_epoch >= $3',
-          [found.student.center_id, found.student.id, dayStart]
-        )).rows;
-        const todayHw = (await pool.query(
-          'SELECT readiness_score, completion_status FROM homework_records WHERE center_id = $1 AND student_id = $2 AND assigned_date = $3',
-          [found.student.center_id, found.student.id, today]
-        )).rows;
-        const todayAtt = (await pool.query(
-          'SELECT status FROM attendance_records WHERE center_id = $1 AND student_id = $2 AND date = $3 LIMIT 1',
-          [found.student.center_id, found.student.id, today]
-        )).rows[0];
-        const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
-        const tPct = avg(todayTests.map((r) => Number(r.percentage || 0)));
-        const hReady = avg(todayHw.map((r) => Number(r.readiness_score || 0)));
-        const hDone = avg(todayHw.map((r) => (r.completion_status === 'BAJARILDI' ? 100 : r.completion_status === 'QISMAN' ? 50 : 0)));
-        const hwScore = todayHw.length ? hDone * 0.5 + hReady * 0.5 : 0;
-        const wT = Number(center0Weight(found, 'test_weight', 50)) / 100;
-        const wH = Number(center0Weight(found, 'homework_weight', 25)) / 100;
-        const parts = [];
-        if (todayTests.length) parts.push([tPct, wT]);
-        if (todayHw.length) parts.push([hwScore, wH]);
-        const wSum = parts.reduce((a, [, w]) => a + w, 0);
-        snap.today_date = today;
-        snap.today_test_percent = Number(tPct.toFixed(1));
-        snap.today_homework_score = Number(hwScore.toFixed(1));
-        snap.today_attendance_label = todayAtt ? (ATT_LABEL_T[todayAtt.status] || todayAtt.status) : '';
-        snap.today_rating = Number((wSum > 0 ? parts.reduce((a, [v, w]) => a + v * w, 0) / wSum : 0).toFixed(1));
-      } catch (e) {
-        console.warn('[today] xato:', e.message);
-      }
+      // To'lovlar (recent_payments_json, current_month_*) o'zgarmaydi: ular admin/ustoz tomonidan yoziladi.
     }
     res.json({ row: snap });
   } catch (err) {
