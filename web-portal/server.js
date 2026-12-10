@@ -2071,7 +2071,9 @@ app.post('/api/center/journal/test-score', async (req, res) => {
     const members = JSON.stringify(memberListFor(center, uid));
     const now = nowEpoch();
     const submitted = Math.floor(new Date(`${date}T12:00:00Z`).getTime() / 1000);
-    const id = `mt_${studentId}_${date.replace(/-/g, '')}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 96);
+    // ID sana va test nomidan tuziladi: bir kunda turli testlar bir-birini ustiga yozmasin
+    const titleKey = Buffer.from(title, 'utf8').toString('hex').slice(0, 80);
+    const id = `mt_${studentId}_${date.replace(/-/g, '')}_${titleKey}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 200);
     const pct = Math.round(percentage * 10) / 10;
     await pool.query(
       `INSERT INTO test_attempts (
@@ -2545,8 +2547,10 @@ app.get('/api/parent/snapshot-key', async (req, res) => {
         const score = me ? Number(me.score.toFixed(1)) : 0;
         snap.overall_rating_score = score;
         snap.today_rating = score;
-        snap.group_rank = group.rank;
-        snap.group_size = group.size;
+        // Bugun hali faoliyat bo'lmagan o'quvchi o'rinlashtirilmaydi (0 ball bilan "1-o'rin" bo'lib qolmasin)
+        const active = score > 0;
+        snap.group_rank = active ? group.rank : 0;
+        snap.group_size = active ? group.size : 0;
         snap.group_top_json = JSON.stringify(group.top);
       } catch (e) {
         console.warn('[rating] hisoblashda xato:', e.message);
