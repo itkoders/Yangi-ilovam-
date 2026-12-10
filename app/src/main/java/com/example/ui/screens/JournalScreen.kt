@@ -804,6 +804,15 @@ fun JournalScreen(
                                                     color = style.scoreColor,
                                                     fontWeight = FontWeight.Bold
                                                 )
+                                                style.testLabel?.let { testText ->
+                                                    Text(
+                                                        text = testText,
+                                                        style = MaterialTheme.typography.labelSmall.merge(TabularNumberStyle),
+                                                        color = PrimaryBlue,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        modifier = Modifier.testTag("journal_cell_test_${stu.id}_$d")
+                                                    )
+                                                }
                                             }
                                         }
                                         Box(
@@ -926,6 +935,7 @@ fun JournalScreen(
             date = dateStr,
             existingAttendance = exAtt,
             existingHomework = exHw,
+            existingTestPercent = testLookup["${student.id}|$dateStr"]?.roundToInt(),
             onDismiss = { editingCell = null },
             onSaveTestScore = { title, pct -> onSaveManualTestScore(student, dateStr, title, pct) },
             onSave = { status, note, score, title, comment ->
@@ -979,7 +989,9 @@ private data class JournalCellVisual(
     val attColor: Color,
     val scoreLabel: String,
     val scoreColor: Color,
-    val bgColor: Color
+    val bgColor: Color,
+    // Vazifa bahosi bilan birga o'sha kuni kiritilgan test foizi (masalan "T92")
+    val testLabel: String? = null
 )
 
 @Composable
@@ -1035,7 +1047,9 @@ private fun resolveJournalCellVisual(
         attEnum == AttendanceStatus.SABABLI -> PrimaryContainerBlue.copy(alpha = 0.30f)
         else -> Color.Transparent
     }
-    return JournalCellVisual(attBadge, attColor, scoreLabel, scoreColor, bgColor)
+    // Vazifa bahosi asosiy bo'lib qoladi; test bali ham alohida ko'rinadi, u yo'qolmaydi
+    val testLabel = if (score != null && testPct != null) "T${testPct.roundToInt()}" else null
+    return JournalCellVisual(attBadge, attColor, scoreLabel, scoreColor, bgColor, testLabel)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1045,12 +1059,14 @@ private fun JournalCellEditorDialog(
     date: String,
     existingAttendance: AttendanceRecord?,
     existingHomework: HomeworkRecord?,
+    existingTestPercent: Int? = null,
     onDismiss: () -> Unit,
     onSaveTestScore: (String, Int) -> Unit = { _, _ -> },
     onSave: (AttendanceStatus, String, Int?, String, String) -> Unit
 ) {
     var testTitle by remember { mutableStateOf("") }
-    var testScoreText by remember { mutableStateOf("") }
+    // Mavjud test bali oldindan to'ldiriladi, shunda o'qituvchi uni ko'radi va tahrirlay oladi
+    var testScoreText by remember { mutableStateOf(existingTestPercent?.toString().orEmpty()) }
     var status by remember { mutableStateOf(existingAttendance?.statusEnum() ?: AttendanceStatus.KELDI) }
     var attNote by remember { mutableStateOf(existingAttendance?.note.orEmpty()) }
     var includeGrade by remember { mutableStateOf(existingHomework != null) }
