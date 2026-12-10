@@ -315,7 +315,7 @@ fun RankingScreen(
     ) {
         item {
             RankingHero(
-                weightsText = "Test ${data.center.testWeight}% • Davomat ${data.center.attendanceWeight}% • Uy vazifasi ${data.center.homeworkWeight}%",
+                weightsText = "Test ${data.center.testWeight}% • Uy vazifasi ${data.center.homeworkWeight}% • Davomat ballga kirmaydi",
                 studentCount = ranked.size,
                 topScore = topScore
             )
