@@ -84,6 +84,34 @@ object PortalApi {
     }
 
     /** Admin sessiyasi bilan yozish so'rovi (X-Access-Key sarlavhasi). */
+    /** Admin kaliti yoki o'qituvchi tokeni bilan POST (ball jadvali uchun). */
+    suspend fun postAuthorized(path: String, body: JSONObject): JSONObject {
+        val key = adminKey?.takeIf { it.isNotBlank() }
+        val token = bearerToken?.takeIf { it.isNotBlank() }
+        return when {
+            key != null -> postAdmin(path, body)
+            token != null -> withContext(Dispatchers.IO) {
+                val request = Request.Builder()
+                    .url(baseUrl() + path)
+                    .header("Authorization", "Bearer $token")
+                    .post(body.toString().toRequestBody(jsonType))
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    val text = response.body?.string().orEmpty()
+                    val json = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
+                    if (!response.isSuccessful) {
+                        throw PortalHttpException(
+                            response.code,
+                            json.optString("error").ifBlank { "Portal xatosi: HTTP ${response.code}" }
+                        )
+                    }
+                    json
+                }
+            }
+            else -> throw IOException("Sessiya tugagan. Kirish sahifasidan qayta kiring.")
+        }
+    }
+
     suspend fun postAdmin(path: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         val key = adminKey?.takeIf { it.isNotBlank() }
             ?: throw IOException("Sessiya tugagan. Kirish sahifasidan qayta kiring.")

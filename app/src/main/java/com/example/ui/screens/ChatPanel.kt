@@ -1770,22 +1770,7 @@ fun staffChatIdentity(data: SessionData): ChatIdentity {
 
 @Composable
 private fun VerifiedBadge() {
-    val spin = rememberInfiniteTransition(label = "verified_spin")
-    val angle by spin.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 30000, easing = LinearEasing)),
-        label = "verified_angle"
-    )
-    Image(
-        painter = painterResource(R.drawable.verified_badge),
-        contentDescription = "Tasdiqlangan",
-        contentScale = ContentScale.Crop,
-        modifier = Modifier
-            .size(20.dp)
-            .clip(CircleShape)
-            .graphicsLayer { rotationY = angle }
-    )
+    com.example.ui.components.VerifiedBadge(size = 16.dp)
 }
 
 @Composable

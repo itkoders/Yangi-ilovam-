@@ -1640,13 +1640,28 @@ async function studentsInCenter(centerId, ids) {
   return new Map(rows.map((r) => [r.id, r.group_id]));
 }
 
-// --- BALL JADVALI (faqat admin): katakchalar va baholar ---
+// Ball jadvali: admin kaliti yoki shu markaz o'qituvchisining tokeni
+async function requireGradeAccess(req, centerId) {
+  const center = await requireAdminCenter(req, centerId);
+  if (center) return { center, teacherUid: null };
+  const token = (req.headers.authorization || '').replace(/^Bearer /, '').trim();
+  const payload = verifyToken(token);
+  if (payload && payload.role === 'TEACHER' && payload.centerId === centerId) {
+    const c = (await pool.query('SELECT * FROM centers WHERE id = $1 LIMIT 1', [centerId])).rows[0];
+    if (c && String(c.status || 'ACTIVE').toUpperCase() !== 'SUSPENDED') {
+      return { center: c, teacherUid: payload.teacherUid || '' };
+    }
+  }
+  return null;
+}
+
+// --- BALL JADVALI: katakchalar (admin) va baholar (admin yoki o'qituvchi) ---
 app.get('/api/center/grade-table', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const centerId = String(req.query.centerId || '').trim();
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
+    const center = await requireGradeAccess(req, centerId);
     if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
     const columns = (await pool.query(
       'SELECT id, name, sort_order FROM grade_columns WHERE center_id = $1 ORDER BY sort_order ASC, created_at_epoch ASC',
@@ -1723,14 +1738,21 @@ app.post('/api/center/grade-scores/save', async (req, res) => {
   }
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
     const col = (await pool.query(
       'SELECT id FROM grade_columns WHERE id = $1 AND center_id = $2', [columnId, centerId]
     )).rows[0];
     if (!col) return res.status(404).json({ error: 'Katakcha topilmadi.' });
     const groups = await studentsInCenter(centerId, [studentId]);
     if (!groups.has(studentId)) return res.status(404).json({ error: 'Talaba topilmadi.' });
+    if (access.teacherUid) {
+      const st = (await pool.query('SELECT teacher_uid FROM students WHERE id = $1 AND center_id = $2 LIMIT 1', [studentId, centerId])).rows[0];
+      if (!st || st.teacher_uid !== access.teacherUid) {
+        return res.status(403).json({ error: "Faqat o'zingizning o'quvchilaringizga baho qo'ya olasiz." });
+      }
+    }
     if (clear) {
       await pool.query('DELETE FROM grade_scores WHERE column_id = $1 AND student_id = $2', [columnId, studentId]);
     } else {
