@@ -1406,6 +1406,7 @@ private fun AuthenticatedAppShell(
                                                     JournalScreen(
                                                         data = data,
                                                         onSaveJournalCell = viewModel::saveJournalCell,
+                                                        onSaveManualTestScore = viewModel::saveManualTestScore,
                                                         journalLock = journalLock,
                                                         onRefreshJournalLocks = viewModel::refreshJournalLocks,
                                                         onSetJournalDateUnlocked = viewModel::setJournalDateUnlocked,

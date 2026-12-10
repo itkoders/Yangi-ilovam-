@@ -2041,6 +2041,57 @@ app.post('/api/center/tests/delete-admin', async (req, res) => {
   }
 });
 
+// --- JURNAL: qo'lda test balini kiritish (qog'oz test va h.k.) ---
+// Ustoz yoki admin o'quvchining test foizini sana bo'yicha saqlaydi. Yozuv test_attempts ga
+// mode='QOLDA' bilan tushadi, shuning uchun reyting va o'rtacha avtomatik hisobga oladi.
+app.post('/api/center/journal/test-score', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const b = req.body || {};
+  const centerId = String(b.centerId || '').trim();
+  const studentId = String(b.studentId || '').trim();
+  const date = String(b.date || '').trim();
+  const title = String(b.title || '').trim().slice(0, 160) || "Qo'lda test";
+  const percentage = Number(b.percentage);
+  if (!studentId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(percentage) || percentage < 0 || percentage > 100) {
+    return res.status(400).json({ error: "Test balini 0 dan 100 gacha va sanani to'g'ri kiriting." });
+  }
+  try {
+    await ensureSchema();
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
+    const teacherUid = access.teacherUid;
+    const student = (await pool.query('SELECT group_id FROM students WHERE id = $1 AND center_id = $2 LIMIT 1', [studentId, centerId])).rows[0];
+    if (!student) return res.status(404).json({ error: 'Talaba topilmadi.' });
+    if (teacherUid && !(await ownStudentIds(centerId, [studentId], teacherUid)).has(studentId)) {
+      return res.status(403).json({ error: "Bu o'quvchi sizning guruhingizda emas." });
+    }
+    const uid = center.owner_uid || `admin_${centerId}`;
+    const members = JSON.stringify(memberListFor(center, uid));
+    const now = nowEpoch();
+    const submitted = Math.floor(new Date(`${date}T12:00:00Z`).getTime() / 1000);
+    const id = `mt_${studentId}_${date.replace(/-/g, '')}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 96);
+    const pct = Math.round(percentage * 10) / 10;
+    await pool.query(
+      `INSERT INTO test_attempts (
+        id, center_id, owner_uid, teacher_uid, member_uids, attempt_key, test_id, test_title,
+        student_id, group_id, mode, answers_json, correct_count, wrong_count, percentage,
+        wrong_questions_json, uncertain_questions_json, rasch_theta, rasch_se,
+        submitted_at_epoch, version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1,$2,$3,$4,$5::jsonb,$1,$6,$7,$8,$9,'QOLDA','[]'::jsonb,0,0,$10,'[]'::jsonb,'[]'::jsonb,0,0,$11,1,$12,$12)
+      ON CONFLICT (id) DO UPDATE SET
+        test_title = EXCLUDED.test_title, percentage = EXCLUDED.percentage,
+        submitted_at_epoch = EXCLUDED.submitted_at_epoch, version = test_attempts.version + 1,
+        updated_at_epoch = EXCLUDED.updated_at_epoch`,
+      [id, centerId, center.owner_uid || '', uid, members, `manual_${date}`, title,
+        studentId, student.group_id || '', pct, submitted, now]
+    );
+    res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/center/attempts/save-admin', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const b = req.body || {};
