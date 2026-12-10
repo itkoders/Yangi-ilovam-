@@ -851,7 +851,7 @@ class CenterRepository(
             val resolvedSubject = targetGroup.subject.trim().ifBlank { student.subject.ifBlank { "Umumiy" } }
             val nextVersion = student.version + 1L
 
-            PortalApi.postAdmin(
+            PortalApi.postAuthorized(
                 "/api/center/students/transfer",
                 JSONObject()
                     .put("centerId", center.id)
@@ -974,7 +974,7 @@ class CenterRepository(
 
     suspend fun deleteStudent(center: TutoringCenter, studentId: String, portalKey: String = ""): Result<Unit> {
         return try {
-            PortalApi.postAdmin(
+            PortalApi.postAuthorized(
                 "/api/center/students/delete",
                 JSONObject()
                     .put("centerId", center.id)
@@ -1463,7 +1463,7 @@ class CenterRepository(
 
     suspend fun deleteTest(center: TutoringCenter, testId: String): Result<Unit> {
         return try {
-            PortalApi.postAdmin(
+            PortalApi.postAuthorized(
                 "/api/center/tests/delete-admin",
                 JSONObject().put("centerId", center.id).put("testId", testId)
             )
@@ -1509,7 +1509,7 @@ class CenterRepository(
             val nowEpoch = nowEpochSec()
             val uid = center.ownerUid.ifBlank { "admin_${center.id}" }
 
-            PortalApi.postAdmin(
+            PortalApi.postAuthorized(
                 "/api/center/attempts/save-admin",
                 JSONObject()
                     .put("centerId", center.id)
@@ -1577,7 +1577,7 @@ class CenterRepository(
             val now = nowEpochSec()
             val uid = center.ownerUid.ifBlank { "admin_${center.id}" }
 
-            PortalApi.postAdmin(
+            PortalApi.postAuthorized(
                 "/api/center/payments/record-admin",
                 JSONObject()
                     .put("centerId", center.id)
@@ -1615,7 +1615,7 @@ class CenterRepository(
         return try {
             val now = nowEpochSec()
             val uid = center.ownerUid.ifBlank { "admin_${center.id}" }
-            PortalApi.postAdmin(
+            PortalApi.postAuthorized(
                 "/api/center/notifications/create",
                 JSONObject()
                     .put("centerId", center.id)
@@ -1638,7 +1638,7 @@ class CenterRepository(
 
     suspend fun markNotificationRead(center: TutoringCenter, notification: NotificationRecord): Result<Unit> {
         return try {
-            PortalApi.postAdmin(
+            PortalApi.postAuthorized(
                 "/api/center/notifications/read",
                 JSONObject().put("centerId", center.id).put("notificationId", notification.id)
             )

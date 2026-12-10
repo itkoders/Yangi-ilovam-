@@ -1431,8 +1431,11 @@ app.post('/api/center/students/delete', async (req, res) => {
   if (!studentId) return res.status(400).json({ error: "Talaba ID kerak." });
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
+    const teacherUid = access.teacherUid;
+    if (teacherUid && !(await ownStudentIds(centerId, [studentId], teacherUid)).has(studentId)) return res.status(403).json({ error: "Bu o'quvchi sizning guruhingizda emas." });
     await pool.query('DELETE FROM students WHERE id = $1 AND center_id = $2', [studentId, centerId]);
     if (/^[a-f0-9]{64}$/.test(portalKey)) {
       await pool.query('DELETE FROM parent_portals WHERE portal_key = $1', [portalKey]).catch(() => {});
@@ -1515,16 +1518,19 @@ app.post('/api/center/students/transfer', async (req, res) => {
   if (!studentId) return res.status(400).json({ error: "Talaba ID kerak." });
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
-    const teacherUid = String(b.teacherUid || '').trim() || center.owner_uid || `admin_${centerId}`;
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
+    const teacherUid = access.teacherUid;
+    if (teacherUid && !(await ownStudentIds(centerId, [studentId], teacherUid)).has(studentId)) return res.status(403).json({ error: "Bu o'quvchi sizning guruhingizda emas." });
+    const assignTeacher = access.teacherUid ? access.teacherUid : (String(b.teacherUid || '').trim() || center.owner_uid || `admin_${centerId}`);
     const members = [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, teacherUid].filter(Boolean))].slice(0, 50);
     await pool.query(
       `UPDATE students SET group_id = $1, group_name = $2, subject = $3, teacher_uid = $4,
          member_uids = $5::jsonb, version = $6, updated_at_epoch = $7
        WHERE id = $8 AND center_id = $9`,
       [String(b.groupId || '').slice(0, 64), String(b.groupName || '').slice(0, 120),
-        String(b.subject || 'Umumiy').slice(0, 100), teacherUid, JSON.stringify(members),
+        String(b.subject || 'Umumiy').slice(0, 100), assignTeacher, JSON.stringify(members),
         Math.max(1, Number(b.version || 1)), nowEpoch(), studentId, centerId]
     );
     res.json({ ok: true });
@@ -1544,8 +1550,15 @@ app.post('/api/center/payments/record-admin', async (req, res) => {
   }
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
+    const teacherUid = access.teacherUid;
+    if (teacherUid) {
+      const t = (await pool.query('SELECT can_manage_payments FROM teachers WHERE center_id = $1 AND teacher_uid = $2 AND active = TRUE LIMIT 1', [centerId, teacherUid])).rows[0];
+      if (!t || !t.can_manage_payments) return res.status(403).json({ error: "To'lov qabul qilish ruxsati yo'q." });
+      if (!(await ownStudentIds(centerId, [studentId], teacherUid)).has(studentId)) return res.status(403).json({ error: "Bu o'quvchi sizning guruhingizda emas." });
+    }
     const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
     const uid = center.owner_uid || `admin_${centerId}`;
     const members = [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, uid].filter(Boolean))].slice(0, 50);
@@ -1574,8 +1587,14 @@ app.post('/api/center/notifications/create', async (req, res) => {
   const centerId = String(b.centerId || '').trim();
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
+    const teacherUid = access.teacherUid;
+    if (teacherUid) {
+      const sid = String(b.studentId || '').trim();
+      if (!sid || !(await ownStudentIds(centerId, [sid], teacherUid)).has(sid)) return res.status(403).json({ error: "Bu o'quvchi sizning guruhingizda emas." });
+    }
     const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
     const uid = center.owner_uid || `admin_${centerId}`;
     const members = [...new Set([...(Array.isArray(center.member_uids) ? center.member_uids : []), center.owner_uid, uid].filter(Boolean))].slice(0, 50);
@@ -1613,12 +1632,15 @@ app.post('/api/center/notifications/read', async (req, res) => {
   if (!notificationId) return res.status(400).json({ error: "Bildirishnoma ID kerak." });
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
+    const teacherUid = access.teacherUid;
     await pool.query(
       `UPDATE notification_records SET read = TRUE, version = version + 1, updated_at_epoch = $1
-       WHERE id = $2 AND center_id = $3`,
-      [nowEpoch(), notificationId, centerId]
+       WHERE id = $2 AND center_id = $3 AND ($4::text = '' OR student_id IN (
+         SELECT id FROM students WHERE center_id = $3 AND teacher_uid = $4))`,
+      [nowEpoch(), notificationId, centerId, teacherUid || '']
     );
     res.json({ ok: true });
   } catch (err) {
@@ -1979,8 +2001,14 @@ app.post('/api/center/tests/delete-admin', async (req, res) => {
   if (!testId) return res.status(400).json({ error: "Test ID kerak." });
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
+    const teacherUid = access.teacherUid;
+    if (teacherUid) {
+      const own = (await pool.query('SELECT id FROM assessment_tests WHERE id = $1 AND center_id = $2 AND teacher_uid = $3 LIMIT 1', [testId, centerId, teacherUid])).rows[0];
+      if (!own) return res.status(403).json({ error: "Bu testni o'chirish huquqi yo'q." });
+    }
     await pool.query('DELETE FROM test_attempts WHERE test_id = $1 AND center_id = $2', [testId, centerId]);
     await pool.query('DELETE FROM assessment_tests WHERE id = $1 AND center_id = $2', [testId, centerId]);
     res.json({ ok: true });
@@ -1999,12 +2027,15 @@ app.post('/api/center/attempts/save-admin', async (req, res) => {
   if (!attemptKey || !testId || !studentId) return res.status(400).json({ error: "Natija ma'lumoti to'liq emas." });
   try {
     await ensureSchema();
-    const center = await requireAdminCenter(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const center = access.center;
+    const teacherUid = access.teacherUid;
     const test = (await pool.query('SELECT title, group_id FROM assessment_tests WHERE id = $1 AND center_id = $2 LIMIT 1', [testId, centerId])).rows[0];
     if (!test) return res.status(404).json({ error: 'Test topilmadi.' });
     const student = (await pool.query('SELECT group_id FROM students WHERE id = $1 AND center_id = $2 LIMIT 1', [studentId, centerId])).rows[0];
     if (!student) return res.status(404).json({ error: 'Talaba topilmadi.' });
+    if (teacherUid && !(await ownStudentIds(centerId, [studentId], teacherUid)).has(studentId)) return res.status(403).json({ error: "Bu o'quvchi sizning guruhingizda emas." });
     const uid = center.owner_uid || `admin_${centerId}`;
     const members = JSON.stringify(memberListFor(center, uid));
     const now = nowEpoch();
