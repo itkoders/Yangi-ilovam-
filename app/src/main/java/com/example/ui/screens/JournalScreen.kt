@@ -75,6 +75,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -133,6 +135,7 @@ fun JournalScreen(
     ) -> Unit,
     onMarkGroupAllPresent: (List<StudentRecord>, String) -> Unit,
     onBatchGradeGroup: (List<StudentRecord>, String, String, Int, String) -> Unit,
+    onSaveManualTestScore: (StudentRecord, String, String, Int) -> Unit = { _, _, _, _ -> },
     onExportJournal: suspend (asExcel: Boolean, groupName: String, monthKey: String, students: List<StudentRecord>) -> Result<File>,
     onOpenStudentDetail: (String) -> Unit,
     onShowMessage: (String) -> Unit,
@@ -913,6 +916,7 @@ fun JournalScreen(
             existingAttendance = exAtt,
             existingHomework = exHw,
             onDismiss = { editingCell = null },
+            onSaveTestScore = { title, pct -> onSaveManualTestScore(student, dateStr, title, pct) },
             onSave = { status, note, score, title, comment ->
                 onSaveJournalCell(
                     student,
@@ -1023,8 +1027,11 @@ private fun JournalCellEditorDialog(
     existingAttendance: AttendanceRecord?,
     existingHomework: HomeworkRecord?,
     onDismiss: () -> Unit,
+    onSaveTestScore: (String, Int) -> Unit = { _, _ -> },
     onSave: (AttendanceStatus, String, Int?, String, String) -> Unit
 ) {
+    var testTitle by remember { mutableStateOf("") }
+    var testScoreText by remember { mutableStateOf("") }
     var status by remember { mutableStateOf(existingAttendance?.statusEnum() ?: AttendanceStatus.KELDI) }
     var attNote by remember { mutableStateOf(existingAttendance?.note.orEmpty()) }
     var includeGrade by remember { mutableStateOf(existingHomework != null) }
@@ -1114,11 +1121,31 @@ private fun JournalCellEditorDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+
+                Text("3. Test balli (ixtiyoriy):", style = MaterialTheme.typography.labelLarge)
+                OutlinedTextField(
+                    value = testTitle,
+                    onValueChange = { testTitle = it },
+                    label = { Text("Test nomi (masalan: Qog'oz test, 12-dekabr)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = testScoreText,
+                    onValueChange = { v -> testScoreText = v.filter { it.isDigit() }.take(3) },
+                    label = { Text("Test foizi (0–100)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth().testTag("journal_test_score_field")
+                )
             }
         },
         confirmButton = {
             Button(
                 onClick = {
+                    testScoreText.toIntOrNull()?.takeIf { it in 0..100 }?.let { pct ->
+                        onSaveTestScore(testTitle.trim(), pct)
+                    }
                     onSave(
                         status,
                         attNote,

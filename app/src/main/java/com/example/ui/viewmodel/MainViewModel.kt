@@ -1781,6 +1781,17 @@ class MainViewModel(
         }
     }
 
+    /** Jurnal katakchasidan qo'lda test balini saqlash. */
+    fun saveManualTestScore(student: StudentRecord, date: String, title: String, percentage: Int) {
+        val data = requireOnlineAndData() ?: return
+        viewModelScope.launch {
+            val res = repository.saveManualTestScore(data.center, student.id, date, title, percentage)
+            if (res.isFailure) {
+                _snackbarMessage.value = res.exceptionOrNull()?.localizedMessage ?: "Test balini saqlashda xatolik"
+            }
+        }
+    }
+
     fun markAllNotificationsRead() {
         val data = requireOnlineAndData() ?: return
         val unread = data.notifications.filter { !it.read }

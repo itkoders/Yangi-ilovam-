@@ -1636,6 +1636,34 @@ class CenterRepository(
         }
     }
 
+    /** Jurnalda qo'lda kiritilgan test foizi (ustoz yoki admin). */
+    suspend fun saveManualTestScore(
+        center: TutoringCenter,
+        studentId: String,
+        date: String,
+        title: String,
+        percentage: Int
+    ): Result<Unit> {
+        return try {
+            PortalApi.postAuthorized(
+                "/api/center/journal/test-score",
+                JSONObject()
+                    .put("centerId", center.id)
+                    .put("studentId", studentId)
+                    .put("date", date)
+                    .put("title", title)
+                    .put("percentage", percentage.toDouble())
+            )
+            notifyCenterUpdated(center.id)
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logNeonError(e, NeonOperationType.UPDATE, "test_attempts/$studentId/$date")
+            Result.failure(e)
+        }
+    }
+
     suspend fun markNotificationRead(center: TutoringCenter, notification: NotificationRecord): Result<Unit> {
         return try {
             PortalApi.postAuthorized(
