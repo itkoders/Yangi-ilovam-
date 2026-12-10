@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.domain.update.AppUpdateInfo
+import com.example.ui.components.IntroAdGate
 import com.example.ui.screens.ForcedUpdateScreen
 import kotlinx.coroutines.cancel
 import androidx.compose.foundation.background
@@ -272,13 +273,15 @@ class MainActivity : ComponentActivity() {
                         onUpdate = { AppUpdateInstaller.onUserTap(context, pendingForced.downloadUrl) }
                     )
                     else -> AppBackground {
-                        AppLaunchGate {
-                            AppContent(
-                                themeMode = themeMode,
-                                onSelectThemeMode = { mode -> scope.launch { prefs.saveThemeMode(mode) } },
-                                pendingOpenTab = openTab,
-                                onConsumeOpenTab = { pendingOpenTab.value = null }
-                            )
+                        IntroAdGate {
+                            AppLaunchGate {
+                                AppContent(
+                                    themeMode = themeMode,
+                                    onSelectThemeMode = { mode -> scope.launch { prefs.saveThemeMode(mode) } },
+                                    pendingOpenTab = openTab,
+                                    onConsumeOpenTab = { pendingOpenTab.value = null }
+                                )
+                            }
                         }
                     }
                 }
