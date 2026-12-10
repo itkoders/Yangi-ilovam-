@@ -442,7 +442,8 @@ const SCHEMA_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS push_tokens_center_idx ON push_tokens (center_id)`,
   `UPDATE tariff_plans SET max_students = 20 WHERE is_free = true AND max_students = 30`,
   `UPDATE centers SET max_students = 20 WHERE plan_id IN (SELECT id FROM tariff_plans WHERE is_free = true) AND max_students = 30`,
-  `ALTER TABLE centers ADD COLUMN IF NOT EXISTS keep_forever BOOLEAN NOT NULL DEFAULT FALSE`
+  `ALTER TABLE centers ADD COLUMN IF NOT EXISTS keep_forever BOOLEAN NOT NULL DEFAULT FALSE`,
+  `ALTER TABLE centers ADD COLUMN IF NOT EXISTS results_reset_epoch BIGINT NOT NULL DEFAULT 0`
 ];
 
 let schemaReady = false;
@@ -2431,7 +2432,7 @@ async function computeCenterRatings(centerId, day = null) {
     ? 'SELECT student_id, AVG(percentage) AS avg_pct FROM test_attempts WHERE center_id = $1 AND submitted_at_epoch >= $2 GROUP BY student_id'
     : 'SELECT student_id, AVG(percentage) AS avg_pct FROM test_attempts WHERE center_id = $1 GROUP BY student_id';
   const hwSql = day
-    ? 'SELECT student_id, completion_status, readiness_score FROM homework_records WHERE center_id = $1 AND assigned_date = $2'
+    ? 'SELECT student_id, completion_status, readiness_score FROM homework_records WHERE center_id = $1 AND assigned_date = $2 AND updated_at_epoch >= $3'
     : 'SELECT student_id, completion_status, readiness_score FROM homework_records WHERE center_id = $1';
   const gradeQuery = day
     ? Promise.resolve({ rows: [] })
@@ -2440,7 +2441,7 @@ async function computeCenterRatings(centerId, day = null) {
     pool.query('SELECT test_weight, attendance_weight, homework_weight FROM centers WHERE id = $1 LIMIT 1', [centerId]),
     pool.query('SELECT id, full_name, group_id FROM students WHERE center_id = $1', [centerId]),
     day ? pool.query(testSql, [centerId, day.dayStart]) : pool.query(testSql, [centerId]),
-    day ? pool.query(hwSql, [centerId, day.today]) : pool.query(hwSql, [centerId]),
+    day ? pool.query(hwSql, [centerId, day.today, day.dayStart]) : pool.query(hwSql, [centerId]),
     gradeQuery,
   ]);
   const center = centerRes.rows[0] || {};
@@ -2527,7 +2528,10 @@ app.get('/api/parent/snapshot-key', async (req, res) => {
       // Ota-ona kabineti: hamma natija (to'lovlardan tashqari) har kuni Toshkent vaqti bilan 00:00 da 0 dan boshlanadi.
       // Tarix bazada saqlanadi; bu yerda faqat bugungi yozuvlar olinadi.
       const today = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);
-      const dayStart = Math.floor(Date.parse(`${today}T00:00:00Z`) / 1000) - 5 * 3600;
+      const dayStart0 = Math.floor(Date.parse(`${today}T00:00:00Z`) / 1000) - 5 * 3600;
+      // Admin "bugungi natijalarni 0 qilish" bossa, shu vaqtdan boshlab hisoblanadi (ma'lumot o'chmaydi)
+      const resetAt = Math.max(0, Number(found.center.results_reset_epoch || 0));
+      const dayStart = Math.max(dayStart0, resetAt);
       const day = { today, dayStart };
       const ATT_LABEL = { KELDI: 'Keldi', KELMADI: 'Kelmadi', KECHIKDI: 'Kechikdi', SABABLI: 'Sababli kelmadi' };
       const HW_LABEL = { BAJARILDI: 'Bajarildi', QISMAN: 'Qisman bajarildi', BAJARILMADI: 'Bajarilmadi' };
@@ -2594,8 +2598,8 @@ app.get('/api/parent/snapshot-key', async (req, res) => {
       // 4) Bugungi davomat
       try {
         const attRows = (await pool.query(
-          'SELECT date, status, note FROM attendance_records WHERE center_id = $1 AND student_id = $2 AND date = $3 ORDER BY date DESC',
-          [cid, sid, today]
+          'SELECT date, status, note FROM attendance_records WHERE center_id = $1 AND student_id = $2 AND date = $3 AND updated_at_epoch >= $4 ORDER BY date DESC',
+          [cid, sid, today, dayStart]
         )).rows;
         const cnt = (k) => attRows.filter((r) => r.status === k).length;
         const weighted = cnt('KELDI') * 1 + cnt('KECHIKDI') * 0.75 + cnt('SABABLI') * 0.85;
@@ -2615,9 +2619,9 @@ app.get('/api/parent/snapshot-key', async (req, res) => {
       try {
         const hwRows = (await pool.query(
           `SELECT assigned_date, title, completion_status, readiness_score, teacher_comment
-             FROM homework_records WHERE center_id = $1 AND student_id = $2 AND assigned_date = $3
+             FROM homework_records WHERE center_id = $1 AND student_id = $2 AND assigned_date = $3 AND updated_at_epoch >= $4
             ORDER BY assigned_date DESC`,
-          [cid, sid, today]
+          [cid, sid, today, dayStart]
         )).rows;
         const pts = hwRows.reduce((a, r) => a + (r.completion_status === 'BAJARILDI' ? 1 : r.completion_status === 'QISMAN' ? 0.5 : 0), 0);
         const done = hwRows.length ? (pts / hwRows.length) * 100 : 0;
@@ -3153,6 +3157,22 @@ async function sendPushToCenter(centerId, { title, body, kind = '' }) {
 }
 
 // Admin: bildirishnoma zanjirini sinash (markaz qurilmalariga test xabari va natija)
+// Admin: bugungi natijalarni 0 qilish. Ma'lumot o'chirilmaydi; ota-ona kabinetida hisob shu vaqtdan boshlanadi.
+app.post('/api/center/results-reset', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const centerId = String(req.body?.centerId || '').trim();
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const now = nowEpoch();
+    await pool.query('UPDATE centers SET results_reset_epoch = $1 WHERE id = $2', [now, centerId]);
+    res.json({ ok: true, resetAt: now });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/center/push-test', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
   const centerId = String(req.body?.centerId || '').trim();

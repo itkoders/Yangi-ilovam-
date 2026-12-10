@@ -186,6 +186,7 @@ fun AdminPanelScreen(
     var newAdminCode by remember { mutableStateOf("") }
     var showAdminCode by remember { mutableStateOf(false) }
     var showGradeTable by remember { mutableStateOf(false) }
+    var showResetConfirm by remember { mutableStateOf(false) }
     val pushScope = androidx.compose.runtime.rememberCoroutineScope()
 
     var centerName by remember(data.center.name) { mutableStateOf(data.center.name) }
@@ -840,6 +841,39 @@ fun AdminPanelScreen(
                                     }
                                 }
                             )
+                            Spacer(Modifier.height(8.dp))
+                            ModernSecondaryButton(
+                                text = "Bugungi natijalarni 0 qilish",
+                                icon = Icons.Default.Sync,
+                                onClick = { showResetConfirm = true },
+                                modifier = Modifier.testTag("admin_reset_today_btn")
+                            )
+                            if (showResetConfirm) {
+                                AlertDialog(
+                                    onDismissRequest = { showResetConfirm = false },
+                                    title = { Text("Bugungi natijalarni 0 qilish") },
+                                    text = {
+                                        Text("Ota-ona kabinetida bugungi davomat, test, vazifa va reyting 0 dan boshlanadi. Ma'lumot o'chirilmaydi, tarix saqlanadi.")
+                                    },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            showResetConfirm = false
+                                            pushScope.launch {
+                                                runCatching {
+                                                    com.example.data.remote.PortalApi.postAdmin(
+                                                        "/api/center/results-reset",
+                                                        org.json.JSONObject().put("centerId", data.center.id)
+                                                    )
+                                                }.onSuccess { onShowMessage("Bugungi natijalar 0 ga tushirildi.") }
+                                                    .onFailure { onShowMessage(it.message ?: "Natijalarni tiklab bo'lmadi") }
+                                            }
+                                        }) { Text("Ha, 0 qilish") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { showResetConfirm = false }) { Text("Bekor qilish") }
+                                    }
+                                )
+                            }
                             if (showGradeTable) {
                                 GradeTableDialog(
                                     centerId = data.center.id,
