@@ -455,6 +455,18 @@ class CenterRepository(
                 ?: return Result.failure(IllegalArgumentException("Login yoki kirish kodi noto'g'ri. Markaz administratoridan tekshiring."))
             PortalApi.adminKey = null
             PortalApi.bearerToken = reply.optString("token").takeIf { it.isNotBlank() }
+            // Kirishdan oldin markaz ma'lumoti yuklanishi tekshiriladi: aks holda foydalanuvchi
+            // bo'sh "Sessiya tugagan" ekraniga tushib qolardi.
+            try {
+                PortalApi.getDashboard()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PortalApi.bearerToken = null
+                return Result.failure(
+                    IllegalStateException("Markaz ma'lumotini yuklab bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.")
+                )
+            }
             Result.success(inv.toTeacherInviteFromPortal())
         } catch (e: CancellationException) {
             throw e
