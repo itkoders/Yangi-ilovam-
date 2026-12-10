@@ -2546,6 +2546,31 @@ app.get('/api/parent/snapshot-key', async (req, res) => {
       } catch (e) {
         console.warn('[rating] hisoblashda xato:', e.message);
       }
+      // Test natijalari har so'rovda joriy ma'lumotdan olinadi: ustoz kiritgan ball
+      // admin ilovasi sinxronlashini kutmaydi
+      try {
+        const tests = (await pool.query(
+          `SELECT percentage, test_title, correct_count, wrong_count, rasch_theta, mode
+             FROM test_attempts WHERE center_id = $1 AND student_id = $2
+            ORDER BY submitted_at_epoch DESC`,
+          [found.student.center_id, found.student.id]
+        )).rows;
+        if (tests.length > 0) {
+          const avg = tests.reduce((sum, r) => sum + Number(r.percentage || 0), 0) / tests.length;
+          snap.average_test_percent = Number(avg.toFixed(1));
+          snap.recent_tests_json = JSON.stringify(tests.slice(0, 12).map((a) => ({
+            title: a.test_title || 'Test',
+            mode: a.mode === 'QOLDA' ? "Qo'lda" : 'Onlayn',
+            correct: Number(a.correct_count || 0),
+            total: Number(a.correct_count || 0) + Number(a.wrong_count || 0),
+            pct: Number(a.percentage || 0),
+            theta: Number(a.rasch_theta || 0),
+            wrong: ''
+          })));
+        }
+      } catch (e) {
+        console.warn('[tests] natijalarni olishda xato:', e.message);
+      }
     }
     res.json({ row: snap });
   } catch (err) {
