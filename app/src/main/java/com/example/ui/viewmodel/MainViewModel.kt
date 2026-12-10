@@ -1979,7 +1979,7 @@ class MainViewModel(
                     .put("place", i + 1)
                     .put("score", String.format(java.util.Locale.US, "%.1f", a.overallRatingScore).toDouble())
                     .put("isMe", a.student.id == studentId)
-                    .put("label", if (a.student.id == studentId) a.student.fullName else "O'quvchi ${i + 1}")
+                    .put("label", a.student.fullName)
             )
         }
         return GroupRankingInfo(rank, group.size, top.toString())
