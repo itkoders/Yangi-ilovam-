@@ -449,7 +449,7 @@ class MainViewModel(
                     val monthKey = currentMonthKey()
 
                     // Ball jadvali (faqat admin ko'ra oladi); olinmasa oxirgi ma'lum qiymat ishlatiladi
-                    if (data.isAdmin) {
+                    if (isAdmin) {
                         runCatching { GradeTableRepository.fetch(effectiveCenter.id).scores }
                             .onSuccess { _gradeScores.value = it }
                     }
