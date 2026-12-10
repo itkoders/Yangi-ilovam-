@@ -618,6 +618,10 @@ fun ParentPortalContent(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (snapshot.teacherName.isNotBlank()) {
+                                Spacer(Modifier.width(4.dp))
+                                com.example.ui.components.VerifiedBadge(size = 14.dp)
+                            }
                         }
                         Text(
                             text = "@${snapshot.portalLogin}" +
@@ -2003,7 +2007,7 @@ private fun ParentRankingBlock(snapshot: ParentPortalSnapshot) {
             }
         }
         Text(
-            text = "Ballar guruhdagi o'quvchilar orasida hisoblanadi. Boshqalarning ismi yashirilgan.",
+            text = "Ballar guruhdagi o'quvchilar orasida hisoblanadi.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
