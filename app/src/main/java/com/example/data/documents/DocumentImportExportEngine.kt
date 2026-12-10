@@ -25,6 +25,7 @@ import com.example.domain.omr.OmrProcessor
 import java.io.File
 import java.io.FileOutputStream
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -557,9 +558,25 @@ object DocumentImportExportEngine {
         students: List<StudentRecord>,
         analyticsList: List<StudentAnalytics>,
         attendance: List<AttendanceRecord>,
-        homework: List<HomeworkRecord>
+        homework: List<HomeworkRecord>,
+        attempts: List<TestAttempt> = emptyList()
     ): TabularReport {
         val studentIds = students.map { it.id }.toSet()
+        // Sana ko'rinishi: kun.oy (masalan 10.12) — Excel'da tushunarli
+        fun shortDate(yyyyMmDd: String): String = if (yyyyMmDd.length >= 10) "${yyyyMmDd.substring(8, 10)}.${yyyyMmDd.substring(5, 7)}" else yyyyMmDd
+        val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        // Testlar: har bir (test nomi, sana) juftligi alohida ustun bo'ladi
+        val monthAttempts = attempts.filter { a ->
+            a.studentId in studentIds && a.submittedAtEpoch > 0L &&
+                dayFmt.format(java.util.Date(a.submittedAtEpoch * 1000L)).startsWith(monthKey)
+        }
+        val testColumns = monthAttempts
+            .map { a -> a.testTitle.ifBlank { "Test" } to dayFmt.format(java.util.Date(a.submittedAtEpoch * 1000L)) }
+            .distinct()
+            .sortedWith(compareBy({ it.second }, { it.first }))
+        val testLookup = monthAttempts
+            .groupBy { a -> "${a.studentId}|${a.testTitle.ifBlank { "Test" }}|${dayFmt.format(java.util.Date(a.submittedAtEpoch * 1000L))}" }
+            .mapValues { (_, list) -> list.map { it.percentage }.average() }
         val monthDates = (
             attendance.filter { it.studentId in studentIds && it.date.startsWith(monthKey) }.map { it.date } +
                 homework.filter { it.studentId in studentIds && it.assignedDate.startsWith(monthKey) }.map { it.assignedDate }
@@ -579,9 +596,11 @@ object DocumentImportExportEngine {
             add("#")
             add("O'quvchi")
             add("Guruh")
-            activeDates.forEach { d -> add(d.takeLast(5)) }
-            add("O'rt. ball")
-            add("Davomat %")
+            activeDates.forEach { d -> add(shortDate(d)) }
+            add("Dars bahosi o'rtachasi (0–100)")
+            testColumns.forEach { (title, day) -> add("Test: $title (${shortDate(day)}), %") }
+            add("Test o'rtachasi, %")
+            add("Davomat, %")
         }
 
         val rows = students.mapIndexed { idx, st ->
@@ -605,13 +624,19 @@ object DocumentImportExportEngine {
                 }
             }
             val avgScore = if (stuScores.isNotEmpty()) String.format(Locale.US, "%.1f", stuScores.average()) else "—"
-            val attPct = analyticsById[st.id]?.attendancePercent?.let { String.format(Locale.US, "%.0f%%", it) } ?: "—"
-            listOf("${idx + 1}", st.fullName, st.groupName) + dateCells + listOf(avgScore, attPct)
+            val testCells = testColumns.map { (title, day) ->
+                testLookup["${st.id}|$title|$day"]?.let { String.format(Locale.US, "%.0f", it) } ?: "—"
+            }
+            val testsAvg = monthAttempts.filter { it.studentId == st.id }.map { it.percentage }
+                .takeIf { it.isNotEmpty() }?.average()?.let { String.format(Locale.US, "%.1f", it) } ?: "—"
+            val attPct = analyticsById[st.id]?.attendancePercent?.let { String.format(Locale.US, "%.0f", it) } ?: "—"
+            listOf("${idx + 1}", st.fullName, st.groupName) + dateCells + listOf(avgScore) + testCells + listOf(testsAvg, attPct)
         }
 
         return TabularReport(
             title = "Elektron jurnal ($monthKey)",
-            subtitle = "Guruh: $groupName • O'quvchilar: ${students.size} • Sanalar: ${activeDates.size}",
+            subtitle = "Guruh: $groupName • O'quvchilar: ${students.size} • Sanalar: ${activeDates.size} • " +
+                "Belgilar: K — keldi, Kch — kechikdi, Y — kelmadi, S — sababli. \"K/85\" = davomat/ball. Sana: kun.oy",
             headers = headers,
             rows = rows,
             footerSummary = "Jami ${students.size} o'quvchi, ${activeDates.size} ta dars sanasi ($monthKey)"
