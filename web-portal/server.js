@@ -2560,6 +2560,53 @@ app.get('/api/parent/snapshot-key', async (req, res) => {
       } catch (e) {
         console.warn('[tests] natijalarni olishda xato:', e.message);
       }
+      // Davomat va uy vazifasi ham har so'rovda joriy ma'lumotdan (admin sinxronlashisiz).
+      // Hisoblash qoidalari ilovadagi RaschEngine bilan bir xil.
+      try {
+        const ATT_LABEL = { KELDI: 'Keldi', KELMADI: 'Kelmadi', KECHIKDI: 'Kechikdi', SABABLI: 'Sababli kelmadi' };
+        const HW_LABEL = { BAJARILDI: 'Bajarildi', QISMAN: 'Qisman bajarildi', BAJARILMADI: 'Bajarilmadi' };
+        const attRows = (await pool.query(
+          'SELECT date, status, note FROM attendance_records WHERE center_id = $1 AND student_id = $2 ORDER BY date DESC',
+          [found.student.center_id, found.student.id]
+        )).rows;
+        if (attRows.length > 0) {
+          const cnt = (k) => attRows.filter((r) => r.status === k).length;
+          const weighted = cnt('KELDI') * 1 + cnt('KECHIKDI') * 0.75 + cnt('SABABLI') * 0.85;
+          snap.attendance_percent = Number(((weighted / attRows.length) * 100).toFixed(1));
+          snap.absent_count = cnt('KELMADI');
+          snap.late_count = cnt('KECHIKDI');
+          snap.excused_count = cnt('SABABLI');
+          snap.recent_attendance_json = JSON.stringify(attRows.slice(0, 15).map((r) => ({
+            date: r.date, status: ATT_LABEL[r.status] || r.status, statusKey: r.status, note: r.note || ''
+          })));
+        } else {
+          snap.attendance_percent = 100;
+          snap.absent_count = 0;
+          snap.late_count = 0;
+          snap.excused_count = 0;
+          snap.recent_attendance_json = '[]';
+        }
+        const hwRows = (await pool.query(
+          `SELECT assigned_date, title, completion_status, readiness_score, teacher_comment
+             FROM homework_records WHERE center_id = $1 AND student_id = $2 ORDER BY assigned_date DESC`,
+          [found.student.center_id, found.student.id]
+        )).rows;
+        if (hwRows.length > 0) {
+          const pts = hwRows.reduce((sum, r) => sum + (r.completion_status === 'BAJARILDI' ? 1 : r.completion_status === 'QISMAN' ? 0.5 : 0), 0);
+          snap.homework_completion_percent = Number(((pts / hwRows.length) * 100).toFixed(1));
+          snap.average_readiness_score = Number((hwRows.reduce((sum, r) => sum + Number(r.readiness_score || 0), 0) / hwRows.length).toFixed(1));
+          snap.recent_homework_json = JSON.stringify(hwRows.slice(0, 12).map((r) => ({
+            date: r.assigned_date,
+            title: r.title || '',
+            status: HW_LABEL[r.completion_status] || r.completion_status,
+            statusKey: r.completion_status,
+            score: Number(r.readiness_score || 0),
+            comment: r.teacher_comment || ''
+          })));
+        }
+      } catch (e) {
+        console.warn('[attendance/homework] xato:', e.message);
+      }
     }
     res.json({ row: snap });
   } catch (err) {
