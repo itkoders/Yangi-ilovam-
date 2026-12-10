@@ -193,7 +193,7 @@ fun SupportAvatar(
                 contentAlignment = Alignment.Center
             ) {
                 Image(
-                    painter = painterResource(R.drawable.support_agent),
+                    painter = painterResource(R.drawable.support_agent_avatar),
                     contentDescription = "Qo'llab-quvvatlash",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(0.94f).clip(CircleShape)
