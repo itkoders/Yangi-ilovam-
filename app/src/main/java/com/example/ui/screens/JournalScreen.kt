@@ -75,6 +75,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import kotlin.math.roundToInt
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
@@ -229,6 +230,16 @@ fun JournalScreen(
             .filter { it.assignedDate.startsWith(selectedMonth) }
             .groupBy { "${it.studentId}|${it.assignedDate}" }
             .mapValues { (_, list) -> list.maxByOrNull { it.updatedAtEpoch } }
+    }
+    // Test natijalari (onlayn yoki qo'lda kiritilgan) sana bo'yicha: katakchada ham ko'rinsin
+    val testLookup = remember(data.attempts, selectedMonth) {
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        data.attempts
+            .filter { it.submittedAtEpoch > 0L }
+            .map { Triple(it.studentId, fmt.format(java.util.Date(it.submittedAtEpoch * 1000L)), it.percentage) }
+            .filter { it.second.startsWith(selectedMonth) }
+            .groupBy { "${it.first}|${it.second}" }
+            .mapValues { (_, list) -> list.map { it.third }.average() }
     }
     // Faqat baho qo'yilmagan kunlari bor o'quvchilar (filtr yoqilganda)
     val visibleStudents = remember(filteredStudents, onlyUnfilled, monthDates, hwLookup) {
@@ -739,7 +750,7 @@ fun JournalScreen(
                                     monthDates.forEach { d ->
                                         val att = attLookup["${stu.id}|$d"]
                                         val hw = hwLookup["${stu.id}|$d"]
-                                        val style = resolveJournalCellVisual(att, hw)
+                                        val style = resolveJournalCellVisual(att, hw, testLookup["${stu.id}|$d"])
                                         val pulse = remember { Animatable(1f) }
                                         var shownScore by remember { mutableStateOf(style.scoreLabel) }
                                         LaunchedEffect(style.scoreLabel) {
@@ -974,7 +985,8 @@ private data class JournalCellVisual(
 @Composable
 private fun resolveJournalCellVisual(
     att: AttendanceRecord?,
-    hw: HomeworkRecord?
+    hw: HomeworkRecord?,
+    testPct: Double? = null
 ): JournalCellVisual {
     val attEnum = att?.statusEnum()
     val attBadge = when (attEnum) {
@@ -994,22 +1006,29 @@ private fun resolveJournalCellVisual(
 
     val score = hw?.readinessScore?.toInt()
     // Baho qo'yilmagan katak "+" bilan ko'rinadi, shunda bo'sh joylar darhol seziladi
-    val scoreLabel = score?.toString() ?: "+"
+    // Uy vazifasi bahosi bo'lmasa, o'sha kuni topshirilgan test foizi ko'rsatiladi (T belgisi bilan)
+    val testScore = if (score == null && testPct != null) testPct.roundToInt() else null
+    val shown = score ?: testScore
+    val scoreLabel = when {
+        score != null -> score.toString()
+        testScore != null -> "T$testScore"
+        else -> "+"
+    }
     val scoreColor = when {
-        score == null -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-        score >= 95 -> Color(0xFFB7791F)
-        score >= 85 -> SuccessGreen
-        score >= 70 -> PrimaryBlue
-        score >= 50 -> WarningAmber
+        shown == null -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+        shown >= 95 -> Color(0xFFB7791F)
+        shown >= 85 -> SuccessGreen
+        shown >= 70 -> PrimaryBlue
+        shown >= 50 -> WarningAmber
         else -> ErrorRed
     }
 
     val bgColor = when {
-        score != null && score >= 95 -> Color(0xFFFFE9A8)
-        score != null && score >= 85 -> SuccessContainer.copy(alpha = 0.55f)
-        score != null && score >= 70 -> PrimaryContainerBlue.copy(alpha = 0.55f)
-        score != null && score >= 50 -> WarningContainer.copy(alpha = 0.55f)
-        score != null -> ErrorContainer.copy(alpha = 0.55f)
+        shown != null && shown >= 95 -> Color(0xFFFFE9A8)
+        shown != null && shown >= 85 -> SuccessContainer.copy(alpha = 0.55f)
+        shown != null && shown >= 70 -> PrimaryContainerBlue.copy(alpha = 0.55f)
+        shown != null && shown >= 50 -> WarningContainer.copy(alpha = 0.55f)
+        shown != null -> ErrorContainer.copy(alpha = 0.55f)
         attEnum == AttendanceStatus.KELDI -> SuccessContainer.copy(alpha = 0.30f)
         attEnum == AttendanceStatus.KECHIKDI -> WarningContainer.copy(alpha = 0.30f)
         attEnum == AttendanceStatus.KELMADI -> ErrorContainer.copy(alpha = 0.32f)
