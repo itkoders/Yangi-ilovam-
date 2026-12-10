@@ -185,7 +185,16 @@ fun GradeTableDialog(
                     }
                     scope.launch {
                         runCatching { GradeTableRepository.saveColumn(centerId, target?.id, clean) }
-                            .onSuccess { creatingColumn = false; editingColumn = null; reloadTick++ }
+                            .onSuccess { newId ->
+                                // Yangi katakcha qo'shilsa, u darhol ochiladi
+                                if (target == null && newId.isNotBlank()) {
+                                    selectedColumnId = newId
+                                    drafts.clear()
+                                }
+                                creatingColumn = false
+                                editingColumn = null
+                                reloadTick++
+                            }
                             .onFailure { onMessage(it.message ?: "Saqlashda xatolik") }
                     }
                 }) { Text("Saqlash") }
