@@ -14,13 +14,16 @@ data class GradeTable(val columns: List<GradeColumn>, val scores: Map<String, Do
 }
 
 object GradeTableRepository {
-    private fun adminKeyOrThrow(): String =
-        PortalApi.adminKey?.takeIf { it.isNotBlank() }
-            ?: throw IOException("Sessiya tugagan. Kirish sahifasidan qayta kiring.")
-
     suspend fun fetch(centerId: String): GradeTable {
         val query = "/api/center/grade-table?centerId=" + URLEncoder.encode(centerId, "UTF-8")
-        val reply = PortalApi.getWithKey(query, "X-Access-Key", adminKeyOrThrow())
+        val key = PortalApi.adminKey?.takeIf { it.isNotBlank() }
+        val reply = if (key != null) {
+            PortalApi.getWithKey(query, "X-Access-Key", key)
+        } else {
+            val token = PortalApi.bearerToken?.takeIf { it.isNotBlank() }
+                ?: throw IOException("Sessiya tugagan. Kirish sahifasidan qayta kiring.")
+            PortalApi.getWithKey(query, "Authorization", "Bearer $token")
+        }
         val columns = reply.optJSONArray("columns").objects().map {
             GradeColumn(id = it.optString("id"), name = it.optString("name"), order = it.optInt("sort_order"))
         }
@@ -43,7 +46,7 @@ object GradeTableRepository {
 
     /** score null bo'lsa baho o'chiriladi. */
     suspend fun saveScore(centerId: String, columnId: String, studentId: String, score: Double?) {
-        PortalApi.postAdmin(
+        PortalApi.postAuthorized(
             "/api/center/grade-scores/save",
             JSONObject()
                 .put("centerId", centerId)
