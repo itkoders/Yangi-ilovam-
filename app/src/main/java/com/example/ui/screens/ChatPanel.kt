@@ -872,7 +872,7 @@ private fun TeacherAvatar(size: Dp) {
         contentAlignment = Alignment.Center
     ) {
         Image(
-            painter = painterResource(R.drawable.teacher_owl),
+            painter = painterResource(R.drawable.teacher_owl_avatar),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().clip(CircleShape)
@@ -1558,11 +1558,13 @@ private fun Avatar(text: String, size: Dp, iconRes: Int? = null) {
                 .clip(CircleShape)
                 .background(Color(0xFF1F2B38))
         ) {
+            // Qo'llab-quvvatlash ikonkasi kesilgan variantda ko'rsatiladi: doira to'liq to'ladi
+            val isSupport = iconRes == R.drawable.support_agent
             Image(
-                painter = painterResource(iconRes),
+                painter = painterResource(if (isSupport) R.drawable.support_agent_avatar else iconRes),
                 contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize().padding(4.dp)
+                contentScale = if (isSupport) ContentScale.Crop else ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding(if (isSupport) 0.dp else 4.dp)
             )
         }
         return
