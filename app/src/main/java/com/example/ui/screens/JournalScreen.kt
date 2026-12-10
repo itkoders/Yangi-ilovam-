@@ -169,6 +169,7 @@ fun JournalScreen(
     var activeDate by remember { mutableStateOf(MainViewModel.todayDate()) }
     var searchQuery by remember { mutableStateOf("") }
     var onlyUnfilled by remember { mutableStateOf(false) }
+    var journalView by remember { mutableStateOf(JournalTableView.UMUMIY) }
     var customAddedDates by remember { mutableStateOf(setOf<String>()) }
 
     var editingCell by remember { mutableStateOf<Pair<StudentRecord, String>?>(null) }
@@ -241,10 +242,18 @@ fun JournalScreen(
             .groupBy { "${it.first}|${it.second}" }
             .mapValues { (_, list) -> list.map { it.third }.average() }
     }
+    // Tanlangan jadval turiga qarab katakdagi ball manbai: Test jadvali uchun test foizi, qolganlari uchun vazifa bahosi
+    val scoreOf: (String, String) -> Double? = remember(journalView, hwLookup, testLookup) {
+        { studentId: String, date: String ->
+            if (journalView == JournalTableView.TEST) testLookup["$studentId|$date"]
+            else hwLookup["$studentId|$date"]?.readinessScore?.toDouble()
+        }
+    }
+    val scoreUnit = if (journalView == JournalTableView.TEST) "%" else "b"
     // Faqat baho qo'yilmagan kunlari bor o'quvchilar (filtr yoqilganda)
-    val visibleStudents = remember(filteredStudents, onlyUnfilled, monthDates, hwLookup) {
+    val visibleStudents = remember(filteredStudents, onlyUnfilled, monthDates, scoreOf) {
         if (!onlyUnfilled) filteredStudents
-        else filteredStudents.filter { st -> monthDates.any { d -> hwLookup["${st.id}|$d"] == null } }
+        else filteredStudents.filter { st -> monthDates.any { d -> scoreOf(st.id, d) == null } }
     }
 
     val hScroll = rememberScrollState()
@@ -510,6 +519,23 @@ fun JournalScreen(
 
                 Spacer(Modifier.height(10.dp))
 
+                // Jadval turi: Umumiy (hammasi birga), Vazifa yoki Test alohida jadval
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    JournalTableView.entries.forEach { view ->
+                        FilterChip(
+                            selected = journalView == view,
+                            onClick = { journalView = view },
+                            label = { Text(view.label) },
+                            modifier = Modifier.testTag("journal_view_${view.name.lowercase()}")
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
                 // Quick Batch & Export Actions
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -701,9 +727,7 @@ fun JournalScreen(
                                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
                             }
                             val stuAnalytics = analyticsById[stu.id]
-                            val monthScores = monthDates.mapNotNull { d ->
-                                hwLookup["${stu.id}|$d"]?.readinessScore
-                            }
+                            val monthScores = monthDates.mapNotNull { d -> scoreOf(stu.id, d) }
                             val stuMonthAvg = if (monthScores.isNotEmpty()) {
                                 String.format(Locale.US, "%.0f", monthScores.average())
                             } else "—"
@@ -750,7 +774,11 @@ fun JournalScreen(
                                     monthDates.forEach { d ->
                                         val att = attLookup["${stu.id}|$d"]
                                         val hw = hwLookup["${stu.id}|$d"]
-                                        val style = resolveJournalCellVisual(att, hw, testLookup["${stu.id}|$d"])
+                                        val style = when (journalView) {
+                                            JournalTableView.UMUMIY -> resolveJournalCellVisual(att, hw, testLookup["${stu.id}|$d"])
+                                            JournalTableView.VAZIFA -> resolveJournalCellVisual(null, hw, null, showAttendance = false)
+                                            JournalTableView.TEST -> resolveJournalCellVisual(null, null, testLookup["${stu.id}|$d"], showAttendance = false)
+                                        }
                                         val pulse = remember { Animatable(1f) }
                                         var shownScore by remember { mutableStateOf(style.scoreLabel) }
                                         LaunchedEffect(style.scoreLabel) {
@@ -832,7 +860,7 @@ fun JournalScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         StatusPill(
-                                            text = if (stuMonthAvg == "—") "—" else "$stuMonthAvg b",
+                                            text = if (stuMonthAvg == "—") "—" else "$stuMonthAvg $scoreUnit",
                                             containerColor = PrimaryContainerBlue,
                                             contentColor = PrimaryBlue
                                         )
@@ -871,14 +899,12 @@ fun JournalScreen(
                             )
                             Row(modifier = Modifier.horizontalScroll(hScroll)) {
                                 monthDates.forEach { d ->
-                                    val dayScores = filteredStudents.mapNotNull { st ->
-                                        hwLookup["${st.id}|$d"]?.readinessScore
-                                    }
+                                    val dayScores = filteredStudents.mapNotNull { st -> scoreOf(st.id, d) }
                                     val presentToday = filteredStudents.count { st ->
                                         val s = attLookup["${st.id}|$d"]?.statusEnum()
                                         s == AttendanceStatus.KELDI || s == AttendanceStatus.KECHIKDI
                                     }
-                                    val avgTxt = if (dayScores.isNotEmpty()) "${dayScores.average().toInt()}b" else "—"
+                                    val avgTxt = if (dayScores.isNotEmpty()) "${dayScores.average().toInt()}$scoreUnit" else "—"
                                     Box(
                                         modifier = Modifier
                                             .width(DATE_COL_WIDTH)
@@ -984,6 +1010,12 @@ fun JournalScreen(
     }
 }
 
+private enum class JournalTableView(val label: String) {
+    UMUMIY("Umumiy"),
+    VAZIFA("Vazifa jadvali"),
+    TEST("Test jadvali")
+}
+
 private data class JournalCellVisual(
     val attBadge: String,
     val attColor: Color,
@@ -998,10 +1030,11 @@ private data class JournalCellVisual(
 private fun resolveJournalCellVisual(
     att: AttendanceRecord?,
     hw: HomeworkRecord?,
-    testPct: Double? = null
+    testPct: Double? = null,
+    showAttendance: Boolean = true
 ): JournalCellVisual {
     val attEnum = att?.statusEnum()
-    val attBadge = when (attEnum) {
+    val attBadge = if (!showAttendance) "" else when (attEnum) {
         AttendanceStatus.KELDI -> "K"
         AttendanceStatus.KECHIKDI -> "Kch"
         AttendanceStatus.KELMADI -> "Y"
