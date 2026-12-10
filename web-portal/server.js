@@ -2290,6 +2290,83 @@ app.post('/api/center/parent-snapshot/save-admin', async (req, res) => {
 });
 
 // --- OTA-ONA O'QISH (faqat o'z farzandi; kalit sarlavhada) ---
+// --- SERVERDA REYTING (ilova hisoblash qoidasi bilan bir xil) ---
+// Umumiy reyting = qo'yilgan bo'limlar bo'yicha og'irlikli o'rtacha:
+// test (o'rtacha foiz), davomat (KELDI 1, KECHIKDI 0.75, SABABLI 0.85), vazifa (50% bajarilish + 50% tayyorlik),
+// ball jadvali katakchalari (25%). Bo'lim baho qo'yilmagan bo'lsa og'irligi qolganlarga taqsimlanadi.
+const ATTENDANCE_CREDIT = { KELDI: 1, KECHIKDI: 0.75, SABABLI: 0.85, KELMADI: 0 };
+const HOMEWORK_CREDIT = { BAJARILDI: 1, QISMAN: 0.5, BAJARILMADI: 0 };
+
+async function computeCenterRatings(centerId) {
+  const [centerRes, studentsRes, testsRes, attRes, hwRes, gradesRes] = await Promise.all([
+    pool.query('SELECT test_weight, attendance_weight, homework_weight FROM centers WHERE id = $1 LIMIT 1', [centerId]),
+    pool.query('SELECT id, full_name, group_id FROM students WHERE center_id = $1', [centerId]),
+    pool.query('SELECT student_id, AVG(percentage) AS avg_pct FROM test_attempts WHERE center_id = $1 GROUP BY student_id', [centerId]),
+    pool.query('SELECT student_id, status, COUNT(*) AS n FROM attendance_records WHERE center_id = $1 GROUP BY student_id, status', [centerId]),
+    pool.query(
+      'SELECT student_id, completion_status, readiness_score FROM homework_records WHERE center_id = $1', [centerId]
+    ),
+    pool.query('SELECT student_id, AVG(score) AS avg_score FROM grade_scores WHERE center_id = $1 GROUP BY student_id', [centerId]).catch(() => ({ rows: [] })),
+  ]);
+  const center = centerRes.rows[0] || {};
+  const wTest = Number(center.test_weight ?? 50) / 100;
+  const wAtt = Number(center.attendance_weight ?? 25) / 100;
+  const wHw = Number(center.homework_weight ?? 25) / 100;
+  const wGrade = 0.25;
+
+  const testAvg = new Map(testsRes.rows.map((r) => [r.student_id, Number(r.avg_pct)]));
+  const gradeAvg = new Map(gradesRes.rows.map((r) => [r.student_id, Number(r.avg_score)]));
+  const attByStudent = new Map();
+  for (const r of attRes.rows) {
+    const e = attByStudent.get(r.student_id) || { total: 0, weighted: 0 };
+    const n = Number(r.n);
+    e.total += n;
+    e.weighted += n * (ATTENDANCE_CREDIT[r.status] ?? 1);
+    attByStudent.set(r.student_id, e);
+  }
+  const hwByStudent = new Map();
+  for (const r of hwRes.rows) {
+    const e = hwByStudent.get(r.student_id) || { n: 0, pts: 0, ready: 0 };
+    e.n += 1;
+    e.pts += HOMEWORK_CREDIT[r.completion_status] ?? 1;
+    e.ready += Number(r.readiness_score);
+    hwByStudent.set(r.student_id, e);
+  }
+
+  return studentsRes.rows.map((st) => {
+    const parts = [];
+    if (testAvg.has(st.id)) parts.push([testAvg.get(st.id), wTest]);
+    const att = attByStudent.get(st.id);
+    if (att && att.total > 0) parts.push([(att.weighted / att.total) * 100, wAtt]);
+    const hw = hwByStudent.get(st.id);
+    if (hw && hw.n > 0) parts.push([((hw.pts / hw.n) * 100 * 0.5) + ((hw.ready / hw.n) * 0.5), wHw]);
+    if (gradeAvg.has(st.id)) parts.push([gradeAvg.get(st.id), wGrade]);
+    const weightSum = parts.reduce((a, [, w]) => a + w, 0);
+    const score = weightSum > 0 ? parts.reduce((a, [v, w]) => a + v * w, 0) / weightSum : 0;
+    return { id: st.id, name: st.full_name || '', groupId: st.group_id || '', score };
+  });
+}
+
+// Ota-ona uchun: farzandining guruh va markazdagi o'rni hozirgi ma'lumotdan
+function rankingForStudent(ratings, studentId, groupId) {
+  const rank = (list) => {
+    const sorted = [...list].sort((a, b) => b.score - a.score);
+    const idx = sorted.findIndex((x) => x.id === studentId);
+    return {
+      rank: idx < 0 ? 0 : idx + 1,
+      size: sorted.length,
+      top: sorted.slice(0, 3).map((x, i) => ({
+        place: i + 1,
+        score: Number(x.score.toFixed(1)),
+        isMe: x.id === studentId,
+        label: x.name,
+      })),
+    };
+  };
+  const group = rank(ratings.filter((r) => r.groupId === groupId));
+  return { group };
+}
+
 async function studentByPortalKey(portalKey) {
   if (!/^[a-f0-9]{64}$/.test(portalKey)) return null;
   const st = (await pool.query('SELECT * FROM students WHERE portal_key = $1 LIMIT 1', [portalKey])).rows[0];
@@ -2314,6 +2391,20 @@ app.get('/api/parent/snapshot-key', async (req, res) => {
     const found = await studentByPortalKey(portalKey);
     if (!found) return res.status(401).json({ error: "Login yoki kirish kodi noto'g'ri." });
     const snap = (await pool.query('SELECT * FROM parent_portals WHERE portal_key = $1 LIMIT 1', [portalKey])).rows[0] || null;
+    if (snap) {
+      // Reyting har so'rovda joriy ma'lumotdan hisoblanadi (admin ilovasi ochilishini kutmaydi)
+      try {
+        const ratings = await computeCenterRatings(found.student.center_id);
+        const { group } = rankingForStudent(ratings, found.student.id, found.student.group_id || '');
+        const me = ratings.find((r) => r.id === found.student.id);
+        if (me) snap.overall_rating_score = Number(me.score.toFixed(1));
+        snap.group_rank = group.rank;
+        snap.group_size = group.size;
+        snap.group_top_json = JSON.stringify(group.top);
+      } catch (e) {
+        console.warn('[rating] hisoblashda xato:', e.message);
+      }
+    }
     res.json({ row: snap });
   } catch (err) {
     res.status(500).json({ error: err.message });
