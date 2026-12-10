@@ -120,13 +120,11 @@ class CenterRepository(
             }
         }
         return flow {
-            // Ilova yangilangandan keyin sessiya kaliti hali tiklanmagan bo'lishi mumkin:
-            // ilk so'rov shu vaqtda ketmasligi uchun kalit paydo bo'lguncha qisqa kutiladi.
-            var keyWaits = 0
             while (true) {
                 try {
-                    if (PortalApi.adminKey.isNullOrBlank() && PortalApi.bearerToken.isNullOrBlank() && keyWaits < 30) {
-                        keyWaits++
+                    // Kalit yo'q bo'lsa (kirish sahifasi, sessiya tiklanmoqda) so'rov yuborilmaydi va
+                    // flow xato bilan tugamaydi: kalit paydo bo'lishi bilan yuklash davom etadi.
+                    if (PortalApi.adminKey.isNullOrBlank() && PortalApi.bearerToken.isNullOrBlank()) {
                         kotlinx.coroutines.delay(500L)
                         continue
                     }
