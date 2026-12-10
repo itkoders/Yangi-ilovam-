@@ -67,6 +67,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -185,6 +186,7 @@ fun AdminPanelScreen(
     var newAdminCode by remember { mutableStateOf("") }
     var showAdminCode by remember { mutableStateOf(false) }
     var showGradeTable by remember { mutableStateOf(false) }
+    val pushScope = androidx.compose.runtime.rememberCoroutineScope()
 
     var centerName by remember(data.center.name) { mutableStateOf(data.center.name) }
     var testW by remember(data.center.testWeight) { mutableStateOf(data.center.testWeight.toString()) }
@@ -830,6 +832,22 @@ fun AdminPanelScreen(
                                 text = "Ball jadvali (katakchalar)",
                                 icon = Icons.Default.Sync,
                                 onClick = { showGradeTable = true }
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            ModernSecondaryButton(
+                                text = "Bildirishnomani sinash",
+                                icon = Icons.Default.Sync,
+                                onClick = {
+                                    pushScope.launch {
+                                        runCatching {
+                                            com.example.data.remote.PortalApi.postAdmin(
+                                                "/api/center/push-test",
+                                                org.json.JSONObject().put("centerId", data.center.id)
+                                            )
+                                        }.onSuccess { onShowMessage(it.optString("message", "Yuborildi")) }
+                                            .onFailure { onShowMessage(it.message ?: "Sinov xabarini yuborib bo'lmadi") }
+                                    }
+                                }
                             )
                             if (showGradeTable) {
                                 GradeTableDialog(

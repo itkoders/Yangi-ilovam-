@@ -2766,12 +2766,13 @@ async function fcmAccessToken(sa) {
 async function sendPushToTokens(rows, { title, body, data = {} }) {
   const sa = loadFcmServiceAccount();
   if (!sa) console.warn('[push] FIREBASE_SERVICE_ACCOUNT_JSON yaroqsiz yoki yo\'q — bildirishnoma yuborilmadi');
-  if (!sa || !rows.length) return { sent: 0, skipped: !sa };
+  if (!sa || !rows.length) return { sent: 0, total: rows.length, errors: sa ? [] : ['FIREBASE_SERVICE_ACCOUNT_JSON yaroqsiz'] };
   const accessToken = await fcmAccessToken(sa);
   const url = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
   // FCM data qiymatlari faqat satr bo'lishi shart.
   const dataStrings = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v ?? '')]));
   let sent = 0;
+  const errors = [];
   await Promise.all(rows.map(async ({ token }) => {
     const res = await fetch(url, {
       method: 'POST',
@@ -2789,11 +2790,12 @@ async function sendPushToTokens(rows, { title, body, data = {} }) {
     else {
       const detail = (await res.text().catch(() => '')).slice(0, 300);
       console.warn(`[push] yuborilmadi status=${res.status} ${detail}`);
+      errors.push(`status=${res.status}`);
       if (res.status === 404) await pool.query('DELETE FROM push_tokens WHERE token = $1', [token]).catch(() => {});
     }
   }));
   console.log(`[push] yuborildi=${sent}/${rows.length}`);
-  return { sent };
+  return { sent, total: rows.length, errors: errors.slice(0, 5) };
 }
 
 // Markazdagi (ixtiyoriy: bitta kind) qurilmalarga bildirishnoma yuboradi.
@@ -2803,6 +2805,28 @@ async function sendPushToCenter(centerId, { title, body, kind = '' }) {
   )).rows;
   return sendPushToTokens(rows, { title, body, data: { kind } });
 }
+
+// Admin: bildirishnoma zanjirini sinash (markaz qurilmalariga test xabari va natija)
+app.post('/api/center/push-test', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const centerId = String(req.body?.centerId || '').trim();
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const result = await sendPushToCenter(centerId, {
+      title: 'Test bildirishnoma',
+      body: "Bu sinov xabari. Ko'rinsa, bildirishnomalar ishlayapti.",
+      kind: ''
+    });
+    if (result.total === 0) {
+      return res.json({ ...result, message: "Markazda ro'yxatdan o'tgan qurilma yo'q. Ilovani ochib kiring." });
+    }
+    res.json({ ...result, message: `${result.sent} ta qurilmaga yuborildi (jami ${result.total}).` });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 // Talaba ota-onalari qurilmalariga bildirishnoma (javobni kutmaydi; xatolar logga yoziladi).
 function pushToStudentParents(centerId, studentIds, title, body, kind) {
