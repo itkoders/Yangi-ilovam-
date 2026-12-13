@@ -156,6 +156,11 @@ fun ExportPeriodDialog(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Fayl Downloads/Talim Nazorati papkasiga saqlanadi.",
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         },
         confirmButton = {

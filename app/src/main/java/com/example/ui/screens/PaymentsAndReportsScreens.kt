@@ -73,7 +73,7 @@ import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
 import com.example.ui.components.ToolbarButtonTone
 import com.example.ui.components.formatSoum
-import com.example.ui.components.shareFileWithProvider
+import com.example.ui.components.saveOrShareExport
 import com.example.ui.components.sharePlainTextSafely
 import com.example.ui.theme.ErrorContainer
 import com.example.ui.theme.ErrorRed
@@ -553,7 +553,7 @@ fun ReportsScreen(
                                 val res = onExportStudent(studentId, false, reportPeriod?.from, reportPeriod?.to)
                                 exportingTag = null
                                 res.onSuccess { file ->
-                                    if (!shareFileWithProvider(context, file, "application/pdf")) {
+                                    if (!saveOrShareExport(context, file, "application/pdf", onShowMessage)) {
                                         onShowMessage("PDF yaratildi (${file.name}), ulashish ilovasi topilmadi.")
                                     }
                                 }.onFailure { err -> onShowMessage(err.localizedMessage ?: "PDF yaratishda xatolik.") }
@@ -575,7 +575,7 @@ fun ReportsScreen(
                                 exportingTag = null
                                 res.onSuccess { file ->
                                     val mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                                    if (!shareFileWithProvider(context, file, mime)) {
+                                    if (!saveOrShareExport(context, file, mime, onShowMessage)) {
                                         onShowMessage("Excel yaratildi (${file.name}), ulashish ilovasi topilmadi.")
                                     }
                                 }.onFailure { err -> onShowMessage(err.localizedMessage ?: "Excel yaratishda xatolik.") }
@@ -610,7 +610,7 @@ fun ReportsScreen(
                                 val res = onExportFile(kind, false, reportPeriod?.from, reportPeriod?.to)
                                 exportingTag = null
                                 res.onSuccess { file ->
-                                    val shared = shareFileWithProvider(context, file, "application/pdf")
+                                    val shared = saveOrShareExport(context, file, "application/pdf", onShowMessage)
                                     if (!shared) {
                                         onShowMessage("PDF fayl yaratildi (${file.name}), ulashish ilovasi topilmadi.")
                                     }
@@ -636,10 +636,11 @@ fun ReportsScreen(
                                 val res = onExportFile(kind, true, reportPeriod?.from, reportPeriod?.to)
                                 exportingTag = null
                                 res.onSuccess { file ->
-                                    val shared = shareFileWithProvider(
+                                    val shared = saveOrShareExport(
                                         context,
                                         file,
-                                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                        onShowMessage
                                     )
                                     if (!shared) {
                                         onShowMessage("Excel fayl yaratildi (${file.name}), ulashish ilovasi topilmadi.")

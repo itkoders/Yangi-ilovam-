@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableView
 import androidx.compose.material3.AlertDialog
 import com.example.ui.components.ExportPeriodDialog
+import com.example.ui.components.saveOrShareExport
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -975,7 +976,7 @@ fun JournalScreen(
                         } else {
                             "application/pdf"
                         }
-                        val ok = shareFileWithProvider(context, file, mime)
+                        val ok = saveOrShareExport(context, file, mime, onShowMessage)
                         if (!ok) onShowMessage("Fayl yaratildi (${file.name}), ulashish ilovasi topilmadi.")
                     }.onFailure { err ->
                         onShowMessage(err.localizedMessage ?: "Eksportda xatolik.")
