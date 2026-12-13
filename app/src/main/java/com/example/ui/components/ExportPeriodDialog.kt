@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.ui.viewmodel.MainViewModel
 import java.text.SimpleDateFormat
@@ -62,7 +63,9 @@ fun exportPeriodLabel(period: ExportPeriod?): String =
 fun ExportPeriodDialog(
     title: String,
     onDismiss: () -> Unit,
-    onConfirm: (ExportPeriod) -> Unit
+    onConfirm: (ExportPeriod) -> Unit,
+    confirmLabel: String = "Yuklab olish",
+    showSaveNote: Boolean = true
 ) {
     val today = MainViewModel.todayDate()
     val thisMonth = MainViewModel.currentMonthKey()
@@ -156,21 +159,24 @@ fun ExportPeriodDialog(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Fayl Downloads/Talim Nazorati papkasiga saqlanadi.",
-                    style = MaterialTheme.typography.bodySmall
-                )
+                if (showSaveNote) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Fayl Downloads/Talim Nazorati papkasiga saqlanadi.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(
                 enabled = canConfirm,
+                modifier = Modifier.testTag("export_period_confirm"),
                 onClick = {
                     if (preset == "ALL") onConfirm(ExportPeriod(null, null))
                     else onConfirm(ExportPeriod(fromText, toText))
                 }
-            ) { Text("Yuklab olish") }
+            ) { Text(confirmLabel) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Bekor qilish") }
