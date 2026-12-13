@@ -463,7 +463,10 @@ fun ReportsScreen(
             onConfirm = { period ->
                 reportPeriod = if (period.from == null) null else period
                 showPeriodDialog = false
-            }
+                onShowMessage("Davr tanlandi. Endi PDF yoki Excel tugmasini bosing.")
+            },
+            confirmLabel = "Tanlash",
+            showSaveNote = false
         )
     }
 
