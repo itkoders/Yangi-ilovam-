@@ -440,6 +440,10 @@ const SCHEMA_STATEMENTS = [
     updated_at_epoch BIGINT NOT NULL DEFAULT 0
   )`,
   `CREATE INDEX IF NOT EXISTS push_tokens_center_idx ON push_tokens (center_id)`,
+  `CREATE TABLE IF NOT EXISTS push_reminder_log (
+    key TEXT PRIMARY KEY,
+    sent_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
   `UPDATE tariff_plans SET max_students = 20 WHERE is_free = true AND max_students = 30`,
   `UPDATE centers SET max_students = 20 WHERE plan_id IN (SELECT id FROM tariff_plans WHERE is_free = true) AND max_students = 30`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS keep_forever BOOLEAN NOT NULL DEFAULT FALSE`,
@@ -1594,6 +1598,12 @@ app.post('/api/center/payments/record-admin', async (req, res) => {
         String(b.paymentDate || '').slice(0, 32), String(b.paymentType || 'CASH').slice(0, 32),
         String(b.note || '').trim().slice(0, 300), nowEpoch()]
     );
+    // Ota-onaga darhol: to'lov qabul qilindi
+    const paidSum = Math.max(0, Number(b.paidAmount || 0));
+    if (studentId && paidSum > 0) {
+      pushToStudentParents(centerId, [studentId], "To'lov qabul qilindi",
+        `${String(b.studentName || '').slice(0, 120)}: ${paidSum.toLocaleString('en-US')} so'm qabul qilindi.`, 'payment');
+    }
     res.json({ ok: true, id });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -2089,6 +2099,8 @@ app.post('/api/center/journal/test-score', async (req, res) => {
       [id, centerId, center.owner_uid || '', uid, members, `manual_${date}`, title,
         studentId, student.group_id || '', pct, submitted, now]
     );
+    // Ota-onaga darhol: test natijasi
+    pushToStudentParents(centerId, [studentId], 'Test natijasi', `${title}: ${Number(pct).toFixed(1)}%`, 'score');
     res.json({ ok: true, id });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -4836,6 +4848,88 @@ app.get('*', (_req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
+
+// ---------- Kunlik eslatmalar (18:00) va admin xulosasi (21:00), Toshkent vaqti ----------
+const PUSH_TZ = 'Asia/Tashkent';
+function tashkentNow(date = new Date()) {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', { timeZone: PUSH_TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false })
+      .formatToParts(date).map((x) => [x.type, x.value])
+  );
+  return { day: `${p.year}-${p.month}-${p.day}`, monthKey: `${p.year}-${p.month}`, hour: Number(p.hour) % 24, dayOfMonth: Number(p.day) };
+}
+
+// Bir marta yuborilganini eslab qoladi (server qayta ishga tushsa ham takror yubormaslik uchun).
+async function claimPushLog(key) {
+  const r = await pool.query(
+    'INSERT INTO push_reminder_log (key, sent_at_epoch) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING RETURNING key',
+    [key, Date.now()]
+  );
+  return r.rowCount > 0;
+}
+
+async function sendAbsenceAndDebtReminders(centerId, now) {
+  const absent = (await pool.query(
+    `SELECT a.student_id, s.full_name FROM attendance_records a
+       JOIN students s ON s.id = a.student_id AND s.center_id = a.center_id
+      WHERE a.center_id = $1 AND a.date = $2 AND a.status = 'KELMADI'`,
+    [centerId, now.day]
+  )).rows;
+  for (const row of absent) {
+    if (!(await claimPushLog(`absent|${centerId}|${now.day}|${row.student_id}`))) continue;
+    pushToStudentParents(centerId, [row.student_id], 'Darsga kelmadi',
+      `${row.full_name} bugun darsga kelmadi.`, 'absent');
+  }
+  // Qarzdorlik: joriy oyning oxirgi to'lov yozuvi bo'yicha. Eslatma haftada bir marta.
+  const weekBucket = Math.floor((now.dayOfMonth - 1) / 7);
+  const debtors = (await pool.query(
+    `SELECT DISTINCT ON (student_id) student_id, student_name, debt_amount FROM payment_records
+      WHERE center_id = $1 AND month_key = $2 ORDER BY student_id, created_at_epoch DESC`,
+    [centerId, now.monthKey]
+  )).rows.filter((r) => Number(r.debt_amount) > 0);
+  for (const d of debtors) {
+    if (!(await claimPushLog(`debt|${centerId}|${now.monthKey}|${d.student_id}|${weekBucket}`))) continue;
+    pushToStudentParents(centerId, [d.student_id], "To'lov eslatmasi",
+      `${d.student_name}: ${Number(d.debt_amount).toLocaleString('en-US')} so'm qarz bor. Iltimos, to'lovni amalga oshiring.`, 'payment');
+  }
+}
+
+async function sendDailyAdminSummary(centerId, now) {
+  if (!(await claimPushLog(`summary|${centerId}|${now.day}`))) return;
+  const att = (await pool.query(
+    'SELECT status, COUNT(*)::int AS n FROM attendance_records WHERE center_id = $1 AND date = $2 GROUP BY status',
+    [centerId, now.day]
+  )).rows;
+  const count = (st) => att.find((r) => r.status === st)?.n || 0;
+  const present = count('KELDI') + count('KECHIKDI');
+  const absent = count('KELMADI');
+  const pays = (await pool.query(
+    'SELECT COALESCE(SUM(paid_amount), 0) AS total, COUNT(*)::int AS n FROM payment_records WHERE center_id = $1 AND payment_date = $2',
+    [centerId, now.day]
+  )).rows[0];
+  await sendPushToCenter(centerId, {
+    title: 'Kunlik xulosa',
+    body: `Davomat: ${present} ta keldi, ${absent} ta kelmadi. To'lovlar: ${Number(pays.total).toLocaleString('en-US')} so'm (${pays.n} ta).`,
+    kind: 'ADMIN',
+  });
+}
+
+async function runDailyPushJobs() {
+  if (!pool || !loadFcmServiceAccount()) return;
+  await ensureSchema();
+  const now = tashkentNow();
+  if (now.hour !== 18 && now.hour !== 21) return;
+  const centers = (await pool.query('SELECT DISTINCT center_id FROM push_tokens')).rows.map((r) => r.center_id);
+  for (const centerId of centers) {
+    try {
+      if (now.hour === 18) await sendAbsenceAndDebtReminders(centerId, now);
+      else await sendDailyAdminSummary(centerId, now);
+    } catch (e) {
+      console.error('[push] kunlik ish xatosi:', centerId, e.message);
+    }
+  }
+}
+
 app.listen(PORT, () => {
   console.log(`Ta'lim Nazorati Render Web Portal listening on port ${PORT}`);
   ensureSchema().catch((e) => console.error('Sxema yuklanmadi:', e.message));
@@ -4847,4 +4941,7 @@ app.listen(PORT, () => {
   setInterval(() => {
     sweepInactiveFreeCenters().catch((e) => console.error('Bepul markazlarni tozalashda xato:', e.message));
   }, 60 * 60 * 1000);
+  setInterval(() => {
+    runDailyPushJobs().catch((e) => console.error('[push] kunlik ish:', e.message));
+  }, 10 * 60 * 1000);
 });
