@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableView
 import androidx.compose.material3.AlertDialog
+import com.example.ui.components.ExportPeriodDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -137,7 +138,7 @@ fun JournalScreen(
     onMarkGroupAllPresent: (List<StudentRecord>, String) -> Unit,
     onBatchGradeGroup: (List<StudentRecord>, String, String, Int, String) -> Unit,
     onSaveManualTestScore: (StudentRecord, String, String, Int) -> Unit = { _, _, _, _ -> },
-    onExportJournal: suspend (asExcel: Boolean, groupName: String, monthKey: String, students: List<StudentRecord>) -> Result<File>,
+    onExportJournal: suspend (asExcel: Boolean, groupName: String, monthKey: String, students: List<StudentRecord>, fromDate: String?, toDate: String?) -> Result<File>,
     onOpenStudentDetail: (String) -> Unit,
     onShowMessage: (String) -> Unit,
     journalLock: JournalLockUi = JournalLockUi(),
@@ -174,6 +175,8 @@ fun JournalScreen(
 
     var editingCell by remember { mutableStateOf<Pair<StudentRecord, String>?>(null) }
     var showDatePickerDialog by remember { mutableStateOf(false) }
+    // Eksport so'rovi: true = Excel, false = PDF, null = dialog yopiq
+    var exportAsExcel by remember { mutableStateOf<Boolean?>(null) }
     var showBatchGradeDialog by remember { mutableStateOf(false) }
     var exportingType by remember { mutableStateOf<String?>(null) }
 
@@ -567,23 +570,7 @@ fun JournalScreen(
                         tone = ToolbarButtonTone.OUTLINED,
                         enabled = filteredStudents.isNotEmpty() && exportingType == null,
                         isLoading = exportingType == "xlsx",
-                        onClick = {
-                            exportingType = "xlsx"
-                            scope.launch {
-                                val res = onExportJournal(true, selectedGroupName, selectedMonth, filteredStudents)
-                                exportingType = null
-                                res.onSuccess { file ->
-                                    val ok = shareFileWithProvider(
-                                        context,
-                                        file,
-                                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                                    )
-                                    if (!ok) onShowMessage("Excel yaratildi (${file.name}), ulashish ilovasi topilmadi.")
-                                }.onFailure { err ->
-                                    onShowMessage(err.localizedMessage ?: "Excel yaratishda xatolik.")
-                                }
-                            }
-                        },
+                        onClick = { exportAsExcel = true },
                         modifier = Modifier.testTag("journal_export_xlsx")
                     )
                     ModernToolbarButton(
@@ -592,19 +579,7 @@ fun JournalScreen(
                         tone = ToolbarButtonTone.OUTLINED,
                         enabled = filteredStudents.isNotEmpty() && exportingType == null,
                         isLoading = exportingType == "pdf",
-                        onClick = {
-                            exportingType = "pdf"
-                            scope.launch {
-                                val res = onExportJournal(false, selectedGroupName, selectedMonth, filteredStudents)
-                                exportingType = null
-                                res.onSuccess { file ->
-                                    val ok = shareFileWithProvider(context, file, "application/pdf")
-                                    if (!ok) onShowMessage("PDF yaratildi (${file.name}), ulashish ilovasi topilmadi.")
-                                }.onFailure { err ->
-                                    onShowMessage(err.localizedMessage ?: "PDF yaratishda xatolik.")
-                                }
-                            }
-                        },
+                        onClick = { exportAsExcel = false },
                         modifier = Modifier.testTag("journal_export_pdf")
                     )
                 }
@@ -982,6 +957,34 @@ fun JournalScreen(
     }
 
     // Add / Pick Day of Month Dialog
+    exportAsExcel?.let { wantExcel ->
+        ExportPeriodDialog(
+            title = if (wantExcel) "Excel uchun davrni tanlang" else "PDF uchun davrni tanlang",
+            onDismiss = { exportAsExcel = null },
+            onConfirm = { period ->
+                exportAsExcel = null
+                exportingType = if (wantExcel) "xlsx" else "pdf"
+                scope.launch {
+                    val res = onExportJournal(
+                        wantExcel, selectedGroupName, selectedMonth, filteredStudents, period.from, period.to
+                    )
+                    exportingType = null
+                    res.onSuccess { file ->
+                        val mime = if (wantExcel) {
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                        } else {
+                            "application/pdf"
+                        }
+                        val ok = shareFileWithProvider(context, file, mime)
+                        if (!ok) onShowMessage("Fayl yaratildi (${file.name}), ulashish ilovasi topilmadi.")
+                    }.onFailure { err ->
+                        onShowMessage(err.localizedMessage ?: "Eksportda xatolik.")
+                    }
+                }
+            }
+        )
+    }
+
     if (showDatePickerDialog) {
         JournalDayPickerDialog(
             monthKey = selectedMonth,

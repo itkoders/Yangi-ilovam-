@@ -23,11 +23,15 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TableView
 import androidx.compose.material3.AlertDialog
+import com.example.ui.components.ExportPeriod
+import com.example.ui.components.ExportPeriodDialog
+import com.example.ui.components.exportPeriodLabel
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -435,12 +439,25 @@ private fun RecordPaymentDialog(
 @Composable
 fun ReportsScreen(
     data: SessionData,
-    onExportFile: suspend (ReportKind, Boolean) -> Result<File>,
+    onExportFile: suspend (ReportKind, Boolean, String?, String?) -> Result<File>,
     onShowMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var exportingTag by remember { mutableStateOf<String?>(null) }
+    // Hisobot davri: null = markaz ochilganidan bugungacha (hammasi)
+    var reportPeriod by remember { mutableStateOf<ExportPeriod?>(null) }
+    var showPeriodDialog by remember { mutableStateOf(false) }
+    if (showPeriodDialog) {
+        ExportPeriodDialog(
+            title = "Hisobot davrini tanlang",
+            onDismiss = { showPeriodDialog = false },
+            onConfirm = { period ->
+                reportPeriod = if (period.from == null) null else period
+                showPeriodDialog = false
+            }
+        )
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -455,6 +472,27 @@ fun ReportsScreen(
                     text = "Har bir hisobotni haqiqiy Excel (.xlsx) yoki PDF formatida yaratib, ulashishingiz mumkin.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        item {
+            CleanCard(modifier = Modifier.fillMaxWidth()) {
+                Text("Eksport davri", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = exportPeriodLabel(reportPeriod),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                ModernToolbarButton(
+                    text = "Davrni o'zgartirish",
+                    icon = Icons.Default.DateRange,
+                    tone = ToolbarButtonTone.OUTLINED,
+                    enabled = exportingTag == null,
+                    onClick = { showPeriodDialog = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("report_period_button")
                 )
             }
         }
@@ -479,7 +517,7 @@ fun ReportsScreen(
                         onClick = {
                             exportingTag = pdfKey
                             scope.launch {
-                                val res = onExportFile(kind, false)
+                                val res = onExportFile(kind, false, reportPeriod?.from, reportPeriod?.to)
                                 exportingTag = null
                                 res.onSuccess { file ->
                                     val shared = shareFileWithProvider(context, file, "application/pdf")
@@ -505,7 +543,7 @@ fun ReportsScreen(
                         onClick = {
                             exportingTag = xlsxKey
                             scope.launch {
-                                val res = onExportFile(kind, true)
+                                val res = onExportFile(kind, true, reportPeriod?.from, reportPeriod?.to)
                                 exportingTag = null
                                 res.onSuccess { file ->
                                     val shared = shareFileWithProvider(

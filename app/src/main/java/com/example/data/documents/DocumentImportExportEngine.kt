@@ -389,7 +389,9 @@ object DocumentImportExportEngine {
         val subtitle: String,
         val headers: List<String>,
         val rows: List<List<String>>,
-        val footerSummary: String
+        val footerSummary: String,
+        /** Sahifa bo'linganda har bo'lakda takrorlanadigan chap ustunlar soni (#, ism, guruh). */
+        val frozenColumns: Int = 0
     )
 
     fun buildReportData(
@@ -401,9 +403,13 @@ object DocumentImportExportEngine {
         attempts: List<TestAttempt>,
         payments: List<PaymentRecord>,
         rasch: RaschAnalysisResult?,
-        monthKey: String
+        monthKey: String,
+        fromDate: String? = null,
+        toDate: String? = null
     ): TabularReport {
         val nf = NumberFormat.getNumberInstance(Locale("uz", "UZ"))
+        // Davr matni: berilgan oraliq yoki bitta oy
+        val periodText = if (fromDate != null && toDate != null) "Davr: $fromDate — $toDate" else "Oy: $monthKey"
         return when (kind) {
             ReportKind.JURNAL -> buildJournalReportData(
                 groupName = "Barcha guruhlar",
@@ -426,7 +432,7 @@ object DocumentImportExportEngine {
 
             ReportKind.DAVOMAT -> TabularReport(
                 title = kind.titleUz,
-                subtitle = "Davr: $monthKey",
+                subtitle = periodText,
                 headers = listOf("O'quvchi", "Davomat %", "Keldi", "Kechikdi", "Kelmadi"),
                 rows = analyticsList.map {
                     listOf(
@@ -501,10 +507,10 @@ object DocumentImportExportEngine {
             )
 
             ReportKind.OYLIK_TOLOVLAR -> {
-                val monthPays = payments.filter { it.monthKey == monthKey }
+                val monthPays = if (fromDate != null) payments else payments.filter { it.monthKey == monthKey }
                 TabularReport(
                     title = kind.titleUz,
-                    subtitle = "Oy: $monthKey",
+                    subtitle = periodText,
                     headers = listOf("O'quvchi", "Sana", "Turi", "To'landi", "Qarzdorlik"),
                     rows = monthPays.map {
                         listOf(it.studentName, it.paymentDate, it.typeEnum().labelUz, nf.format(it.paidAmount.toLong()), nf.format(it.debtAmount.toLong()))
@@ -517,7 +523,7 @@ object DocumentImportExportEngine {
                 val debtors = analyticsList.filter { it.currentMonthDebt > 0.0 }
                 TabularReport(
                     title = kind.titleUz,
-                    subtitle = "Oy: $monthKey",
+                    subtitle = periodText,
                     headers = listOf("O'quvchi", "Telefon", "Belgilangan", "To'langan", "Qarzdorlik"),
                     rows = debtors.map {
                         listOf(
@@ -538,7 +544,7 @@ object DocumentImportExportEngine {
                 val totalDebt = analyticsList.sumOf { it.currentMonthDebt }
                 TabularReport(
                     title = kind.titleUz,
-                    subtitle = "Oy: $monthKey",
+                    subtitle = periodText,
                     headers = listOf("Ko'rsatkich", "Qiymat"),
                     rows = listOf(
                         listOf("Jami kutilayotgan tushum", "${nf.format(totalDue.toLong())} so'm"),
@@ -559,35 +565,50 @@ object DocumentImportExportEngine {
         analyticsList: List<StudentAnalytics>,
         attendance: List<AttendanceRecord>,
         homework: List<HomeworkRecord>,
-        attempts: List<TestAttempt> = emptyList()
+        attempts: List<TestAttempt> = emptyList(),
+        fromDate: String? = null,
+        toDate: String? = null
     ): TabularReport {
         val studentIds = students.map { it.id }.toSet()
-        // Sana ko'rinishi: kun.oy (masalan 10.12) — Excel'da tushunarli
-        fun shortDate(yyyyMmDd: String): String = if (yyyyMmDd.length >= 10) "${yyyyMmDd.substring(8, 10)}.${yyyyMmDd.substring(5, 7)}" else yyyyMmDd
-        val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        // Testlar: har bir (test nomi, sana) juftligi alohida ustun bo'ladi
-        val monthAttempts = attempts.filter { a ->
-            a.studentId in studentIds && a.submittedAtEpoch > 0L &&
-                dayFmt.format(java.util.Date(a.submittedAtEpoch * 1000L)).startsWith(monthKey)
+        // Davr: fromDate..toDate berilsa markaz ochilganidan boshlab hammasi, aks holda faqat monthKey oyi
+        val isRange = fromDate != null && toDate != null
+        fun inPeriod(yyyyMmDd: String): Boolean =
+            if (isRange) yyyyMmDd >= fromDate!! && yyyyMmDd <= toDate!! else yyyyMmDd.startsWith(monthKey)
+        // Sana ko'rinishi: kun.oy (oy ichida) yoki kun.oy.yil (bir necha yil uchun)
+        fun shortDate(yyyyMmDd: String): String = when {
+            yyyyMmDd.length < 10 -> yyyyMmDd
+            isRange -> "${yyyyMmDd.substring(8, 10)}.${yyyyMmDd.substring(5, 7)}.${yyyyMmDd.substring(2, 4)}"
+            else -> "${yyyyMmDd.substring(8, 10)}.${yyyyMmDd.substring(5, 7)}"
         }
-        val testColumns = monthAttempts
-            .map { a -> a.testTitle.ifBlank { "Test" } to dayFmt.format(java.util.Date(a.submittedAtEpoch * 1000L)) }
+        val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        fun dayOf(epochSec: Long): String = dayFmt.format(java.util.Date(epochSec * 1000L))
+
+        // Testlar: har bir (test nomi, sana) juftligi alohida ustun bo'ladi
+        val periodAttempts = attempts.filter { a ->
+            a.studentId in studentIds && a.submittedAtEpoch > 0L && inPeriod(dayOf(a.submittedAtEpoch))
+        }
+        val testColumns = periodAttempts
+            .map { a -> a.testTitle.ifBlank { "Test" } to dayOf(a.submittedAtEpoch) }
             .distinct()
             .sortedWith(compareBy({ it.second }, { it.first }))
-        val testLookup = monthAttempts
-            .groupBy { a -> "${a.studentId}|${a.testTitle.ifBlank { "Test" }}|${dayFmt.format(java.util.Date(a.submittedAtEpoch * 1000L))}" }
+        val testLookup = periodAttempts
+            .groupBy { a -> "${a.studentId}|${a.testTitle.ifBlank { "Test" }}|${dayOf(a.submittedAtEpoch)}" }
             .mapValues { (_, list) -> list.map { it.percentage }.average() }
-        val monthDates = (
-            attendance.filter { it.studentId in studentIds && it.date.startsWith(monthKey) }.map { it.date } +
-                homework.filter { it.studentId in studentIds && it.assignedDate.startsWith(monthKey) }.map { it.assignedDate }
+        val periodDates = (
+            attendance.filter { it.studentId in studentIds && inPeriod(it.date) }.map { it.date } +
+                homework.filter { it.studentId in studentIds && inPeriod(it.assignedDate) }.map { it.assignedDate }
             ).distinct().sorted()
 
-        val activeDates = if (monthDates.isNotEmpty()) monthDates else listOf("$monthKey-01")
+        val activeDates = when {
+            periodDates.isNotEmpty() -> periodDates
+            isRange -> emptyList()
+            else -> listOf("$monthKey-01")
+        }
         val attLookup = attendance
-            .filter { it.studentId in studentIds && it.date.startsWith(monthKey) }
+            .filter { it.studentId in studentIds && inPeriod(it.date) }
             .associateBy { "${it.studentId}|${it.date}" }
         val hwLookup = homework
-            .filter { it.studentId in studentIds && it.assignedDate.startsWith(monthKey) }
+            .filter { it.studentId in studentIds && inPeriod(it.assignedDate) }
             .groupBy { "${it.studentId}|${it.assignedDate}" }
             .mapValues { (_, list) -> list.maxByOrNull { it.updatedAtEpoch } }
         val analyticsById = analyticsList.associateBy { it.student.id }
@@ -627,19 +648,22 @@ object DocumentImportExportEngine {
             val testCells = testColumns.map { (title, day) ->
                 testLookup["${st.id}|$title|$day"]?.let { String.format(Locale.US, "%.0f", it) } ?: "—"
             }
-            val testsAvg = monthAttempts.filter { it.studentId == st.id }.map { it.percentage }
+            val testsAvg = periodAttempts.filter { it.studentId == st.id }.map { it.percentage }
                 .takeIf { it.isNotEmpty() }?.average()?.let { String.format(Locale.US, "%.1f", it) } ?: "—"
             val attPct = analyticsById[st.id]?.attendancePercent?.let { String.format(Locale.US, "%.0f", it) } ?: "—"
             listOf("${idx + 1}", st.fullName, st.groupName) + dateCells + listOf(avgScore) + testCells + listOf(testsAvg, attPct)
         }
 
+        val periodLabel = if (isRange) "$fromDate — $toDate" else monthKey
         return TabularReport(
-            title = "Elektron jurnal ($monthKey)",
-            subtitle = "Guruh: $groupName • O'quvchilar: ${students.size} • Sanalar: ${activeDates.size} • " +
-                "Belgilar: K — keldi, Kch — kechikdi, Y — kelmadi, S — sababli. \"K/85\" = davomat/ball. Sana: kun.oy",
+            title = "Elektron jurnal ($periodLabel)",
+            subtitle = "Guruh: $groupName • O'quvchilar: ${students.size} • Dars kunlari: ${activeDates.size} • " +
+                "Belgilar: K — keldi, Kch — kechikdi, Y — kelmadi, S — sababli. \"K/85\" = davomat/ball. " +
+                "Sana: ${if (isRange) "kun.oy.yil" else "kun.oy"}",
             headers = headers,
             rows = rows,
-            footerSummary = "Jami ${students.size} o'quvchi, ${activeDates.size} ta dars sanasi ($monthKey)"
+            footerSummary = "Jami ${students.size} o'quvchi, ${activeDates.size} ta dars sanasi ($periodLabel)",
+            frozenColumns = 3
         )
     }
 
@@ -651,71 +675,129 @@ object DocumentImportExportEngine {
     """.trimIndent()
 
 
+    /** Matnni katakka sig'diradi: ortiqcha qismi "…" bilan qisqartiriladi (so'z o'rtasidan emas, oxiridan). */
+    private fun fitText(text: String, paint: Paint, maxW: Float): String {
+        if (maxW <= 0f) return ""
+        if (paint.measureText(text) <= maxW) return text
+        val ellipsis = "…"
+        val ellW = paint.measureText(ellipsis)
+        var end = text.length
+        while (end > 0 && paint.measureText(text, 0, end) + ellW > maxW) end--
+        return text.substring(0, end) + ellipsis
+    }
+
+    /**
+     * PDF: A4 gorizontal. Keng jadval (masalan, butun markaz jurnali) ustunlar bo'yicha bo'linadi,
+     * har bo'lakda # / ism / guruh ustunlari takrorlanadi. Har sahifada sarlavha, jadval boshi va sahifa raqami bor.
+     */
     fun exportReportPdf(context: Context, report: TabularReport): File {
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val safeName = report.title.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(28)
         val outFile = File(dir, "${safeName}.pdf")
 
+        val pageWidth = 842
+        val pageHeight = 595
+        val margin = 28f
+        val usableW = pageWidth - 2 * margin
+        val bandH = 62f
+        val headTop = 72f
+        val headH = 22f
+        val rowH = 18f
+        val footerY = pageHeight - 12f
+
         val cols = report.headers.size.coerceAtLeast(1)
-        val landscape = cols > 6
-        val pageWidth = if (landscape) 842 else 595
-        val pageHeight = if (landscape) 595 else 842
+        val frozen = report.frozenColumns.coerceIn(0, cols)
+
+        val bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        val bandBg = Paint().apply { color = Color.parseColor("#1565C0") }
+        val headBg = Paint().apply { color = Color.parseColor("#1E3A8A") }
+        val zebra = Paint().apply { color = Color.parseColor("#F1F5F9") }
+        val linePaint = Paint().apply { color = Color.parseColor("#CBD5E1"); strokeWidth = 0.6f }
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 16f; typeface = bold }
+        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#DBEAFE"); textSize = 9.5f }
+        val thPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 9.5f; typeface = bold }
+        val cellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#0F172A"); textSize = 9f }
+        val footPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#1E3A8A"); textSize = 9.5f; typeface = bold }
+        val pagePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#64748B"); textSize = 8.5f }
+
+        // Ustun kengligi: sarlavha va eng uzun katak bo'yicha (chegaralangan)
+        val colWidths = FloatArray(cols) { c ->
+            var widest = thPaint.measureText(report.headers.getOrElse(c) { "" })
+            for (row in report.rows) {
+                val w = cellPaint.measureText(row.getOrElse(c) { "" })
+                if (w > widest) widest = w
+            }
+            (widest + 14f).coerceIn(44f, 180f)
+        }
+
+        // Ustunlarni sahifalarga bo'lish: chap "frozen" ustunlar har bo'lakda qoladi
+        val frozenIdx = (0 until frozen).toList()
+        val frozenW = frozenIdx.sumOf { colWidths[it].toDouble() }.toFloat()
+        val dataIdx = (frozen until cols).toList()
+        val groups = mutableListOf<List<Int>>()
+        if (dataIdx.isEmpty()) {
+            groups.add((0 until cols).toList())
+        } else {
+            var cur = frozenIdx.toMutableList()
+            var w = frozenW
+            var hasData = false
+            for (c in dataIdx) {
+                if (hasData && w + colWidths[c] > usableW) {
+                    groups.add(cur.toList())
+                    cur = frozenIdx.toMutableList()
+                    w = frozenW
+                    hasData = false
+                }
+                cur.add(c)
+                w += colWidths[c]
+                hasData = true
+            }
+            groups.add(cur.toList())
+        }
+
+        val rowsPerPage = ((pageHeight - 40f - (headTop + headH)) / rowH).toInt().coerceAtLeast(5)
+        val rowChunks: List<List<List<String>>> =
+            if (report.rows.isEmpty()) listOf(emptyList()) else report.rows.chunked(rowsPerPage)
+        val plans = groups.flatMap { g -> rowChunks.map { chunk -> g to chunk } }
+        val totalPages = plans.size
+
         val pdf = PdfDocument()
-
-        val headerBg = Paint().apply { color = Color.parseColor("#1565C0") }
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 16f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#DBEAFE")
-            textSize = 11f
-        }
-        val thBg = Paint().apply { color = Color.parseColor("#EFF6FF") }
-        val thPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#1E3A8A")
-            textSize = if (cols > 10) 8.5f else 10f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        val cellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#0F172A")
-            textSize = if (cols > 10) 8.2f else 9.5f
-        }
-        val linePaint = Paint().apply { color = Color.parseColor("#CBD5E1"); strokeWidth = 0.8f }
-
-        val colWidth = (pageWidth - 64f) / cols
-        val maxChars = (colWidth / 5.4f).toInt().coerceIn(5, 22)
-        val rowsPerPage = if (landscape) 18 else 26
-        val chunks = if (report.rows.isEmpty()) listOf(emptyList()) else report.rows.chunked(rowsPerPage)
-
-        chunks.forEachIndexed { pageIdx, pageRows ->
-            val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageIdx + 1).create()
-            val page = pdf.startPage(pageInfo)
+        plans.forEachIndexed { pageIdx, plan ->
+            val (visible, pageRows) = plan
+            val page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageIdx + 1).create())
             val canvas: Canvas = page.canvas
 
-            canvas.drawRect(0f, 0f, pageWidth.toFloat(), 76f, headerBg)
-            canvas.drawText("TA'LIM NAZORATI — ${report.title}", 32f, 34f, titlePaint)
-            canvas.drawText("${report.subtitle}   |   Sahifa ${pageIdx + 1}/${chunks.size}", 32f, 56f, subPaint)
+            canvas.drawRect(0f, 0f, pageWidth.toFloat(), bandH, bandBg)
+            canvas.drawText(fitText(report.title, titlePaint, usableW), margin, 30f, titlePaint)
+            canvas.drawText(fitText(report.subtitle, subPaint, usableW), margin, 50f, subPaint)
 
-            var y = 100f
-            canvas.drawRect(32f, y - 16f, pageWidth - 32f, y + 8f, thBg)
-            report.headers.forEachIndexed { cIdx, h ->
-                canvas.drawText(h.take(maxChars), 34f + cIdx * colWidth, y, thPaint)
+            // Jadval sarlavhasi (har sahifada takrorlanadi)
+            canvas.drawRect(margin, headTop, pageWidth - margin, headTop + headH, headBg)
+            var x = margin
+            visible.forEach { c ->
+                canvas.drawText(fitText(report.headers.getOrElse(c) { "" }, thPaint, colWidths[c] - 10f), x + 5f, headTop + 15f, thPaint)
+                x += colWidths[c]
             }
-            y += 22f
 
-            pageRows.forEach { row ->
-                row.forEachIndexed { cIdx, valStr ->
-                    canvas.drawText(valStr.take(maxChars), 34f + cIdx * colWidth, y, cellPaint)
+            if (pageRows.isEmpty()) {
+                canvas.drawText("Ma'lumot yo'q", margin + 5f, headTop + headH + 13f, cellPaint)
+            }
+            pageRows.forEachIndexed { rIdx, row ->
+                val top = headTop + headH + rIdx * rowH
+                if (rIdx % 2 == 1) canvas.drawRect(margin, top, pageWidth - margin, top + rowH, zebra)
+                var cx = margin
+                visible.forEach { c ->
+                    canvas.drawText(fitText(row.getOrElse(c) { "" }, cellPaint, colWidths[c] - 10f), cx + 5f, top + 12.5f, cellPaint)
+                    cx += colWidths[c]
                 }
-                canvas.drawLine(32f, y + 6f, pageWidth - 32f, y + 6f, linePaint)
-                y += 22f
+                canvas.drawLine(margin, top + rowH, pageWidth - margin, top + rowH, linePaint)
             }
 
-            if (pageIdx == chunks.lastIndex) {
-                canvas.drawText(report.footerSummary, 32f, pageHeight - 36f, thPaint)
+            if (pageIdx == plans.lastIndex) {
+                canvas.drawText(fitText(report.footerSummary, footPaint, usableW - 120f), margin, footerY, footPaint)
             }
+            val pageLabel = "Sahifa ${pageIdx + 1}/$totalPages"
+            canvas.drawText(pageLabel, pageWidth - margin - pagePaint.measureText(pageLabel), footerY, pagePaint)
 
             pdf.finishPage(page)
         }
@@ -726,19 +808,13 @@ object DocumentImportExportEngine {
     }
 
     /**
-     * Generates a genuine OOXML .xlsx Excel workbook file.
+     * Haqiqiy OOXML .xlsx: sarlavha, qatlangan (muzlatilgan) sarlavha qatori, filtr, ustun kengliklari,
+     * sonlar raqam sifatida (saralash/hisoblash uchun), davomat belgilari rangli.
      */
     fun exportReportXlsx(context: Context, report: TabularReport): File {
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val safeName = report.title.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(28)
         val outFile = File(dir, "${safeName}.xlsx")
-
-        val allRows = buildList {
-            add(listOf(report.title, report.subtitle))
-            add(report.headers)
-            addAll(report.rows)
-            add(listOf(report.footerSummary))
-        }
 
         val sharedStrings = mutableListOf<String>()
         val stringIndex = mutableMapOf<String, Int>()
@@ -747,20 +823,77 @@ object DocumentImportExportEngine {
             sharedStrings.lastIndex
         }
 
+        val headerRow = 3
+        val dataStart = headerRow + 1
+        val cols = report.headers.size.coerceAtLeast(1)
+        val frozen = report.frozenColumns.coerceIn(0, cols)
+        val numberRegex = Regex("^-?\\d+(\\.\\d+)?$")
+
+        // Ustun kengligi (belgi soni bo'yicha)
+        val widths = IntArray(cols) { c ->
+            val body = report.rows.maxOfOrNull { r -> r.getOrNull(c)?.length ?: 0 } ?: 0
+            val head = minOf(report.headers.getOrElse(c) { "" }.length, 18)
+            (maxOf(body, head) + 2).coerceIn(8, 48)
+        }
+
+        // Style indekslari (styles.xml bilan mos): 0 oddiy, 1 sarlavha, 2 izoh, 3 jadval boshi,
+        // 4 katak, 5 yakuniy qator, 6 yashil (K), 7 sariq (Kch), 8 qizil (Y), 9 kulrang (S)
+        fun bodyStyle(value: String): Int = when {
+            value == "K" || value.startsWith("K/") -> 6
+            value == "Kch" || value.startsWith("Kch/") -> 7
+            value == "Y" || value.startsWith("Y/") -> 8
+            value == "S" || value.startsWith("S/") -> 9
+            else -> 4
+        }
+
         val sheetXml = buildString {
             append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""")
-            append("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>""")
-            allRows.forEachIndexed { rIdx, row ->
-                val rNum = rIdx + 1
+            append("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">""")
+            append("<sheetViews><sheetView workbookViewId=\"0\">")
+            if (frozen > 0) {
+                append("""<pane xSplit="$frozen" ySplit="$headerRow" topLeftCell="${toExcelColumnLetter(frozen)}$dataStart" activePane="bottomRight" state="frozen"/>""")
+            } else {
+                append("""<pane ySplit="$headerRow" topLeftCell="A$dataStart" activePane="bottomLeft" state="frozen"/>""")
+            }
+            append("</sheetView></sheetViews>")
+            append("""<sheetFormatPr defaultRowHeight="15"/>""")
+            append("<cols>")
+            widths.forEachIndexed { i, w ->
+                append("""<col min="${i + 1}" max="${i + 1}" width="$w" customWidth="1"/>""")
+            }
+            append("</cols><sheetData>")
+
+            append("""<row r="1" ht="24" customHeight="1"><c r="A1" s="1" t="s"><v>${intern(report.title)}</v></c></row>""")
+            append("""<row r="2"><c r="A2" s="2" t="s"><v>${intern(report.subtitle)}</v></c></row>""")
+            append("""<row r="$headerRow" ht="32" customHeight="1">""")
+            report.headers.forEachIndexed { c, h ->
+                append("""<c r="${toExcelColumnLetter(c)}$headerRow" s="3" t="s"><v>${intern(h)}</v></c>""")
+            }
+            append("</row>")
+
+            report.rows.forEachIndexed { rIdx, row ->
+                val rNum = dataStart + rIdx
                 append("""<row r="$rNum">""")
-                row.forEachIndexed { cIdx, cell ->
-                    val colLetter = toExcelColumnLetter(cIdx)
-                    val sIdx = intern(cell)
-                    append("""<c r="$colLetter$rNum" t="s"><v>$sIdx</v></c>""")
+                row.forEachIndexed { c, value ->
+                    val ref = "${toExcelColumnLetter(c)}$rNum"
+                    val style = bodyStyle(value)
+                    if (numberRegex.matches(value) && value.length <= 15) {
+                        append("""<c r="$ref" s="$style"><v>$value</v></c>""")
+                    } else {
+                        append("""<c r="$ref" s="$style" t="s"><v>${intern(value)}</v></c>""")
+                    }
                 }
                 append("</row>")
             }
-            append("</sheetData></worksheet>")
+
+            val footerRow = dataStart + report.rows.size + 1
+            append("""<row r="$footerRow" ht="20" customHeight="1"><c r="A$footerRow" s="5" t="s"><v>${intern(report.footerSummary)}</v></c></row>""")
+            append("</sheetData>")
+            if (report.rows.isNotEmpty()) {
+                val lastDataRow = dataStart + report.rows.size - 1
+                append("""<autoFilter ref="A$headerRow:${toExcelColumnLetter(cols - 1)}$lastDataRow"/>""")
+            }
+            append("</worksheet>")
         }
 
         val sharedStringsXml = buildString {
@@ -773,10 +906,55 @@ object DocumentImportExportEngine {
                     .replace(">", "&gt;")
                     .replace("\"", "&quot;")
                     .replace("'", "&apos;")
-                append("<si><t>$esc</t></si>")
+                append("<si><t xml:space=\"preserve\">$esc</t></si>")
             }
             append("</sst>")
         }
+
+        val stylesXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+              <fonts count="5">
+                <font><sz val="11"/><color rgb="FF0F172A"/><name val="Calibri"/><family val="2"/></font>
+                <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>
+                <font><b/><sz val="15"/><color rgb="FF1E3A8A"/><name val="Calibri"/><family val="2"/></font>
+                <font><sz val="10"/><color rgb="FF475569"/><name val="Calibri"/><family val="2"/></font>
+                <font><b/><sz val="11"/><color rgb="FF1E3A8A"/><name val="Calibri"/><family val="2"/></font>
+              </fonts>
+              <fills count="8">
+                <fill><patternFill patternType="none"/></fill>
+                <fill><patternFill patternType="gray125"/></fill>
+                <fill><patternFill patternType="solid"><fgColor rgb="FF1565C0"/><bgColor indexed="64"/></patternFill></fill>
+                <fill><patternFill patternType="solid"><fgColor rgb="FFEFF6FF"/><bgColor indexed="64"/></patternFill></fill>
+                <fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/><bgColor indexed="64"/></patternFill></fill>
+                <fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/><bgColor indexed="64"/></patternFill></fill>
+                <fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/><bgColor indexed="64"/></patternFill></fill>
+                <fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/><bgColor indexed="64"/></patternFill></fill>
+              </fills>
+              <borders count="2">
+                <border><left/><right/><top/><bottom/><diagonal/></border>
+                <border><left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom><diagonal/></border>
+              </borders>
+              <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+              <cellXfs count="10">
+                <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+                <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+                <xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+                <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+                <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+                <xf numFmtId="0" fontId="4" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
+                <xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+                <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+                <xf numFmtId="0" fontId="0" fillId="6" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+                <xf numFmtId="0" fontId="0" fillId="7" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+              </cellXfs>
+              <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+            </styleSheet>"""
+
+        val definedNames = if (report.rows.isNotEmpty()) {
+            val lastDataRow = dataStart + report.rows.size - 1
+            val filterRef = "Hisobot!\$A\$$headerRow:\$${toExcelColumnLetter(cols - 1)}\$$lastDataRow"
+            "<definedNames><definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\">$filterRef</definedName></definedNames>"
+        } else ""
 
         ZipOutputStream(FileOutputStream(outFile)).use { zip ->
             fun addEntry(name: String, content: String) {
@@ -793,6 +971,7 @@ object DocumentImportExportEngine {
                   <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
                   <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
                   <Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>
+                  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
                 </Types>""".trimIndent()
             )
             addEntry(
@@ -807,6 +986,7 @@ object DocumentImportExportEngine {
                 """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
                 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
                   <sheets><sheet name="Hisobot" sheetId="1" r:id="rId1"/></sheets>
+                  $definedNames
                 </workbook>""".trimIndent()
             )
             addEntry(
@@ -815,8 +995,10 @@ object DocumentImportExportEngine {
                 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
                   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
                   <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>
+                  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
                 </Relationships>""".trimIndent()
             )
+            addEntry("xl/styles.xml", stylesXml)
             addEntry("xl/sharedStrings.xml", sharedStringsXml)
             addEntry("xl/worksheets/sheet1.xml", sheetXml)
         }

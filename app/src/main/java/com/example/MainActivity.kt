@@ -1366,8 +1366,8 @@ private fun AuthenticatedAppShell(
                                                 composable(BottomTab.REPORT.route) {
                                                     ReportsScreen(
                                                         data = data,
-                                                        onExportFile = { kind, asExcel ->
-                                                            viewModel.exportReportFileAsync(context, kind, asExcel)
+                                                        onExportFile = { kind, asExcel, from, to ->
+                                                            viewModel.exportReportFileAsync(context, kind, asExcel, from, to)
                                                         },
                                                         onShowMessage = viewModel::showMessage
                                                     )
@@ -1417,8 +1417,8 @@ private fun AuthenticatedAppShell(
                                                         onDecideJournalRequest = viewModel::decideJournalRequest,
                                                         onMarkGroupAllPresent = viewModel::markGroupAllPresent,
                                                         onBatchGradeGroup = viewModel::batchGradeGroupHomework,
-                                                        onExportJournal = { asExcel, grpName, month, stus ->
-                                                            viewModel.exportJournalFileAsync(context, asExcel, grpName, month, stus)
+                                                        onExportJournal = { asExcel, grpName, month, stus, from, to ->
+                                                            viewModel.exportJournalFileAsync(context, asExcel, grpName, month, stus, from, to)
                                                         },
                                                         onOpenStudentDetail = { id -> activeStudentDetailId = id },
                                                         onShowMessage = viewModel::showMessage

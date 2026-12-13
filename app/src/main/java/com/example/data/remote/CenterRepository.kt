@@ -168,7 +168,8 @@ class CenterRepository(
             name = c?.optString("name").orEmpty().ifBlank { "Ta'lim Nazorati Markazi" },
             plan = c?.optString("plan").orEmpty().ifBlank { "PRO" },
             status = c?.optString("status").orEmpty().ifBlank { "ACTIVE" },
-            renderPortalUrl = c?.optString("renderPortalUrl").orEmpty()
+            renderPortalUrl = c?.optString("renderPortalUrl").orEmpty(),
+            createdAtEpoch = c?.optLong("createdAtEpoch", 0L) ?: 0L
         )
         return CenterCloudSnapshot(
             center = center,

@@ -2260,21 +2260,35 @@ class MainViewModel(
             runCatching { DocumentImportExportEngine.exportCustomOmrBlankPdf(context, config) }
         }
 
-    suspend fun exportReportFileAsync(context: Context, kind: ReportKind, asExcel: Boolean): Result<File> =
+    suspend fun exportReportFileAsync(
+        context: Context,
+        kind: ReportKind,
+        asExcel: Boolean,
+        fromDate: String? = null,
+        toDate: String? = null
+    ): Result<File> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val data = currentData()
                     ?: throw IllegalStateException("Hisobot uchun ma'lumotlar hali yuklanmagan.")
+                val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                // Davr tanlangan bo'lsa, xom yozuvlar shu oraliq bo'yicha filtrlanadi
+                fun inRange(day: String): Boolean =
+                    fromDate == null || toDate == null || (day >= fromDate && day <= toDate)
                 val table = DocumentImportExportEngine.buildReportData(
                     kind = kind,
                     analyticsList = data.studentAnalytics,
                     students = data.students,
-                    attendance = data.attendance,
-                    homework = data.homework,
-                    attempts = data.attempts,
-                    payments = data.payments,
+                    attendance = data.attendance.filter { inRange(it.date) },
+                    homework = data.homework.filter { inRange(it.assignedDate) },
+                    attempts = data.attempts.filter { a ->
+                        a.submittedAtEpoch > 0L && inRange(dayFmt.format(Date(a.submittedAtEpoch * 1000L)))
+                    },
+                    payments = data.payments.filter { inRange(it.paymentDate) },
                     rasch = data.selectedRaschAnalysis,
-                    monthKey = currentMonthKey()
+                    monthKey = currentMonthKey(),
+                    fromDate = fromDate,
+                    toDate = toDate
                 )
                 if (asExcel) {
                     DocumentImportExportEngine.exportReportXlsx(context, table)
@@ -2289,11 +2303,15 @@ class MainViewModel(
         asExcel: Boolean,
         groupName: String,
         monthKey: String,
-        groupStudents: List<StudentRecord>
+        groupStudents: List<StudentRecord>,
+        fromDate: String? = null,
+        toDate: String? = null
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             val data = currentData()
                 ?: throw IllegalStateException("Jurnal ma'lumotlari hali yuklanmagan.")
+            // Davr berilmagan bo'lsa: markaz ochilgan kundan bugungacha (hammasi)
+            val (from, to) = if (fromDate != null && toDate != null) fromDate to toDate else journalPeriod(data)
             val table = DocumentImportExportEngine.buildJournalReportData(
                 groupName = groupName,
                 monthKey = monthKey,
@@ -2301,7 +2319,9 @@ class MainViewModel(
                 analyticsList = data.studentAnalytics,
                 attendance = data.attendance,
                 homework = data.homework,
-                attempts = data.attempts
+                attempts = data.attempts,
+                fromDate = from,
+                toDate = to
             )
             if (asExcel) {
                 DocumentImportExportEngine.exportReportXlsx(context, table)
@@ -2309,6 +2329,24 @@ class MainViewModel(
                 DocumentImportExportEngine.exportReportPdf(context, table)
             }
         }
+    }
+
+    /** Jurnal davri: markaz ochilgan sana (yoki eng eski yozuv) dan bugungacha. */
+    private fun journalPeriod(data: SessionData): Pair<String, String> {
+        val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val days = mutableListOf<String>()
+        if (data.center.createdAtEpoch > 0L) {
+            days += dayFmt.format(Date(data.center.createdAtEpoch * 1000L))
+        }
+        data.attendance.mapTo(days) { it.date }
+        data.homework.mapTo(days) { it.assignedDate }
+        data.attempts.filter { it.submittedAtEpoch > 0L }
+            .mapTo(days) { dayFmt.format(Date(it.submittedAtEpoch * 1000L)) }
+        val valid = days.filter { it.length == 10 }
+        val today = todayDate()
+        val from = valid.minOrNull() ?: today
+        val to = maxOf(today, valid.maxOrNull() ?: today)
+        return from to to
     }
 
     companion object {

@@ -3948,11 +3948,11 @@ app.get('/api/center/dashboard', requireRole('ADMIN', 'TEACHER'), async (req, re
       isAdmin ? pool.query('SELECT * FROM teachers WHERE center_id = $1 ORDER BY full_name ASC', [centerId]) : Promise.resolve({ rows: [] }),
       pool.query('SELECT * FROM study_groups WHERE center_id = $1 ORDER BY name ASC', [centerId]),
       pool.query('SELECT * FROM students WHERE center_id = $1 ORDER BY full_name ASC', [centerId]),
-      pool.query('SELECT * FROM attendance_records WHERE center_id = $1 ORDER BY date DESC LIMIT 1000', [centerId]),
-      pool.query('SELECT * FROM homework_records WHERE center_id = $1 ORDER BY assigned_date DESC LIMIT 1000', [centerId]),
+      pool.query('SELECT * FROM attendance_records WHERE center_id = $1 ORDER BY date DESC', [centerId]),
+      pool.query('SELECT * FROM homework_records WHERE center_id = $1 ORDER BY assigned_date DESC', [centerId]),
       pool.query('SELECT * FROM assessment_tests WHERE center_id = $1 ORDER BY created_at_epoch DESC', [centerId]),
-      pool.query('SELECT * FROM test_attempts WHERE center_id = $1 ORDER BY submitted_at_epoch DESC LIMIT 500', [centerId]),
-      pool.query('SELECT * FROM payment_records WHERE center_id = $1 ORDER BY payment_date DESC LIMIT 500', [centerId]),
+      pool.query('SELECT * FROM test_attempts WHERE center_id = $1 ORDER BY submitted_at_epoch DESC', [centerId]),
+      pool.query('SELECT * FROM payment_records WHERE center_id = $1 ORDER BY payment_date DESC', [centerId]),
       pool.query('SELECT * FROM notification_records WHERE center_id = $1 ORDER BY created_at_epoch DESC LIMIT 60', [centerId]),
       pool.query('SELECT * FROM global_announcements ORDER BY created_at_epoch DESC LIMIT 5')
     ]);
@@ -3980,7 +3980,8 @@ app.get('/api/center/dashboard', requireRole('ADMIN', 'TEACHER'), async (req, re
         name: centerRow.name,
         plan: centerRow.plan || 'PRO',
         status: centerRow.status || 'ACTIVE',
-        renderPortalUrl: centerRow.render_portal_url || ''
+        renderPortalUrl: centerRow.render_portal_url || '',
+        createdAtEpoch: Number(centerRow.created_at_epoch || 0)
       },
       myTeacher,
       teachers: teachersRes.rows,
