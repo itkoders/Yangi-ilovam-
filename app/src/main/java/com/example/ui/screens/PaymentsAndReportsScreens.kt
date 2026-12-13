@@ -436,10 +436,14 @@ private fun RecordPaymentDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportsScreen(
     data: SessionData,
     onExportFile: suspend (ReportKind, Boolean, String?, String?) -> Result<File>,
+    onExportStudent: suspend (String, Boolean, String?, String?) -> Result<File> = { _, _, _, _ ->
+        Result.failure(IllegalStateException("O'quvchi hisoboti sozlanmagan."))
+    },
     onShowMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -448,6 +452,8 @@ fun ReportsScreen(
     // Hisobot davri: null = markaz ochilganidan bugungacha (hammasi)
     var reportPeriod by remember { mutableStateOf<ExportPeriod?>(null) }
     var showPeriodDialog by remember { mutableStateOf(false) }
+    var selectedStudentId by remember { mutableStateOf<String?>(null) }
+    var studentMenuOpen by remember { mutableStateOf(false) }
     if (showPeriodDialog) {
         ExportPeriodDialog(
             title = "Hisobot davrini tanlang",
@@ -494,6 +500,90 @@ fun ReportsScreen(
                     onClick = { showPeriodDialog = true },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("report_period_button")
                 )
+            }
+        }
+
+        item {
+            val selectedStudent = data.students.firstOrNull { it.id == selectedStudentId }
+            CleanCard(modifier = Modifier.fillMaxWidth()) {
+                Text("O'quvchi bo'yicha hisobot", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Tanlangan o'quvchining davomati, vazifalari, testlari va to'lovlari — tanlangan davr bo'yicha.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                ExposedDropdownMenuBox(expanded = studentMenuOpen, onExpandedChange = { studentMenuOpen = !studentMenuOpen }) {
+                    OutlinedTextField(
+                        value = selectedStudent?.fullName ?: "O'quvchini tanlang",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("O'quvchi") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = studentMenuOpen) },
+                        modifier = Modifier
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(expanded = studentMenuOpen, onDismissRequest = { studentMenuOpen = false }) {
+                        data.students.sortedBy { it.fullName }.forEach { st ->
+                            DropdownMenuItem(
+                                text = { Text("${st.fullName} (${st.groupName})") },
+                                onClick = {
+                                    selectedStudentId = st.id
+                                    studentMenuOpen = false
+                                }
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val studentId = selectedStudentId
+                    ModernToolbarButton(
+                        text = if (exportingTag == "student_pdf") "Yuklanmoqda..." else "PDF",
+                        icon = Icons.Default.PictureAsPdf,
+                        tone = ToolbarButtonTone.PRIMARY,
+                        enabled = studentId != null && exportingTag == null,
+                        isLoading = exportingTag == "student_pdf",
+                        onClick = {
+                            if (studentId == null) return@ModernToolbarButton
+                            exportingTag = "student_pdf"
+                            scope.launch {
+                                val res = onExportStudent(studentId, false, reportPeriod?.from, reportPeriod?.to)
+                                exportingTag = null
+                                res.onSuccess { file ->
+                                    if (!shareFileWithProvider(context, file, "application/pdf")) {
+                                        onShowMessage("PDF yaratildi (${file.name}), ulashish ilovasi topilmadi.")
+                                    }
+                                }.onFailure { err -> onShowMessage(err.localizedMessage ?: "PDF yaratishda xatolik.") }
+                            }
+                        },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("student_report_pdf")
+                    )
+                    ModernToolbarButton(
+                        text = if (exportingTag == "student_xlsx") "Yuklanmoqda..." else "Excel (.xlsx)",
+                        icon = Icons.Default.TableView,
+                        tone = ToolbarButtonTone.OUTLINED,
+                        enabled = studentId != null && exportingTag == null,
+                        isLoading = exportingTag == "student_xlsx",
+                        onClick = {
+                            if (studentId == null) return@ModernToolbarButton
+                            exportingTag = "student_xlsx"
+                            scope.launch {
+                                val res = onExportStudent(studentId, true, reportPeriod?.from, reportPeriod?.to)
+                                exportingTag = null
+                                res.onSuccess { file ->
+                                    val mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                    if (!shareFileWithProvider(context, file, mime)) {
+                                        onShowMessage("Excel yaratildi (${file.name}), ulashish ilovasi topilmadi.")
+                                    }
+                                }.onFailure { err -> onShowMessage(err.localizedMessage ?: "Excel yaratishda xatolik.") }
+                            }
+                        },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("student_report_xlsx")
+                    )
+                }
             }
         }
 

@@ -1369,6 +1369,9 @@ private fun AuthenticatedAppShell(
                                                         onExportFile = { kind, asExcel, from, to ->
                                                             viewModel.exportReportFileAsync(context, kind, asExcel, from, to)
                                                         },
+                                                        onExportStudent = { studentId, asExcel, from, to ->
+                                                            viewModel.exportStudentReportAsync(context, studentId, asExcel, from, to)
+                                                        },
                                                         onShowMessage = viewModel::showMessage
                                                     )
                                                 }

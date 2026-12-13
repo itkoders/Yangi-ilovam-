@@ -2298,6 +2298,35 @@ class MainViewModel(
             }
         }
 
+    suspend fun exportStudentReportAsync(
+        context: Context,
+        studentId: String,
+        asExcel: Boolean,
+        fromDate: String? = null,
+        toDate: String? = null
+    ): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val data = currentData()
+                ?: throw IllegalStateException("Ma'lumotlar hali yuklanmagan.")
+            val student = data.students.firstOrNull { it.id == studentId }
+                ?: throw IllegalStateException("O'quvchi topilmadi.")
+            val table = DocumentImportExportEngine.buildStudentReport(
+                student = student,
+                attendance = data.attendance,
+                homework = data.homework,
+                attempts = data.attempts,
+                payments = data.payments,
+                fromDate = fromDate,
+                toDate = toDate
+            )
+            if (asExcel) {
+                DocumentImportExportEngine.exportReportXlsx(context, table)
+            } else {
+                DocumentImportExportEngine.exportReportPdf(context, table)
+            }
+        }
+    }
+
     suspend fun exportJournalFileAsync(
         context: Context,
         asExcel: Boolean,

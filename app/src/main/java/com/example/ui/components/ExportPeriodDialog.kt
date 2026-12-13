@@ -4,15 +4,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,19 +27,14 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.viewmodel.MainViewModel
 import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 /** Eksport davri. from/to = null bo'lsa — markaz ochilganidan bugungacha (hammasi). */
 data class ExportPeriod(val from: String?, val to: String?)
 
 private const val DAY_PATTERN = "yyyy-MM-dd"
-
-fun isValidExportDay(value: String): Boolean {
-    if (value.length != 10) return false
-    return runCatching {
-        SimpleDateFormat(DAY_PATTERN, Locale.US).apply { isLenient = false }.parse(value)
-    }.isSuccess
-}
 
 private fun lastDayOfMonth(monthKey: String): String = runCatching {
     val cal = Calendar.getInstance()
@@ -44,11 +43,21 @@ private fun lastDayOfMonth(monthKey: String): String = runCatching {
     SimpleDateFormat(DAY_PATTERN, Locale.US).format(cal.time)
 }.getOrDefault("$monthKey-28")
 
-/** Tanlangan davr matni: "Hammasi", "2026-12-01 — 2026-12-13" va h.k. */
+/** DatePicker UTC polunoch millisekundini beradi: sanani UTC bo'yicha o'giramiz. */
+private fun dayToMillis(day: String): Long = runCatching {
+    SimpleDateFormat(DAY_PATTERN, Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        .parse(day)?.time
+}.getOrNull() ?: System.currentTimeMillis()
+
+private fun millisToDay(millis: Long): String =
+    SimpleDateFormat(DAY_PATTERN, Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        .format(Date(millis))
+
+/** Tanlangan davr matni: "Hammasi" yoki "2026-12-01 — 2026-12-13". */
 fun exportPeriodLabel(period: ExportPeriod?): String =
     if (period?.from == null || period.to == null) "Hammasi (markaz ochilganidan)" else "${period.from} — ${period.to}"
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ExportPeriodDialog(
     title: String,
@@ -62,6 +71,8 @@ fun ExportPeriodDialog(
     var preset by remember { mutableStateOf("ALL") }
     var fromText by remember { mutableStateOf("$thisMonth-01") }
     var toText by remember { mutableStateOf(today) }
+    // null = kalendar yopiq; true = boshlanish sanasi; false = tugash sanasi
+    var pickingFrom by remember { mutableStateOf<Boolean?>(null) }
 
     fun applyPreset(key: String) {
         preset = key
@@ -73,9 +84,31 @@ fun ExportPeriodDialog(
         }
     }
 
-    val fromOk = isValidExportDay(fromText)
-    val toOk = isValidExportDay(toText)
-    val rangeOk = fromOk && toOk && fromText <= toText
+    pickingFrom?.let { isFrom ->
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = dayToMillis(if (isFrom) fromText else toText)
+        )
+        DatePickerDialog(
+            onDismissRequest = { pickingFrom = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { ms ->
+                        val day = millisToDay(ms)
+                        if (isFrom) fromText = day else toText = day
+                        preset = "CUSTOM"
+                    }
+                    pickingFrom = null
+                }) { Text("Tanlash") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pickingFrom = null }) { Text("Bekor qilish") }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+
+    val rangeOk = fromText <= toText
     val canConfirm = preset == "ALL" || rangeOk
 
     AlertDialog(
@@ -93,46 +126,33 @@ fun ExportPeriodDialog(
                         "PREV_MONTH" to "O'tgan oy",
                         "LAST_30" to "Oxirgi 30 kun",
                         "CUSTOM" to "Maxsus"
-                    ).forEach { (key, text) ->
+                    ).forEach { (key, chipText) ->
                         FilterChip(
                             selected = preset == key,
                             onClick = { applyPreset(key) },
-                            label = { Text(text) }
+                            label = { Text(chipText) }
                         )
                     }
                 }
-                if (preset != "ALL") {
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = fromText,
-                        onValueChange = { fromText = it.trim(); preset = "CUSTOM" },
-                        label = { Text("Boshlanish (yyyy-MM-dd)") },
-                        singleLine = true,
-                        isError = !fromOk,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = toText,
-                        onValueChange = { toText = it.trim(); preset = "CUSTOM" },
-                        label = { Text("Tugash (yyyy-MM-dd)") },
-                        singleLine = true,
-                        isError = !toOk,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
+                if (preset == "ALL") {
                     Text(
-                        text = when {
-                            !fromOk || !toOk -> "Sanani yyyy-MM-dd ko'rinishida kiriting, masalan 2026-12-01."
-                            fromText > toText -> "Boshlanish sanasi tugashdan keyin bo'lishi mumkin emas."
-                            else -> "Tanlangan davr: ${fromText} — ${toText}"
-                        },
+                        text = "Markaz ochilgan kundan boshlab bugungacha bo'lgan barcha ma'lumotlar.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 } else {
-                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("Boshlanish: $fromText", modifier = Modifier.weight(1f))
+                        TextButton(onClick = { pickingFrom = true }) { Text("Kalendar") }
+                    }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("Tugash: $toText", modifier = Modifier.weight(1f))
+                        TextButton(onClick = { pickingFrom = false }) { Text("Kalendar") }
+                    }
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Markaz ochilgan kundan boshlab bugungacha bo'lgan barcha ma'lumotlar.",
+                        text = if (rangeOk) "Tanlangan davr: $fromText — $toText"
+                        else "Boshlanish sanasi tugashdan keyin bo'lishi mumkin emas.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }

@@ -2,12 +2,15 @@ package com.example.data.documents
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.RectF
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.example.R
 import com.example.domain.model.AssessmentTest
 import com.example.domain.model.AttendanceRecord
 import com.example.domain.model.AttendanceStatus
@@ -667,6 +670,74 @@ object DocumentImportExportEngine {
         )
     }
 
+    /** O'quvchi bo'yicha xronologik hisobot: davomat, uy vazifasi, test, to'lov. */
+    fun buildStudentReport(
+        student: StudentRecord,
+        attendance: List<AttendanceRecord>,
+        homework: List<HomeworkRecord>,
+        attempts: List<TestAttempt>,
+        payments: List<PaymentRecord>,
+        fromDate: String?,
+        toDate: String?
+    ): TabularReport {
+        val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        fun inPeriod(day: String): Boolean =
+            fromDate == null || toDate == null || (day >= fromDate && day <= toDate)
+        val nf = NumberFormat.getNumberInstance(Locale("uz", "UZ"))
+
+        data class Entry(val date: String, val type: String, val detail: String)
+        val entries = mutableListOf<Entry>()
+
+        val myAttendance = attendance.filter { it.studentId == student.id && inPeriod(it.date) }
+        myAttendance.forEach { a ->
+            val label = when (a.statusEnum()) {
+                AttendanceStatus.KELDI -> "Keldi"
+                AttendanceStatus.KECHIKDI -> "Kechikdi"
+                AttendanceStatus.KELMADI -> "Kelmadi"
+                AttendanceStatus.SABABLI -> "Sababli"
+            }
+            val note = if (a.note.isNotBlank()) " — ${a.note}" else ""
+            entries.add(Entry(a.date, "Davomat", label + note))
+        }
+        homework.filter { it.studentId == student.id && inPeriod(it.assignedDate) }.forEach { h ->
+            entries.add(Entry(h.assignedDate, "Uy vazifasi", "${h.title.ifBlank { "Vazifa" }}: ${h.readinessScore}/100"))
+        }
+        attempts.filter { t ->
+            t.studentId == student.id && t.submittedAtEpoch > 0L &&
+                inPeriod(dayFmt.format(java.util.Date(t.submittedAtEpoch * 1000L)))
+        }.forEach { t ->
+            val day = dayFmt.format(java.util.Date(t.submittedAtEpoch * 1000L))
+            val pct = String.format(Locale.US, "%.1f%%", t.percentage)
+            entries.add(Entry(day, "Test", "${t.testTitle.ifBlank { "Test" }}: ${t.correctCount}/${t.wrongCount}, $pct"))
+        }
+        payments.filter { it.studentId == student.id && inPeriod(it.paymentDate) }.forEach { p ->
+            entries.add(
+                Entry(
+                    p.paymentDate,
+                    "To'lov",
+                    "${p.typeEnum().labelUz}: ${nf.format(p.paidAmount.toLong())} so'm, qarz ${nf.format(p.debtAmount.toLong())} so'm"
+                )
+            )
+        }
+
+        val sorted = entries.sortedWith(compareBy({ it.date }, { it.type }))
+        val presentCount = myAttendance.count {
+            it.statusEnum() == AttendanceStatus.KELDI || it.statusEnum() == AttendanceStatus.KECHIKDI
+        }
+        val attendancePct = if (myAttendance.isEmpty()) "—"
+        else String.format(Locale.US, "%.0f%%", presentCount * 100.0 / myAttendance.size)
+        val periodLabel = if (fromDate != null && toDate != null) "$fromDate — $toDate" else "Markaz ochilganidan bugungacha"
+
+        return TabularReport(
+            title = "O'quvchi hisoboti: ${student.fullName}",
+            subtitle = "Guruh: ${student.groupName} • Davr: $periodLabel • Davomat: $attendancePct",
+            headers = listOf("Sana", "Turi", "Tafsilot"),
+            rows = sorted.map { listOf(it.date, it.type, it.detail) },
+            footerSummary = "Jami yozuvlar: ${sorted.size} ta • Davomat foizi: $attendancePct",
+            frozenColumns = 0
+        )
+    }
+
     fun sampleTestTemplateCsv(): String = """
         Savol,A,B,C,D,Javob
         2 + 2 * 2 nechiga teng?,4,6,8,10,B
@@ -761,6 +832,10 @@ object DocumentImportExportEngine {
         val plans = groups.flatMap { g -> rowChunks.map { chunk -> g to chunk } }
         val totalPages = plans.size
 
+        // Ilova logotipi (launcher ikonkasi) — sarlavha bandining o'ng tomonida
+        val logo = runCatching { BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher) }.getOrNull()
+        val titleW = if (logo != null) usableW - 56f else usableW
+
         val pdf = PdfDocument()
         plans.forEachIndexed { pageIdx, plan ->
             val (visible, pageRows) = plan
@@ -768,8 +843,11 @@ object DocumentImportExportEngine {
             val canvas: Canvas = page.canvas
 
             canvas.drawRect(0f, 0f, pageWidth.toFloat(), bandH, bandBg)
-            canvas.drawText(fitText(report.title, titlePaint, usableW), margin, 30f, titlePaint)
-            canvas.drawText(fitText(report.subtitle, subPaint, usableW), margin, 50f, subPaint)
+            logo?.let { bmp ->
+                canvas.drawBitmap(bmp, null, RectF(pageWidth - margin - 46f, 8f, pageWidth - margin, 54f), null)
+            }
+            canvas.drawText(fitText(report.title, titlePaint, titleW), margin, 30f, titlePaint)
+            canvas.drawText(fitText(report.subtitle, subPaint, titleW), margin, 50f, subPaint)
 
             // Jadval sarlavhasi (har sahifada takrorlanadi)
             canvas.drawRect(margin, headTop, pageWidth - margin, headTop + headH, headBg)
