@@ -75,6 +75,7 @@ import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
 import com.example.ui.components.ToolbarButtonTone
 import com.example.ui.components.formatSoum
+import com.example.ui.components.saveExportToDownloads
 import com.example.ui.components.saveOrShareExport
 import com.example.ui.components.sharePlainTextSafely
 import com.example.ui.theme.ErrorContainer
@@ -480,9 +481,52 @@ fun ReportsScreen(
                 Text("Hisobotlar va Eksport Markazi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Har bir hisobotni haqiqiy Excel (.xlsx) yoki PDF formatida yaratib, ulashishingiz mumkin.",
+                    text = "Har bir hisobotni Excel (.xlsx) yoki PDF formatida yaratib, ulashishingiz mumkin. Belgilar: K — keldi, Kch — kechikdi, Y — kelmadi, S — sababli. Ballar 0–100 oralig'ida ko'rsatiladi.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        item {
+            CleanCard(modifier = Modifier.fillMaxWidth()) {
+                Text("Hammasini yuklab olish", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Markaz ochilgan kundan bugungacha barcha hisobotlar Excel formatida Downloads/Talim Nazorati papkasiga yuklanadi.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                ModernToolbarButton(
+                    text = if (exportingTag == "all") "Yuklanmoqda..." else "Hammasini yuklab olish",
+                    icon = Icons.Default.TableView,
+                    tone = ToolbarButtonTone.PRIMARY,
+                    enabled = exportingTag == null,
+                    isLoading = exportingTag == "all",
+                    onClick = {
+                        exportingTag = "all"
+                        scope.launch {
+                            var saved = 0
+                            val failed = mutableListOf<String>()
+                            val mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                            for (kind in ReportKind.entries) {
+                                val res = onExportFile(kind, true, null, null)
+                                val file = res.getOrNull()
+                                if (file != null && saveExportToDownloads(context, file, mime) != null) saved++
+                                else failed.add(kind.titleUz)
+                            }
+                            exportingTag = null
+                            onShowMessage(
+                                if (failed.isEmpty()) "$saved ta hisobot Downloads/Talim Nazorati papkasiga yuklandi."
+                                else "$saved ta yuklandi. Yuklanmadi: ${failed.joinToString()}"
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("export_all_reports")
                 )
             }
         }

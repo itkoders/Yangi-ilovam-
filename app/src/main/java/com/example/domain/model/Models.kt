@@ -43,14 +43,14 @@ enum class NotificationType(val labelUz: String) {
 }
 
 enum class ReportKind(val titleUz: String, val subtitleUz: String) {
-    JURNAL("Elektron jurnal (Excel)", "Oylik davomat, vazifa va baholar jadvali"),
+    JURNAL("Elektron jurnal (Excel)", "Har bir sana uchun davomat (K, Kch, Y, S), uy vazifasi va baho"),
     OQUVCHILAR("O'quvchilar hisoboti", "Barcha o'quvchilar va guruh ma'lumotlari"),
-    DAVOMAT("Davomat hisoboti", "Oylik davomat foizi, kelmagan va kechikkan darslar"),
-    VAZIFALAR("Uy vazifalari hisoboti", "Vazifa bajarish foizi va tayyorgarlik ballari"),
+    DAVOMAT("Davomat hisoboti", "Har bir o'quvchi uchun keldi, kechikdi va kelmagan darslar soni hamda foizi"),
+    VAZIFALAR("Uy vazifalari hisoboti", "Har bir o'quvchining uy vazifalari bajarilishi va ballari"),
     TESTLAR("Test natijalari", "Onlayn va OMR testlar bo'yicha natijalar"),
     RASCH("Rasch tahlili", "Theta, qiyinlik darajasi, Infit/Outfit MNSQ"),
     REYTING("O'quvchilar reytingi", "Umumiy rivojlanish reytingi va akademik ballar"),
-    OYLIK_TOLOVLAR("Oylik to'lovlar", "Oylik tushumlar va to'lov tarixi"),
+    OYLIK_TOLOVLAR("Oylik to'lovlar", "Har oy qancha to'lov tushgani va har bir to'lov sanasi"),
     QARZDORLAR("Qarzdorlar hisoboti", "Qarzdor o'quvchilar va qolgan summalar"),
     UMUMIY_MOLIYA("Umumiy moliyaviy hisobot", "Jami reja, chegirma, tushum va qarzdorlik")
 }
