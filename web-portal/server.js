@@ -444,6 +444,22 @@ const SCHEMA_STATEMENTS = [
     key TEXT PRIMARY KEY,
     sent_at_epoch BIGINT NOT NULL DEFAULT 0
   )`,
+  `CREATE TABLE IF NOT EXISTS pending_pushes (
+    id BIGSERIAL PRIMARY KEY,
+    center_id TEXT NOT NULL,
+    student_ids TEXT NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT '',
+    created_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS parent_push_optout (
+    center_id TEXT NOT NULL,
+    student_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    PRIMARY KEY (center_id, student_id, kind)
+  )`,
+  `ALTER TABLE centers ADD COLUMN IF NOT EXISTS payment_due_day INTEGER NOT NULL DEFAULT 10`,
   `UPDATE tariff_plans SET max_students = 20 WHERE is_free = true AND max_students = 30`,
   `UPDATE centers SET max_students = 20 WHERE plan_id IN (SELECT id FROM tariff_plans WHERE is_free = true) AND max_students = 30`,
   `ALTER TABLE centers ADD COLUMN IF NOT EXISTS keep_forever BOOLEAN NOT NULL DEFAULT FALSE`,
@@ -3210,13 +3226,30 @@ app.post('/api/center/push-test', async (req, res) => {
   }
 });
 
-// Talaba ota-onalari qurilmalariga bildirishnoma (javobni kutmaydi; xatolar logga yoziladi).
+// Talaba ota-onalari qurilmalariga bildirishnoma. Kechasi (jim soat) "score" va "payment"
+// xabarlari navbatga qo'yiladi va ertalab 08:00 da yuboriladi. O'chirib qo'yilgan turlar yuborilmaydi.
+const PUSH_QUIET_KINDS = new Set(['score', 'payment']);
 function pushToStudentParents(centerId, studentIds, title, body, kind) {
   const ids = [...new Set((studentIds || []).map(String).filter(Boolean))];
   if (!ids.length || !loadFcmServiceAccount()) return;
+  const hour = tashkentNow().hour;
+  if (PUSH_QUIET_KINDS.has(kind) && (hour >= 22 || hour < 8)) {
+    pool.query(
+      'INSERT INTO pending_pushes (center_id, student_ids, title, body, kind, created_at_epoch) VALUES ($1,$2,$3,$4,$5,$6)',
+      [centerId, ids.join(','), title, body, kind, Date.now()]
+    ).catch((e) => console.error('[push] navbatga qo\'yilmadi:', e.message));
+    return;
+  }
+  sendParentPush(centerId, ids, title, body, kind);
+}
+
+function sendParentPush(centerId, ids, title, body, kind) {
   pool.query(
-    "SELECT token FROM push_tokens WHERE center_id = $1 AND subject_kind = 'PARENT' AND subject_id = ANY($2::text[])",
-    [centerId, ids]
+    `SELECT t.token FROM push_tokens t
+      WHERE t.center_id = $1 AND t.subject_kind = 'PARENT' AND t.subject_id = ANY($2::text[])
+        AND NOT EXISTS (SELECT 1 FROM parent_push_optout o
+                         WHERE o.center_id = t.center_id AND o.student_id = t.subject_id AND o.kind = $3)`,
+    [centerId, ids, kind]
   )
     .then((r) => sendPushToTokens(r.rows, { title, body, data: { kind, centerId } }))
     .catch((e) => console.error('[push] ota-ona:', e.message));
@@ -3993,7 +4026,8 @@ app.get('/api/center/dashboard', requireRole('ADMIN', 'TEACHER'), async (req, re
         plan: centerRow.plan || 'PRO',
         status: centerRow.status || 'ACTIVE',
         renderPortalUrl: centerRow.render_portal_url || '',
-        createdAtEpoch: Number(centerRow.created_at_epoch || 0)
+        createdAtEpoch: Number(centerRow.created_at_epoch || 0),
+        paymentDueDay: Number(centerRow.payment_due_day || 10)
       },
       myTeacher,
       teachers: teachersRes.rows,
@@ -4890,7 +4924,7 @@ async function sendAbsenceAndDebtReminders(centerId, now) {
   for (const d of debtors) {
     if (!(await claimPushLog(`debt|${centerId}|${now.monthKey}|${d.student_id}|${weekBucket}`))) continue;
     pushToStudentParents(centerId, [d.student_id], "To'lov eslatmasi",
-      `${d.student_name}: ${Number(d.debt_amount).toLocaleString('en-US')} so'm qarz bor. Iltimos, to'lovni amalga oshiring.`, 'payment');
+      `${d.student_name}: ${Number(d.debt_amount).toLocaleString('en-US')} so'm qarz bor. Iltimos, to'lovni amalga oshiring.`, 'debt');
   }
 }
 
@@ -4914,21 +4948,118 @@ async function sendDailyAdminSummary(centerId, now) {
   });
 }
 
+// To'lov muddatidan 3 kun oldin, hali to'liq to'lamagan o'quvchilar ota-onasiga eslatma.
+async function sendPaymentDueReminders(centerId, now) {
+  const center = (await pool.query('SELECT payment_due_day FROM centers WHERE id = $1', [centerId])).rows[0];
+  const due = Number(center?.payment_due_day || 0);
+  if (!due || now.dayOfMonth !== due - 3) return;
+  const students = (await pool.query(
+    `SELECT s.id, s.full_name FROM students s
+      WHERE s.center_id = $1
+        AND NOT EXISTS (SELECT 1 FROM payment_records p
+                         WHERE p.center_id = s.center_id AND p.student_id = s.id
+                           AND p.month_key = $2 AND p.debt_amount <= 0)`,
+    [centerId, now.monthKey]
+  )).rows;
+  for (const st of students) {
+    if (!(await claimPushLog(`due|${centerId}|${now.monthKey}|${st.id}`))) continue;
+    pushToStudentParents(centerId, [st.id], "To'lov muddati yaqinlashmoqda",
+      `${st.full_name}: to'lov muddati ${due}-sana. Iltimos, oldindan to'lang.`, 'due');
+  }
+}
+
+// Navbatda turgan (kechasi kelgan) xabarlarni ertalab yuboradi.
+async function flushPendingPushes() {
+  const rows = (await pool.query(
+    'DELETE FROM pending_pushes RETURNING center_id, student_ids, title, body, kind'
+  )).rows;
+  for (const r of rows) {
+    sendParentPush(r.center_id, String(r.student_ids).split(',').filter(Boolean), r.title, r.body, r.kind);
+  }
+}
+
 async function runDailyPushJobs() {
   if (!pool || !loadFcmServiceAccount()) return;
   await ensureSchema();
   const now = tashkentNow();
+  if (now.hour === 8) {
+    await flushPendingPushes().catch((e) => console.error('[push] navbat:', e.message));
+    return;
+  }
   if (now.hour !== 18 && now.hour !== 21) return;
   const centers = (await pool.query('SELECT DISTINCT center_id FROM push_tokens')).rows.map((r) => r.center_id);
   for (const centerId of centers) {
     try {
-      if (now.hour === 18) await sendAbsenceAndDebtReminders(centerId, now);
-      else await sendDailyAdminSummary(centerId, now);
+      if (now.hour === 18) {
+        await sendAbsenceAndDebtReminders(centerId, now);
+        await sendPaymentDueReminders(centerId, now);
+      } else {
+        await sendDailyAdminSummary(centerId, now);
+      }
     } catch (e) {
       console.error('[push] kunlik ish xatosi:', centerId, e.message);
     }
   }
 }
+
+// Admin: oylik to'lov kunini belgilaydi (4..28). Shu kunga 3 kun qolganda eslatma yuboriladi.
+app.post('/api/center/payment-due-day', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Neon ulanmagan.' });
+  const centerId = String(req.body?.centerId || '').trim();
+  const day = Number(req.body?.day);
+  try {
+    await ensureSchema();
+    const center = await requireAdminCenter(req, centerId);
+    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    if (!Number.isInteger(day) || day < 4 || day > 28) {
+      return res.status(400).json({ error: "To'lov kuni 4 va 28 oralig'ida bo'lishi kerak." });
+    }
+    await pool.query('UPDATE centers SET payment_due_day = $1 WHERE id = $2', [day, centerId]);
+    res.json({ ok: true, day });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Ota-ona: qaysi turdagi bildirishnomalar o'chirilgan (GET) va o'zgartirish (POST).
+const PARENT_PUSH_KINDS = ['score', 'payment', 'absent', 'debt', 'due'];
+app.get('/api/push/preferences', chatAuth, async (req, res) => {
+  try {
+    await ensureSchema();
+    const u = req.chatUser;
+    if (u.kind !== 'PARENT') return res.json({ disabled: [] });
+    const rows = (await pool.query(
+      'SELECT kind FROM parent_push_optout WHERE center_id = $1 AND student_id = $2', [u.centerId, u.id]
+    )).rows;
+    res.json({ disabled: rows.map((r) => r.kind) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/push/preferences', chatAuth, async (req, res) => {
+  try {
+    await ensureSchema();
+    const u = req.chatUser;
+    if (u.kind !== 'PARENT') return res.status(403).json({ error: "Faqat ota-onalar uchun." });
+    const kind = String(req.body?.kind || '').toLowerCase();
+    if (!PARENT_PUSH_KINDS.includes(kind)) return res.status(400).json({ error: "Noto'g'ri bildirishnoma turi." });
+    if (req.body?.enabled === false) {
+      await pool.query(
+        'INSERT INTO parent_push_optout (center_id, student_id, kind) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
+        [u.centerId, u.id, kind]
+      );
+    } else {
+      await pool.query(
+        'DELETE FROM parent_push_optout WHERE center_id = $1 AND student_id = $2 AND kind = $3',
+        [u.centerId, u.id, kind]
+      );
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 app.listen(PORT, () => {
   console.log(`Ta'lim Nazorati Render Web Portal listening on port ${PORT}`);

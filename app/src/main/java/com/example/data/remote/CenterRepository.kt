@@ -169,7 +169,8 @@ class CenterRepository(
             plan = c?.optString("plan").orEmpty().ifBlank { "PRO" },
             status = c?.optString("status").orEmpty().ifBlank { "ACTIVE" },
             renderPortalUrl = c?.optString("renderPortalUrl").orEmpty(),
-            createdAtEpoch = c?.optLong("createdAtEpoch", 0L) ?: 0L
+            createdAtEpoch = c?.optLong("createdAtEpoch", 0L) ?: 0L,
+            paymentDueDay = c?.optLong("paymentDueDay", 10L) ?: 10L
         )
         return CenterCloudSnapshot(
             center = center,
@@ -2114,6 +2115,7 @@ private fun JSONObject.toTutoringCenter() = TutoringCenter(
     plan = colStr("plan", "PRO"),
     maxStudents = colLong("max_students", 500L),
     renderPortalUrl = colStr("render_portal_url"),
+    paymentDueDay = colLong("payment_due_day", 10L),
     version = colLong("version", 1L),
     createdAtEpoch = colLong("created_at_epoch", 0L),
     updatedAtEpoch = colLong("updated_at_epoch", 0L)

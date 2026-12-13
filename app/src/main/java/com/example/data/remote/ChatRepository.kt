@@ -148,6 +148,32 @@ object ChatRepository {
         Result.failure(e)
     }
 
+    /** Ota-ona: o'chirib qo'yilgan bildirishnoma turlari. */
+    suspend fun getPushDisabledKinds(identity: ChatIdentity): Result<Set<String>> = try {
+        val json = PortalApi.getWithHeaders("/api/push/preferences", identity.headers())
+        val arr = json.optJSONArray("disabled")
+        val kinds = arr?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty().toSet()
+        Result.success(kinds)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    /** Ota-ona: bitta bildirishnoma turini yoqish/o'chirish. */
+    suspend fun setPushPreference(identity: ChatIdentity, kind: String, enabled: Boolean): Result<Unit> = try {
+        PortalApi.postWithHeaders(
+            "/api/push/preferences",
+            identity.headers(),
+            JSONObject().put("kind", kind).put("enabled", enabled)
+        )
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
     /** Qurilmaning bildirishnoma (FCM) tokenini serverga saqlaydi. */
     suspend fun registerPushToken(identity: ChatIdentity, token: String): Result<Unit> = try {
         PortalApi.postWithHeaders("/api/push/token", identity.headers(), JSONObject().put("token", token))

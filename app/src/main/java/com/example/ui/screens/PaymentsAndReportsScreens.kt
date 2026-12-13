@@ -30,6 +30,8 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TableView
 import androidx.compose.material3.AlertDialog
 import com.example.ui.components.ExportPeriod
+import com.example.data.remote.PortalApi
+import org.json.JSONObject
 import com.example.ui.components.ExportPeriodDialog
 import com.example.ui.components.exportPeriodLabel
 import androidx.compose.material3.DropdownMenuItem
@@ -503,6 +505,52 @@ fun ReportsScreen(
             }
         }
 
+        item {
+            if (!PortalApi.adminKey.isNullOrBlank()) {
+                var dueText by remember(data.center.paymentDueDay) { mutableStateOf(data.center.paymentDueDay.toString()) }
+                CleanCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("To'lov kuni", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Har oyning shu kunidan 3 kun oldin, to'lamagan o'quvchilar ota-onasiga eslatma boradi (4–28).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = dueText,
+                        onValueChange = { dueText = it.filter { ch -> ch.isDigit() }.take(2) },
+                        label = { Text("Kun") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    ModernToolbarButton(
+                        text = "Saqlash",
+                        icon = Icons.Default.DateRange,
+                        tone = ToolbarButtonTone.PRIMARY,
+                        onClick = {
+                            val day = dueText.toIntOrNull()
+                            if (day == null || day !in 4..28) {
+                                onShowMessage("To'lov kuni 4 va 28 oralig'ida bo'lishi kerak.")
+                            } else {
+                                scope.launch {
+                                    runCatching {
+                                        PortalApi.postAdmin(
+                                            "/api/center/payment-due-day",
+                                            JSONObject().put("centerId", data.center.id).put("day", day)
+                                        )
+                                    }.onSuccess { onShowMessage("To'lov kuni saqlandi: $day") }
+                                        .onFailure { err -> onShowMessage(err.localizedMessage ?: "Saqlashda xatolik.") }
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("payment_due_save")
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
         item {
             val selectedStudent = data.students.firstOrNull { it.id == selectedStudentId }
             CleanCard(modifier = Modifier.fillMaxWidth()) {

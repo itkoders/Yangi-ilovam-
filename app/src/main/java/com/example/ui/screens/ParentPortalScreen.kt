@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import com.example.data.remote.ChatIdentity
+import com.example.data.remote.ChatRepository
 import com.example.data.remote.TestBlockRepository
 import com.example.data.remote.TestBlockPending
 import com.example.data.remote.TestPdfRepository
@@ -532,6 +533,9 @@ fun ParentPortalContent(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (selectedTab == 0 && portalKey.isNotBlank() && !isPreviewMode) {
+            item { PushPreferencesCard(portalKey = portalKey) }
+        }
         if (selectedTab == 5 && portalKey.isNotBlank()) {
             item {
                 ChatHomeScreen(
@@ -2095,3 +2099,52 @@ private fun parseGroupTopJson(json: String): List<Triple<Int, String, Double>> =
         Triple(o.optInt("place"), o.optString("label"), o.optDouble("score"))
     }
 }.getOrDefault(emptyList())
+
+/** Ota-ona: qaysi turdagi bildirishnomalar telefonga kelsin. */
+@Composable
+fun PushPreferencesCard(portalKey: String) {
+    val identity = remember(portalKey) { ChatIdentity(portalKey = portalKey) }
+    val scope = rememberCoroutineScope()
+    var disabled by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var loaded by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(portalKey) {
+        ChatRepository.getPushDisabledKinds(identity).onSuccess { disabled = it }
+        loaded = true
+    }
+
+    val options = listOf(
+        "score" to "Test natijalari",
+        "payment" to "To'lovlar",
+        "absent" to "Darsga kelmadi",
+        "debt" to "Qarz eslatmasi",
+        "due" to "To'lov muddati eslatmasi"
+    )
+    CleanCard(modifier = Modifier.fillMaxWidth()) {
+        Text("Bildirishnomalar", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(
+            text = "Qaysi xabarlar telefoningizga kelishini tanlang.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        options.forEach { (kind, label) ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(label, modifier = Modifier.weight(1f))
+                Switch(
+                    checked = kind !in disabled,
+                    enabled = loaded && !busy,
+                    onCheckedChange = { on ->
+                        busy = true
+                        scope.launch {
+                            ChatRepository.setPushPreference(identity, kind, on).onSuccess {
+                                disabled = if (on) disabled - kind else disabled + kind
+                            }
+                            busy = false
+                        }
+                    }
+                )
+            }
+        }
+    }
+}

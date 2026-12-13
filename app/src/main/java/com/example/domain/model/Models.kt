@@ -111,6 +111,7 @@ data class TutoringCenter(
     val planId: String = "",
     val maxStudents: Long = 500L,
     val renderPortalUrl: String = "",
+    val paymentDueDay: Long = 10L,
     val version: Long = 1L,
     val createdAtEpoch: Long = 0L,
     val updatedAtEpoch: Long = 0L
