@@ -38,10 +38,12 @@ object BatteryAccess {
     fun isUnrestricted(context: Context): Boolean {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         val batteryOk = pm.isIgnoringBatteryOptimizations(context.packageName)
-        val backgroundOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            !am.isBackgroundRestricted
-        } else true
+        var backgroundOk = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val am: ActivityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val restricted: Boolean = am.isBackgroundRestricted
+            backgroundOk = !restricted
+        }
         return batteryOk && backgroundOk
     }
 
