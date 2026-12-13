@@ -3228,10 +3228,15 @@ app.post('/api/center/push-test', async (req, res) => {
 
 // Talaba ota-onalari qurilmalariga bildirishnoma. Kechasi (jim soat) "score" va "payment"
 // xabarlari navbatga qo'yiladi va ertalab 08:00 da yuboriladi. O'chirib qo'yilgan turlar yuborilmaydi.
-const PUSH_QUIET_KINDS = new Set(['score', 'payment']);
+// Sokin soatlarda ham bildirishnoma darhol yuboriladi (navbatga qo'yilmaydi). Ota-ona o'chirgan turlar baribir yuborilmaydi.
+const PUSH_QUIET_KINDS = new Set();
 function pushToStudentParents(centerId, studentIds, title, body, kind) {
   const ids = [...new Set((studentIds || []).map(String).filter(Boolean))];
-  if (!ids.length || !loadFcmServiceAccount()) return;
+  if (!ids.length) return;
+  if (!loadFcmServiceAccount()) {
+    console.warn(`[push] o'tkazib yuborildi (FCM sozlanmagan) kind=${kind}`);
+    return;
+  }
   const hour = tashkentNow().hour;
   if (PUSH_QUIET_KINDS.has(kind) && (hour >= 22 || hour < 8)) {
     pool.query(
@@ -3251,7 +3256,10 @@ function sendParentPush(centerId, ids, title, body, kind) {
                          WHERE o.center_id = t.center_id AND o.student_id = t.subject_id AND o.kind = $3)`,
     [centerId, ids, kind]
   )
-    .then((r) => sendPushToTokens(r.rows, { title, body, data: { kind, centerId } }))
+    .then((r) => {
+      if (!r.rows.length) console.warn(`[push] ota-ona tokeni topilmadi kind=${kind} ids=${ids.join(',')}`);
+      return sendPushToTokens(r.rows, { title, body, data: { kind, centerId } });
+    })
     .catch((e) => console.error('[push] ota-ona:', e.message));
 }
 

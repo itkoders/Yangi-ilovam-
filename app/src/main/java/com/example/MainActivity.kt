@@ -2,6 +2,7 @@ package com.example
 
 import com.example.domain.update.AppUpdateInfo
 import com.example.ui.components.IntroAdGate
+import com.example.ui.components.BatteryAccessGate
 import com.example.ui.screens.ForcedUpdateScreen
 import kotlinx.coroutines.cancel
 import androidx.compose.foundation.background
@@ -272,7 +273,7 @@ class MainActivity : ComponentActivity() {
                         progress = updateProgress,
                         onUpdate = { AppUpdateInstaller.onUserTap(context, pendingForced.downloadUrl) }
                     )
-                    else -> AppBackground {
+                    else -> BatteryAccessGate { AppBackground {
                         IntroAdGate {
                             AppLaunchGate {
                                 AppContent(
@@ -283,7 +284,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         }
-                    }
+                    } }
                 }
             }
         }
