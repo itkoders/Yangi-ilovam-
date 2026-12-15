@@ -424,6 +424,7 @@ const SCHEMA_STATEMENTS = [
   `ALTER TABLE assessment_tests ADD COLUMN IF NOT EXISTS availability_mode TEXT NOT NULL DEFAULT 'DOIMIY'`,
   `ALTER TABLE assessment_tests ADD COLUMN IF NOT EXISTS window_start_epoch BIGINT NOT NULL DEFAULT 0`,
   `ALTER TABLE assessment_tests ADD COLUMN IF NOT EXISTS window_end_epoch BIGINT NOT NULL DEFAULT 0`,
+  `ALTER TABLE assessment_tests ADD COLUMN IF NOT EXISTS assigned_student_ids_json JSONB NOT NULL DEFAULT '[]'::jsonb`,
   `ALTER TABLE parent_portals ADD COLUMN IF NOT EXISTS group_rank INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE parent_portals ADD COLUMN IF NOT EXISTS group_size INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE parent_portals ADD COLUMN IF NOT EXISTS group_top_json TEXT NOT NULL DEFAULT '[]'`,
@@ -2681,6 +2682,19 @@ app.get('/api/parent/snapshot-key', async (req, res) => {
 });
 
 // Ota-ona ko'radigan test: to'g'ri javob (correctOption) olib tashlanadi
+// Test shu o'quvchiga ko'rinadimi: alohida tayinlangan ro'yxat ustun; bo'lmasa sinf (group_id); ikkalasi ham bo'sh bo'lsa hammaga.
+function parseAssignedStudentIds(test) {
+  const raw = test.assigned_student_ids_json;
+  const ids = Array.isArray(raw) ? raw : (() => { try { return JSON.parse(raw || '[]'); } catch (e) { return []; } })();
+  return Array.isArray(ids) ? ids.map(String) : [];
+}
+function studentCanTakeTest(test, student) {
+  const ids = parseAssignedStudentIds(test);
+  if (ids.length) return ids.includes(String(student.id));
+  if (test.group_id) return String(test.group_id) === String(student.group_id || '');
+  return true;
+}
+
 function stripCorrectAnswers(test) {
   const qs = sanitizeJsonList(test.questions_json).map((q) => {
     const { correctOption, ...rest } = q || {};
@@ -2718,6 +2732,42 @@ app.post('/api/center/tests/assign-group', chatAuth, chatStaffOnly, async (req, 
       [groupId, nowEpoch(), testId, centerId]
     );
     res.json({ ok: true, groupId });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// O'qituvchi/admin: testni alohida o'quvchilarga tayinlaydi. studentIds bo'sh bo'lsa tayinlash olib tashlanadi (sinf/hammaga qaytadi).
+app.post('/api/center/tests/assign-students', chatAuth, chatStaffOnly, async (req, res) => {
+  try {
+    await ensureSchema();
+    const centerId = req.chatUser.centerId;
+    const testId = sanitizeShort(req.body?.testId, 64);
+    const studentIds = (Array.isArray(req.body?.studentIds) ? req.body.studentIds : [])
+      .map((x) => sanitizeShort(x, 64)).filter(Boolean).slice(0, 500);
+    if (!testId) return res.status(400).json({ error: "Test ID kerak." });
+    const t = (await pool.query(
+      'SELECT id, teacher_uid FROM assessment_tests WHERE id = $1 AND center_id = $2 LIMIT 1',
+      [testId, centerId]
+    )).rows[0];
+    if (!t) return res.status(404).json({ error: 'Test topilmadi.' });
+    if (req.chatUser.kind === 'TEACHER' && t.teacher_uid !== req.chatUser.teacherUid) {
+      return res.status(403).json({ error: "Faqat o'zingiz yaratgan testni biriktira olasiz." });
+    }
+    if (studentIds.length) {
+      const found = (await pool.query(
+        'SELECT id FROM students WHERE center_id = $1 AND id = ANY($2::text[])',
+        [centerId, studentIds]
+      )).rows.map((r) => r.id);
+      const missing = studentIds.filter((id) => !found.includes(id));
+      if (missing.length) return res.status(404).json({ error: "Ba'zi o'quvchilar topilmadi." });
+    }
+    await pool.query(
+      `UPDATE assessment_tests SET assigned_student_ids_json = $1::jsonb, version = version + 1, updated_at_epoch = $2
+       WHERE id = $3 AND center_id = $4`,
+      [JSON.stringify(studentIds), nowEpoch(), testId, centerId]
+    );
+    res.json({ ok: true, studentIds });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -3725,7 +3775,8 @@ app.get('/api/parent/tests-key', async (req, res) => {
     const found = await studentByPortalKey(portalKey);
     if (!found) return res.status(401).json({ error: "Login yoki kirish kodi noto'g'ri." });
     const { student, center } = found;
-    const tests = (await pool.query('SELECT * FROM assessment_tests WHERE center_id = $1 ORDER BY created_at_epoch DESC', [center.id])).rows;
+    const tests = (await pool.query('SELECT * FROM assessment_tests WHERE center_id = $1 ORDER BY created_at_epoch DESC', [center.id])).rows
+      .filter((t) => studentCanTakeTest(t, student));
     const attempts = (await pool.query(
       'SELECT * FROM test_attempts WHERE center_id = $1 AND student_id = $2 ORDER BY submitted_at_epoch DESC',
       [center.id, student.id]
@@ -4420,6 +4471,7 @@ app.post('/api/parent/submit-test', resolveParent, async (req, res) => {
     if (!test) return res.status(404).json({ error: 'Test topilmadi.' });
     const stu = (await pool.query('SELECT * FROM students WHERE id = $1 AND center_id = $2 LIMIT 1', [studentId, centerId])).rows[0];
     if (!stu) return res.status(404).json({ error: "O'quvchi topilmadi." });
+    if (!studentCanTakeTest(test, stu)) return res.status(403).json({ error: 'Bu test sizga tayinlanmagan.' });
     if (await activeTestBlock(centerId, studentId, testId)) {
       return res.status(403).json({ error: TEST_BLOCK_MESSAGE, blocked: true });
     }
