@@ -2292,6 +2292,7 @@ private fun JSONObject.toAssessmentTest(): AssessmentTest {
             .ifBlank { TestAvailabilityMode.DOIMIY.name },
         windowStartEpoch = colLong("window_start_epoch", 0L),
         windowEndEpoch = colLong("window_end_epoch", 0L),
+        assignedStudentIds = colStringList("assigned_student_ids_json"),
         version = colLong("version", 1L),
         createdAtEpoch = colLong("created_at_epoch", 0L),
         updatedAtEpoch = colLong("updated_at_epoch", 0L)

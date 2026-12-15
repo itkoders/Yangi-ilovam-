@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -153,6 +154,7 @@ fun TestsScreen(
     onDuplicateTest: (AssessmentTest) -> Unit = {},
     onAttachTestPdf: (AssessmentTest, String, String) -> Unit = { _, _, _ -> },
     onAssignTestGroup: (AssessmentTest, String) -> Unit = { _, _ -> },
+    onAssignTestStudents: (AssessmentTest, List<String>) -> Unit = { _, _ -> },
     onDeleteTest: (String) -> Unit = {},
     onShowMessage: (String) -> Unit = {}
 ) {
@@ -163,6 +165,7 @@ fun TestsScreen(
     var pdfTargetTest by remember { mutableStateOf<AssessmentTest?>(null) }
     // Test kartasidagi "Sinf" tugmasi: test qaysi sinfga biriktirilishini tanlaydi
     var groupTargetTest by remember { mutableStateOf<AssessmentTest?>(null) }
+    var studentTargetTest by remember { mutableStateOf<AssessmentTest?>(null) }
     val pdfContext = LocalContext.current
     val pdfScope = rememberCoroutineScope()
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -476,6 +479,12 @@ fun TestsScreen(
                                     tone = ToolbarButtonTone.OUTLINED,
                                     onClick = { groupTargetTest = test }
                                 )
+                                ModernToolbarButton(
+                                    text = "O'quvchilar",
+                                    icon = Icons.Default.Group,
+                                    tone = ToolbarButtonTone.OUTLINED,
+                                    onClick = { studentTargetTest = test }
+                                )
                             }
                             if (canManageTests) {
                                 ModernToolbarButton(
@@ -544,6 +553,41 @@ fun TestsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { groupTargetTest = null }) { Text("Yopish") }
+            }
+        )
+    }
+
+    studentTargetTest?.let { targetTest ->
+        var picked by remember(targetTest.id) { mutableStateOf(targetTest.assignedStudentIds.toSet()) }
+        AlertDialog(
+            onDismissRequest = { studentTargetTest = null },
+            title = { Text("O'quvchilarga tayinlash") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        "\"${targetTest.title}\" testi faqat tanlangan o'quvchilar kabinetida ko'rinadi. Hech kim tanlanmasa, sinf (guruh) qoidasi amal qiladi.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    data.students.forEach { st ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Checkbox(
+                                checked = st.id in picked,
+                                onCheckedChange = { on -> picked = if (on) picked + st.id else picked - st.id }
+                            )
+                            Text("${st.fullName} (${st.groupName})", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val chosen = picked.toList()
+                    studentTargetTest = null
+                    onAssignTestStudents(targetTest, chosen)
+                }) { Text("Saqlash") }
+            },
+            dismissButton = {
+                TextButton(onClick = { studentTargetTest = null }) { Text("Bekor qilish") }
             }
         )
     }

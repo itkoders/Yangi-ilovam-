@@ -1389,6 +1389,22 @@ class MainViewModel(
         }
     }
 
+    fun assignTestStudents(test: AssessmentTest, studentIds: List<String>) {
+        val data = requireOnlineAndData() ?: return
+        if (!data.isAdmin && data.myTeacherRecord?.canManageTests == false) {
+            _snackbarMessage.value = "Testni biriktirish huquqi cheklangan."
+            return
+        }
+        viewModelScope.launch {
+            TestGroupRepository.assignStudents(staffChatIdentity(data), test.id, studentIds)
+                .onSuccess {
+                    _snackbarMessage.value = if (studentIds.isEmpty()) "\"${test.title}\" uchun alohida tayinlash olib tashlandi."
+                    else "\"${test.title}\" testi ${studentIds.size} ta o'quvchiga tayinlandi."
+                }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Tayinlashda xatolik." }
+        }
+    }
+
     fun deleteTest(testId: String) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin && data.myTeacherRecord?.canManageTests == false) {

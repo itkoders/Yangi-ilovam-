@@ -350,6 +350,7 @@ data class AssessmentTest(
     val availabilityMode: String = TestAvailabilityMode.DOIMIY.name,
     val windowStartEpoch: Long = 0L,
     val windowEndEpoch: Long = 0L,
+    val assignedStudentIds: List<String> = emptyList(),
     val version: Long = 1L,
     val createdAtEpoch: Long = 0L,
     val updatedAtEpoch: Long = 0L
