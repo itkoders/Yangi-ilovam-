@@ -17,4 +17,18 @@ object TestGroupRepository {
     } catch (e: Exception) {
         Result.failure(e)
     }
+
+    /** Testni alohida o'quvchilarga tayinlash. Bo'sh ro'yxat tayinlashni olib tashlaydi (sinf/hammaga qaytadi). */
+    suspend fun assignStudents(identity: ChatIdentity, testId: String, studentIds: List<String>): Result<Unit> = try {
+        PortalApi.postWithHeaders(
+            "/api/center/tests/assign-students",
+            identity.headers(),
+            JSONObject().put("testId", testId).put("studentIds", org.json.JSONArray(studentIds))
+        )
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
 }

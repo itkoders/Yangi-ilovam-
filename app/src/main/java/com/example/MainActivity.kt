@@ -1455,6 +1455,7 @@ private fun AuthenticatedAppShell(
                                                         onDuplicateTest = viewModel::duplicateTest,
                                                         onAttachTestPdf = viewModel::attachTestPdf,
                                                         onAssignTestGroup = viewModel::assignTestGroup,
+                                                        onAssignTestStudents = viewModel::assignTestStudents,
                                                         onDeleteTest = viewModel::deleteTest,
                                                         onImportFromFile = { uri, mime, cb ->
                                                             viewModel.importQuestionsFromFile(context, uri, mime, cb)
