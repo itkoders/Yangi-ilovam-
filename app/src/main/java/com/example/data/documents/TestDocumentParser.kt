@@ -1413,7 +1413,7 @@ object TestDocumentParser {
 
     /** HTML test fayli: sahifa ichidagi `const questions=[{q,opts,a}]` massividan savollarni oladi. */
     private fun tryParseEmbeddedHtmlTest(rawBytes: ByteArray, lowerName: String): ParsedTestImportResult? {
-        val isHtmlName = lowerName.endsWith(".html") || lowerName.endsWith(".htm") || lowerName.contains("text/html")
+        val isHtmlName = lowerName.contains(".html") || lowerName.contains(".htm") || lowerName.contains("text/html")
         val text = decodeBestText(rawBytes)
         if (!isHtmlName && !text.contains("<html", ignoreCase = true)) return null
         val match = Regex("const\\s+questions\\s*=\\s*(\\[[\\s\\S]*?\\])\\s*;").find(text) ?: return null

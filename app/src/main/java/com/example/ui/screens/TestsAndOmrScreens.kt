@@ -1107,7 +1107,7 @@ private fun CreateTestDialog(
 
                 if (builderTab == 0) {
                     ModernSecondaryButton(
-                        text = "PDF, Excel, Word fayldan yuklash",
+                        text = "PDF, Excel, Word, HTML fayldan yuklash",
                         icon = Icons.Default.UploadFile,
                         tonal = true,
                         onClick = { filePicker.launch(arrayOf("*/*")) },
