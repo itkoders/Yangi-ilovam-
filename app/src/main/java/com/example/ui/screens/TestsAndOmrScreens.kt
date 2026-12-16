@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.example.data.documents.ParsedTestImportResult
 import com.example.data.remote.TestPdfRepository
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Group
@@ -145,7 +146,7 @@ fun TestsScreen(
     lastAttempt: TestAttempt?,
     onClearLastAttempt: () -> Unit,
     onCreateTest: (String, String, String, Int, List<TestQuestion>, String, Long, Long, TestPdfRepository.PickedPdf?) -> Unit,
-    onImportFromFile: (Uri, String, (List<TestQuestion>) -> Unit) -> Unit,
+    onImportFromFile: (Uri, String, (ParsedTestImportResult) -> Unit) -> Unit,
     onStartOnlineTest: (AssessmentTest, StudentRecord) -> Unit,
     onOpenOmrScanner: (AssessmentTest) -> Unit,
     onPrintOmrPdf: suspend (AssessmentTest) -> Result<File>,
@@ -812,7 +813,7 @@ private fun StudentPickerForTestDialog(
 private fun CreateTestDialog(
     data: SessionData,
     onDismiss: () -> Unit,
-    onImportFromFile: (Uri, String, (List<TestQuestion>) -> Unit) -> Unit,
+    onImportFromFile: (Uri, String, (ParsedTestImportResult) -> Unit) -> Unit,
     onShowMessage: (String) -> Unit,
     onSave: (String, String, String, Int, List<TestQuestion>, String, Long, Long, TestPdfRepository.PickedPdf?) -> Unit
 ) {
@@ -885,9 +886,12 @@ private fun CreateTestDialog(
         if (uri != null) {
             val mime = context.contentResolver.getType(uri) ?: uri.toString()
             onImportFromFile(uri, mime) { imported ->
-                questions = questions + imported.mapIndexed { idx, q ->
+                questions = questions + imported.questions.mapIndexed { idx, q ->
                     q.copy(index = (questions.size + idx + 1).toLong())
                 }
+                // Fayldagi sarlavha va vaqtni avtomatik qo'yamiz (faqat maydon bo'sh bo'lsa)
+                if (title.isBlank()) imported.title?.let { title = it }
+                imported.durationMinutes?.let { durationStr = it.coerceIn(1, 360).toString() }
                 // Import qilingan savollar "Savol tuzish" bo'limida turadi: shu bo'limga o'tamiz
                 builderTab = 0
             }
@@ -1146,7 +1150,7 @@ private fun CreateTestDialog(
 
                     if (questions.isNotEmpty()) {
                         Text(
-                            "Qo'shilgan savollar (${questions.size} ta):",
+                            "Qo'shilgan savollar (${questions.size} ta — yopiq: ${questions.count { it.typeEnum() == QuestionType.YOPIQ }}, ochiq: ${questions.count { it.typeEnum() == QuestionType.OCHIQ }}):",
                             style = MaterialTheme.typography.labelLarge,
                             color = PrimaryBlue
                         )
