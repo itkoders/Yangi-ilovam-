@@ -33,6 +33,7 @@ object TestDocumentParser {
             return ParsedTestImportResult(emptyList(), "Bo'sh fayl", listOf("Fayl bo'sh."))
         }
         val lower = mimeOrName.lowercase(Locale.ROOT)
+        tryParseEmbeddedHtmlTest(rawBytes, lower)?.let { return it }
         val hasPdfMagic = indexOfAscii(rawBytes, "%PDF-", limit = 1024) >= 0
         val isZipMagic = rawBytes.size >= 4 &&
             rawBytes[0] == 0x50.toByte() && rawBytes[1] == 0x4B.toByte() &&
@@ -1409,6 +1410,37 @@ object TestDocumentParser {
     }
 
     // ==================== CSV / STRUCTURED TEXT ====================
+
+    /** HTML test fayli: sahifa ichidagi `const questions=[{q,opts,a}]` massividan savollarni oladi. */
+    private fun tryParseEmbeddedHtmlTest(rawBytes: ByteArray, lowerName: String): ParsedTestImportResult? {
+        val isHtmlName = lowerName.endsWith(".html") || lowerName.endsWith(".htm") || lowerName.contains("text/html")
+        val text = decodeBestText(rawBytes)
+        if (!isHtmlName && !text.contains("<html", ignoreCase = true)) return null
+        val match = Regex("const\\s+questions\\s*=\\s*(\\[[\\s\\S]*?\\])\\s*;").find(text) ?: return null
+        val arr = try {
+            org.json.JSONArray(match.groupValues[1])
+        } catch (e: Exception) {
+            return ParsedTestImportResult(emptyList(), "HTML (test fayli)", listOf("HTML ichidagi savollarni o'qib bo'lmadi."))
+        }
+        val letters = "ABCDE"
+        val list = mutableListOf<TestQuestion>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val opts = obj.optJSONArray("opts") ?: continue
+            if (opts.length() < 2) continue
+            list += TestQuestion(
+                index = (list.size + 1).toLong(),
+                text = obj.optString("q"),
+                optionA = opts.optString(0, "A variant"),
+                optionB = opts.optString(1, "B variant"),
+                optionC = opts.optString(2, "C variant"),
+                optionD = opts.optString(3, "D variant"),
+                correctOption = letters.getOrElse(obj.optInt("a", 0)) { 'A' }.toString(),
+                type = QuestionType.YOPIQ.name
+            )
+        }
+        return ParsedTestImportResult(list, "HTML (test fayli)", if (list.isEmpty()) listOf("HTML ichida savollar topilmadi.") else emptyList())
+    }
 
     private fun parseCsvOrTextBytes(rawBytes: ByteArray): ParsedTestImportResult {
         val text = decodeBestText(rawBytes)
