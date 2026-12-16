@@ -11,6 +11,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.documents.ParsedTestImportResult
 import com.example.BuildConfig
 import com.example.data.documents.DocumentImportExportEngine
 import com.example.data.local.ActiveAuthSession
@@ -1418,7 +1419,7 @@ class MainViewModel(
         }
     }
 
-    fun importQuestionsFromFile(context: Context, uri: Uri, nameOrMime: String, onLoaded: (List<TestQuestion>) -> Unit) {
+    fun importQuestionsFromFile(context: Context, uri: Uri, nameOrMime: String, onLoaded: (ParsedTestImportResult) -> Unit) {
         viewModelScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
@@ -1429,11 +1430,12 @@ class MainViewModel(
                         ?: "Fayldan savollar topilmadi. Format: 1. Savol, A) ... B) ... C) ... D) ... yoki Excel ustunlari."
                     _snackbarMessage.value = "${result.detectedFormatUz}: $warningMsg"
                 } else {
-                    onLoaded(result.questions)
+                    onLoaded(result)
                     val closedCount = result.questions.count { it.typeEnum() == QuestionType.YOPIQ }
                     val openCount = result.questions.count { it.typeEnum() == QuestionType.OCHIQ }
                     val mixInfo = if (openCount > 0) " ($closedCount yopiq, $openCount ochiq)" else ""
-                    _snackbarMessage.value = "${result.detectedFormatUz}: ${result.questions.size} ta savol import qilindi$mixInfo."
+                    val warnNote = result.warnings.firstOrNull()?.let { " $it" }.orEmpty()
+                    _snackbarMessage.value = "${result.detectedFormatUz}: ${result.questions.size} ta savol import qilindi$mixInfo.$warnNote"
                 }
             } catch (e: Exception) {
                 _snackbarMessage.value = "Import xatosi: ${e.localizedMessage}"

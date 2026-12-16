@@ -14,7 +14,9 @@ import kotlin.math.abs
 data class ParsedTestImportResult(
     val questions: List<TestQuestion>,
     val detectedFormatUz: String,
-    val warnings: List<String> = emptyList()
+    val warnings: List<String> = emptyList(),
+    val title: String? = null,
+    val durationMinutes: Int? = null
 )
 
 /**
@@ -1429,10 +1431,11 @@ object TestDocumentParser {
         }
         val letters = "ABCDE"
         val list = mutableListOf<TestQuestion>()
+        var skipped = 0
         for (i in 0 until arr.length()) {
-            val obj = arr.optJSONObject(i) ?: continue
+            val obj = arr.optJSONObject(i) ?: run { skipped++; null } ?: continue
             val qText = obj.optString("q").ifBlank { obj.optString("savol") }.trim()
-            if (qText.isBlank()) continue
+            if (qText.isBlank()) { skipped++; continue }
             val type = obj.optString("type").lowercase(Locale.ROOT)
             val opts = obj.optJSONArray("opts") ?: obj.optJSONArray("options")
             val rawAnswer = listOf("a", "answer", "javob")
@@ -1442,7 +1445,7 @@ object TestDocumentParser {
             val isOpen = type == "open" || type == "ochiq" || opts == null || opts.length() < 2
             if (isOpen) {
                 val ans = rawAnswer?.toString()?.trim().orEmpty()
-                if (ans.isBlank()) continue
+                if (ans.isBlank()) { skipped++; continue }
                 list += TestQuestion(
                     index = (list.size + 1).toLong(),
                     text = qText,
@@ -1478,7 +1481,14 @@ object TestDocumentParser {
                 type = QuestionType.YOPIQ.name
             )
         }
-        return ParsedTestImportResult(list, "HTML (test fayli)", if (list.isEmpty()) listOf("HTML ichida savollar topilmadi.") else emptyList())
+        val warnings = mutableListOf<String>()
+        if (list.isEmpty()) warnings += "HTML ichida savollar topilmadi."
+        if (skipped > 0) warnings += "$skipped ta savol o'qilmadi (matn yoki javob yo'q)."
+        val rawTitle = Regex("<title>([\\s\\S]*?)</title>", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1).orEmpty()
+        val title = rawTitle.substringBefore("\u2014").substringBefore(" - ").trim().ifBlank { null }
+        val minutes = Regex("Umumiy vaqt:\\s*(\\d+)\\s*daqiqa", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.toIntOrNull()
+            ?: Regex("\\bleft\\s*=\\s*(\\d+)").find(text)?.groupValues?.get(1)?.toIntOrNull()?.let { it / 60 }
+        return ParsedTestImportResult(list, "HTML (test fayli)", warnings, title, minutes)
     }
 
     private fun parseCsvOrTextBytes(rawBytes: ByteArray): ParsedTestImportResult {
