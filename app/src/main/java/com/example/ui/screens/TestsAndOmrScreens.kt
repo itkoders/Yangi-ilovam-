@@ -888,6 +888,8 @@ private fun CreateTestDialog(
                 questions = questions + imported.mapIndexed { idx, q ->
                     q.copy(index = (questions.size + idx + 1).toLong())
                 }
+                // Import qilingan savollar "Savol tuzish" bo'limida turadi: shu bo'limga o'tamiz
+                builderTab = 0
             }
         }
     }
@@ -1390,7 +1392,11 @@ private fun CreateTestDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val finalQuestions = if (builderTab == 1) {
+                    // EvalBee kalit faqat siz unga kalit kiritgan bo'lsangiz yoki savollar bo'sh bo'lsa ishlaydi,
+                    // aks holda import qilingan savollar buzilmasdan saqlanadi
+                    val keyBuilderActive = builderTab == 1 &&
+                        (fastClosedKeys.isNotEmpty() || fastOpenKeys.isNotEmpty() || questions.isEmpty())
+                    val finalQuestions = if (keyBuilderActive) {
                         val closedQs = (1..fastClosedCount).map { qIdx ->
                             TestQuestion(
                                 index = qIdx.toLong(),
