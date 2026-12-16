@@ -13,6 +13,8 @@ import com.example.domain.model.StudentAnalytics
 import com.example.domain.model.StudentRecord
 import com.example.domain.model.TestAttempt
 import com.example.domain.model.TutoringCenter
+import java.text.SimpleDateFormat
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
@@ -320,7 +322,10 @@ object RaschEngine {
         payments: List<PaymentRecord>,
         raschByStudent: Map<String, RaschPersonMetric>,
         currentMonthKey: String,
-        gradeScores: Map<String, Double> = emptyMap()
+        gradeScores: Map<String, Double> = emptyMap(),
+        // Berilsa (yyyy-MM-dd, qurilma vaqti bo'yicha), reyting faqat shu kunning natijalaridan hisoblanadi:
+        // yangi kunda hamma ball avtomatik 0 dan boshlanadi. Baholar (sanasiz) bu rejimda hisobga olinmaydi.
+        ratingDay: String? = null
     ): StudentAnalytics {
         val stuAttempts = attempts.filter { it.studentId == student.id }
         val avgTest = if (stuAttempts.isNotEmpty()) stuAttempts.map { it.percentage }.average() else 0.0
@@ -350,18 +355,36 @@ object RaschEngine {
 
         val wTest = center.testWeight / 100.0
         val wHw = center.homeworkWeight / 100.0
-        val hwScoreForRating = if (stuHw.isNotEmpty()) (hwCompletion * 0.5 + avgReadiness * 0.5) else 0.0
+        // Reyting uchun manba: kunlik rejimda faqat bugungi yozuvlar, aks holda hammasi
+        val dayStartSec = ratingDay?.let { day ->
+            SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(day)?.time?.div(1000L)
+        }
+        val ratingAttempts = if (dayStartSec != null) stuAttempts.filter { it.submittedAtEpoch >= dayStartSec } else stuAttempts
+        val ratingHw = if (ratingDay != null) stuHw.filter { it.assignedDate == ratingDay } else stuHw
+        val ratingTestAvg = if (ratingAttempts.isNotEmpty()) ratingAttempts.map { it.percentage }.average() else 0.0
+        val ratingHwCompletion = if (ratingHw.isNotEmpty()) {
+            ratingHw.sumOf {
+                when (it.statusEnum()) {
+                    HomeworkStatus.BAJARILDI -> 1.0
+                    HomeworkStatus.QISMAN -> 0.5
+                    HomeworkStatus.BAJARILMADI -> 0.0
+                }
+            } / ratingHw.size.toDouble() * 100.0
+        } else 0.0
+        val ratingReadiness = if (ratingHw.isNotEmpty()) ratingHw.map { it.readinessScore.toDouble() }.average() else 0.0
+        val hwScoreForRating = if (ratingHw.isNotEmpty()) (ratingHwCompletion * 0.5 + ratingReadiness * 0.5) else 0.0
         // Davomat ballga kirmaydi (faqat ko'rsatiladi). Faqat test, vazifa va baholar hisobga olinadi.
         // Faqat baholangan bo'limlar hisobga olinadi: baho qo'yilmagan bo'lim og'irligi
         // qolgan bo'limlarga taqsimlanadi (masalan, test 100 va vazifa 100 -> 100).
         // Ball jadvali katakchalari (gradeScores: "katakcha|o'quvchi" -> baho) o'rtachasi, og'irligi 25%
         val stuGrades = gradeScores.filterKeys { it.endsWith("|${student.id}") }.values.toList()
-        val avgGrade = if (stuGrades.isNotEmpty()) stuGrades.average() else 0.0
+        val ratingGrades = if (ratingDay != null) emptyList() else stuGrades
+        val avgGrade = if (ratingGrades.isNotEmpty()) ratingGrades.average() else 0.0
         val wGrade = 0.25
         val parts = listOfNotNull(
-            if (stuAttempts.isNotEmpty()) avgTest to wTest else null,
-            if (stuHw.isNotEmpty()) hwScoreForRating to wHw else null,
-            if (stuGrades.isNotEmpty()) avgGrade to wGrade else null
+            if (ratingAttempts.isNotEmpty()) ratingTestAvg to wTest else null,
+            if (ratingHw.isNotEmpty()) hwScoreForRating to wHw else null,
+            if (ratingGrades.isNotEmpty()) avgGrade to wGrade else null
         )
         val weightSum = parts.sumOf { it.second }
         val overallRating = if (weightSum > 0.0) parts.sumOf { it.first * it.second } / weightSum else 0.0
