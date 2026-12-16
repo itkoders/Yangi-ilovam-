@@ -1411,12 +1411,17 @@ object TestDocumentParser {
 
     // ==================== CSV / STRUCTURED TEXT ====================
 
-    /** HTML test fayli: sahifa ichidagi `const questions=[{q,opts,a}]` massividan savollarni oladi. */
+    /**
+     * HTML test fayli: sahifa ichidagi `const questions=[...]` (yoki `savollar`) massividan savollarni oladi.
+     * - opts bor va javob harf/indeks/variant matni bo'lsa: yopiq test (javob kaliti HTML'dan olinadi).
+     * - opts yo'q yoki type "open"/"ochiq" bo'lsa: yozma (ochiq) savol, to'g'ri javob matni kalit sifatida olinadi.
+     * Bir nechta to'g'ri javob ";" yoki "|" bilan yozilsa, server ularning birortasini qabul qiladi.
+     */
     private fun tryParseEmbeddedHtmlTest(rawBytes: ByteArray, lowerName: String): ParsedTestImportResult? {
         val isHtmlName = lowerName.contains(".html") || lowerName.contains(".htm") || lowerName.contains("text/html")
         val text = decodeBestText(rawBytes)
         if (!isHtmlName && !text.contains("<html", ignoreCase = true)) return null
-        val match = Regex("const\\s+questions\\s*=\\s*(\\[[\\s\\S]*?\\])\\s*;").find(text) ?: return null
+        val match = Regex("(?:const|let|var)\\s+(?:questions|savollar)\\s*=\\s*(\\[[\\s\\S]*?\\])\\s*;").find(text) ?: return null
         val arr = try {
             org.json.JSONArray(match.groupValues[1])
         } catch (e: Exception) {
@@ -1426,16 +1431,50 @@ object TestDocumentParser {
         val list = mutableListOf<TestQuestion>()
         for (i in 0 until arr.length()) {
             val obj = arr.optJSONObject(i) ?: continue
-            val opts = obj.optJSONArray("opts") ?: continue
-            if (opts.length() < 2) continue
+            val qText = obj.optString("q").ifBlank { obj.optString("savol") }.trim()
+            if (qText.isBlank()) continue
+            val type = obj.optString("type").lowercase(Locale.ROOT)
+            val opts = obj.optJSONArray("opts") ?: obj.optJSONArray("options")
+            val rawAnswer = listOf("a", "answer", "javob")
+                .map { obj.opt(it) }
+                .firstOrNull { it != null && it != org.json.JSONObject.NULL }
+
+            val isOpen = type == "open" || type == "ochiq" || opts == null || opts.length() < 2
+            if (isOpen) {
+                val ans = rawAnswer?.toString()?.trim().orEmpty()
+                if (ans.isBlank()) continue
+                list += TestQuestion(
+                    index = (list.size + 1).toLong(),
+                    text = qText,
+                    correctOption = ans,
+                    type = QuestionType.OCHIQ.name
+                )
+                continue
+            }
+
+            val options = (0 until opts.length()).map { opts.optString(it, "") }
+            val letter = when (rawAnswer) {
+                is Number -> letters.getOrElse(rawAnswer.toInt()) { 'A' }.toString()
+                null -> "A"
+                else -> {
+                    val s = rawAnswer.toString().trim()
+                    val byText = options.indexOfFirst { it.equals(s, ignoreCase = true) }
+                    when {
+                        byText >= 0 -> letters.getOrElse(byText) { 'A' }.toString()
+                        s.length == 1 && s.uppercase(Locale.ROOT) in letters -> s.uppercase(Locale.ROOT)
+                        s.toIntOrNull() != null -> letters.getOrElse(s.toInt()) { 'A' }.toString()
+                        else -> "A"
+                    }
+                }
+            }
             list += TestQuestion(
                 index = (list.size + 1).toLong(),
-                text = obj.optString("q"),
-                optionA = opts.optString(0, "A variant"),
-                optionB = opts.optString(1, "B variant"),
-                optionC = opts.optString(2, "C variant"),
-                optionD = opts.optString(3, "D variant"),
-                correctOption = letters.getOrElse(obj.optInt("a", 0)) { 'A' }.toString(),
+                text = qText,
+                optionA = options.getOrElse(0) { "A variant" }.ifBlank { "A variant" },
+                optionB = options.getOrElse(1) { "B variant" }.ifBlank { "B variant" },
+                optionC = options.getOrElse(2) { "C variant" }.ifBlank { "C variant" },
+                optionD = options.getOrElse(3) { "D variant" }.ifBlank { "D variant" },
+                correctOption = letter,
                 type = QuestionType.YOPIQ.name
             )
         }
