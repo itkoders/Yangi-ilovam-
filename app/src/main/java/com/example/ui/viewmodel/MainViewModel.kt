@@ -465,7 +465,8 @@ class MainViewModel(
                             payments = visiblePayments,
                             raschByStudent = raschByStudent,
                             currentMonthKey = monthKey,
-                            gradeScores = gradeScores
+                            gradeScores = gradeScores,
+                            ratingDay = todayStr
                         )
                     }.sortedByDescending { it.overallRatingScore }
 
@@ -1973,7 +1974,8 @@ class MainViewModel(
             payments = payments,
             raschByStudent = raschByStudent,
             gradeScores = _gradeScores.value,
-            currentMonthKey = currentMonthKey()
+            currentMonthKey = currentMonthKey(),
+            ratingDay = todayDate()
         )
         val groupTeacher = data.groups.firstOrNull { it.id == student.groupId }?.teacherName.orEmpty()
             .ifBlank { data.profile.displayName }
