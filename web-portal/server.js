@@ -556,6 +556,7 @@ function timingSafeHexEquals(a, b) {
 }
 
 function signToken(payloadObj) {
+  if (!SESSION_SECRET) throw new Error('Sessiya kaliti yuklanmagan.');
   const payload = {
     ...payloadObj,
     exp: nowEpoch() + 12 * 3600
@@ -566,6 +567,7 @@ function signToken(payloadObj) {
 }
 
 function verifyToken(token) {
+  if (!SESSION_SECRET) return null; // kalit yuklanmaguncha hech qanday token qabul qilinmaydi
   if (!token || typeof token !== 'string' || !token.includes('.')) return null;
   const [body, sig] = token.split('.');
   if (!body || !sig) return null;
@@ -755,15 +757,17 @@ app.use(async (req, res, next) => {
   if (req.method !== 'POST' || !JOURNAL_WRITE_PATHS.has(req.path)) return next();
   try {
     const b = req.body || {};
-    let centerId = String(b.centerId || '').trim();
-    if (!centerId) {
-      const payload = verifyToken((req.headers.authorization || '').replace(/^Bearer /, '').trim());
-      centerId = payload && payload.centerId ? String(payload.centerId) : '';
-    }
+    // Body dagi centerId ga ishonilmaydi: token ichidagi markaz ham, body dagi ham tekshiriladi
+    const payload = verifyToken((req.headers.authorization || '').replace(/^Bearer /, '').trim());
+    const centerIds = [...new Set([String(b.centerId || '').trim(), payload && payload.centerId ? String(payload.centerId) : ''].filter(Boolean))];
     const dates = [b.date, b.assignedDate].map((v) => String(v || '').trim()).filter(Boolean);
-    if (!centerId || !dates.length || !pool) return next();
+    if (!centerIds.length || !dates.length || !pool) return next();
     await ensureSchema();
-    const frozen = await frozenJournalDates(centerId, dates);
+    let frozen = [];
+    for (const centerId of centerIds) {
+      frozen = frozen.concat(await frozenJournalDates(centerId, dates));
+    }
+    frozen = [...new Set(frozen)];
     if (frozen.length) {
       return res.status(423).json({
         error: `${frozen.join(', ')} kuni muzlatilgan. O'zgartirish uchun markaz admini uni ochishi kerak.`,
@@ -3781,8 +3785,9 @@ app.get('/api/parent/tests-key', async (req, res) => {
       'SELECT * FROM test_attempts WHERE center_id = $1 AND student_id = $2 ORDER BY submitted_at_epoch DESC',
       [center.id, student.id]
     )).rows;
-    const { portal_code, portal_key, ...studentSafe } = student;
-    res.json({ student: studentSafe, center: publicCenter(center), tests: tests.map(stripCorrectAnswers), attempts });
+    const { portal_code, portal_key, teacher_uid, ...studentSafe } = student;
+    const { owner_email, owner_google_sub, owner_uid, admin_uids, member_uids, ...centerSafe } = publicCenter(center);
+    res.json({ student: studentSafe, center: centerSafe, tests: tests.map(stripCorrectAnswers), attempts });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -4856,7 +4861,8 @@ async function deleteCenterCascade(centerId) {
 const FREE_INACTIVE_DAYS = 7;
 async function sweepInactiveFreeCenters() {
   await ensureSchema();
-  const cutoff = Date.now() - FREE_INACTIVE_DAYS * 24 * 60 * 60 * 1000;
+  // created_at_epoch / updated_at_epoch sekundda saqlanadi: cutoff ham sekundda bo'lishi shart
+  const cutoff = Math.floor(Date.now() / 1000) - FREE_INACTIVE_DAYS * 24 * 60 * 60;
   const rows = (await pool.query(
     `SELECT c.id, c.name FROM centers c
      WHERE c.plan_id IN (SELECT id FROM tariff_plans WHERE is_free = true)
