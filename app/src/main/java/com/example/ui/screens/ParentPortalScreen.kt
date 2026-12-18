@@ -478,7 +478,7 @@ fun ParentPortalContent(
     val context = LocalContext.current
     val soundEngine = LocalSoundEngine.current
     val clipboardManager = LocalClipboardManager.current
-    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 5)) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 6)) }
     // Navigatsiya: 0=Bosh sahifa, 1=Testlar, 2=Natijalar, 3=To'lovlar, 4=Xabarlar (faqat bildirishnomalar), 5=Chat
     val legacyTab = when (selectedTab) {
         0 -> 2
@@ -533,8 +533,97 @@ fun ParentPortalContent(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (selectedTab == 0 && portalKey.isNotBlank() && !isPreviewMode) {
-            item { PushPreferencesCard(portalKey = portalKey) }
+        // Nastroyka tabi: telefon bildirishnomalari va ovoz sozlamalari
+        if (selectedTab == 6) {
+            if (portalKey.isNotBlank() && !isPreviewMode) {
+                item { PushPreferencesCard(portalKey = portalKey) }
+            }
+                if (!isPreviewMode) {
+                    item {
+                        CleanCard(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Telefon bildirishnomalari",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "To'lov, ball, uy vazifasi va test natijalari ilova bildirishnomalariga ham keladi.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = portalLiveAlertsEnabled,
+                                    onCheckedChange = { checked ->
+                                        if (checked && !hasNotificationPermission) {
+                                            onRequestNotificationPermission()
+                                        }
+                                        onTogglePortalLiveAlerts(checked)
+                                    }
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                    Icon(Icons.Default.TouchApp, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Tugma bosish ovozlari", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                }
+                                Switch(
+                                    checked = uiTapSoundsEnabled,
+                                    onCheckedChange = { enabled ->
+                                        onToggleUiTapSounds(enabled)
+                                        if (enabled) soundEngine?.playTap(forcePreview = true)
+                                    },
+                                    modifier = Modifier.testTag("portal_ui_sound_switch")
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().testTag("portal_notif_sound_locked"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                    Icon(Icons.Default.Lock, contentDescription = "O'chirilmaydi", tint = SuccessGreen, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Bildirishnoma ovozi", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                }
+                                StatusPill("Doim yoniq", SuccessContainer, SuccessGreen)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (!hasNotificationPermission) {
+                                    ModernToolbarButton(
+                                        text = "Ruxsat berish",
+                                        icon = Icons.Default.NotificationsActive,
+                                        tone = ToolbarButtonTone.PRIMARY,
+                                        onClick = onRequestNotificationPermission
+                                    )
+                                }
+                                ModernToolbarButton(
+                                    text = "Sinov xabari",
+                                    icon = Icons.Default.NotificationsActive,
+                                    tone = ToolbarButtonTone.TONAL,
+                                    onClick = onSendTestPortalNotification
+                                )
+                            }
+                        }
+                    }
+                }
         }
         if (selectedTab == 5 && portalKey.isNotBlank()) {
             item {
@@ -1181,92 +1270,6 @@ fun ParentPortalContent(
             }
 
             else -> {
-                if (!isPreviewMode) {
-                    item {
-                        CleanCard(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Telefon bildirishnomalari",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "To'lov, ball, uy vazifasi va test natijalari ilova bildirishnomalariga ham keladi.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = portalLiveAlertsEnabled,
-                                    onCheckedChange = { checked ->
-                                        if (checked && !hasNotificationPermission) {
-                                            onRequestNotificationPermission()
-                                        }
-                                        onTogglePortalLiveAlerts(checked)
-                                    }
-                                )
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Default.TouchApp, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Tugma bosish ovozlari", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                                }
-                                Switch(
-                                    checked = uiTapSoundsEnabled,
-                                    onCheckedChange = { enabled ->
-                                        onToggleUiTapSounds(enabled)
-                                        if (enabled) soundEngine?.playTap(forcePreview = true)
-                                    },
-                                    modifier = Modifier.testTag("portal_ui_sound_switch")
-                                )
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth().testTag("portal_notif_sound_locked"),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Default.Lock, contentDescription = "O'chirilmaydi", tint = SuccessGreen, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Bildirishnoma ovozi", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                                }
-                                StatusPill("Doim yoniq", SuccessContainer, SuccessGreen)
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                if (!hasNotificationPermission) {
-                                    ModernToolbarButton(
-                                        text = "Ruxsat berish",
-                                        icon = Icons.Default.NotificationsActive,
-                                        tone = ToolbarButtonTone.PRIMARY,
-                                        onClick = onRequestNotificationPermission
-                                    )
-                                }
-                                ModernToolbarButton(
-                                    text = "Sinov xabari",
-                                    icon = Icons.Default.NotificationsActive,
-                                    tone = ToolbarButtonTone.TONAL,
-                                    onClick = onSendTestPortalNotification
-                                )
-                            }
-                        }
-                    }
-                }
                 if (alertEntries.isEmpty()) {
                     item {
                         EmptyStateCard(
@@ -1338,7 +1341,8 @@ fun ParentPortalContent(
             WinterNavItem("Natijalar", R.drawable.nav_icon_chart, selectedTab == 2, 0) { selectedTab = 2 },
             WinterNavItem("To'lovlar", R.drawable.nav_icon_coins, selectedTab == 3, 0) { selectedTab = 3 },
             WinterNavItem("Xabarlar", R.drawable.nav_icon_bell, selectedTab == 4, alertEntries.size) { selectedTab = 4 },
-            WinterNavItem("Chat", R.drawable.nav_icon_chat, selectedTab == 5, 0) { selectedTab = 5 }
+            WinterNavItem("Chat", R.drawable.nav_icon_chat, selectedTab == 5, 0) { selectedTab = 5 },
+            WinterNavItem("Nastroyka", R.drawable.nav_icon_settings, selectedTab == 6, 0) { selectedTab = 6 }
         )
     )
     }
