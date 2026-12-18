@@ -3003,6 +3003,29 @@ async function chatAuth(req, res, next) {
       };
       return next();
     }
+    if (payload && payload.role === 'TEACHER' && payload.centerId && payload.teacherUid) {
+      const headerCenter = String(req.get('x-center-id') || '').trim().slice(0, 64);
+      if (headerCenter !== payload.centerId) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+      try {
+        await ensureSchema();
+        const t = (await pool.query(
+          'SELECT * FROM teachers WHERE center_id = $1 AND teacher_uid = $2 LIMIT 1',
+          [payload.centerId, payload.teacherUid]
+        )).rows[0];
+        if (!t || t.active === false) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+        req.chatUser = {
+          kind: 'TEACHER',
+          id: t.id,
+          name: t.full_name || "O'qituvchi",
+          centerId: payload.centerId,
+          studentId: '',
+          teacherUid: payload.teacherUid,
+        };
+        return next();
+      } catch (err) {
+        return res.status(500).json({ error: err.message });
+      }
+    }
   }
   const pk = String(req.get('x-portal-key') || '').trim();
   if (pk) {
@@ -3036,22 +3059,8 @@ async function chatAuth(req, res, next) {
       req.chatUser = { kind: 'ADMIN', id: 'admin', name: 'Administrator', centerId, studentId: '', teacherUid: '' };
       return next();
     }
-    const teacherUid = String(req.get('x-teacher-uid') || '').trim().slice(0, 128);
-    if (!teacherUid) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
-    const t = (await pool.query(
-      'SELECT * FROM teachers WHERE center_id = $1 AND teacher_uid = $2 LIMIT 1',
-      [centerId, teacherUid]
-    )).rows[0];
-    if (!t || t.active === false) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
-    req.chatUser = {
-      kind: 'TEACHER',
-      id: t.id,
-      name: t.full_name || "O'qituvchi",
-      centerId,
-      studentId: '',
-      teacherUid,
-    };
-    next();
+    // Faqat admin kaliti yoki ustoz tokeni qabul qilinadi (x-teacher-uid endi ishonchli emas)
+    return res.status(401).json({ error: "Kirish ruxsati yo'q." });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

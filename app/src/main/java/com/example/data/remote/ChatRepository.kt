@@ -85,10 +85,14 @@ data class ChatIdentity(
             mapOf("authorization" to "Bearer $superToken", "x-center-id" to centerId)
         } else if (isParent) {
             mapOf("x-portal-key" to portalKey)
+        } else if (accessKey.isNotBlank()) {
+            mapOf("x-center-id" to centerId, "x-access-key" to accessKey)
         } else {
-            val map = linkedMapOf("x-center-id" to centerId)
-            if (accessKey.isNotBlank()) map["x-access-key"] = accessKey else map["x-teacher-uid"] = teacherUid
-            map
+            // O'qituvchi: x-teacher-uid o'rniga imzolangan ustoz tokeni (serverda UID ga ishonilmaydi)
+            mapOf(
+                "x-center-id" to centerId,
+                "authorization" to "Bearer ${PortalApi.bearerToken.orEmpty()}"
+            )
         }
 }
 
