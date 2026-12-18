@@ -4497,6 +4497,91 @@ app.post('/api/parent/login', async (req, res) => {
   }
 });
 
+// HTML test natijasi: sahifa o'quvchi KPD (x-portal-key) bilan natijani yuboradi.
+// Eslatma: javoblar sahifada tekshiriladi, shuning uchun ball mijoz tomonidan hisoblangan.
+app.post('/api/public/html-test-result', async (req, res) => {
+  try {
+    await ensureSchema();
+    const pk = String(req.get('x-portal-key') || '').trim();
+    const found = pk ? await studentByPortalKey(pk).catch(() => null) : null;
+    if (!found) return res.status(401).json({ error: "KPD noto'g'ri." });
+    const stu = found.student;
+    const centerId = stu.center_id;
+
+    const testTitle = sanitizeShort(req.body?.testTitle, 160);
+    const total = Math.floor(Number(req.body?.total));
+    const correct = Math.floor(Number(req.body?.correct));
+    if (!testTitle) return res.status(400).json({ error: "Test nomi kiritilmagan." });
+    if (!Number.isFinite(total) || total < 1 || total > 500) return res.status(400).json({ error: "Savollar soni noto'g'ri." });
+    if (!Number.isFinite(correct) || correct < 0 || correct > total) return res.status(400).json({ error: "To'g'ri javoblar soni noto'g'ri." });
+
+    // Bir testni bir marta topshirish (test nomi bo'yicha)
+    const prev = (await pool.query(
+      'SELECT COUNT(*)::int AS n FROM test_attempts WHERE center_id = $1 AND student_id = $2 AND test_title = $3',
+      [centerId, stu.id, testTitle]
+    )).rows[0];
+    if (prev && prev.n > 0) {
+      return res.status(403).json({ error: "Bu testni allaqachon topshirgansiz. Qayta topshirish uchun ustoz bilan bog'laning." });
+    }
+
+    const wrong = total - correct;
+    const pct = Number(((correct / total) * 100).toFixed(1));
+    const { theta, se } = estimateSingleAttemptTheta(correct, total);
+    const now = nowEpoch();
+    const attId = `at_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+
+    await pool.query(
+      `INSERT INTO test_attempts (
+        id, center_id, owner_uid, teacher_uid, member_uids, attempt_key, test_id, test_title,
+        student_id, group_id, mode, answers_json, correct_count, wrong_count, percentage,
+        wrong_questions_json, uncertain_questions_json, rasch_theta, rasch_se, submitted_at_epoch,
+        version, created_at_epoch, updated_at_epoch
+      ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, '', $7, $8, $9, 'ONLAYN', '[]'::jsonb, $10, $11, $12, '[]'::jsonb, '[]'::jsonb, $13, $14, $15, 1, $15, $15)`,
+      [
+        attId, centerId, stu.owner_uid || '', stu.teacher_uid || '', JSON.stringify(sanitizeJsonList(stu.member_uids)),
+        `html_${now}_${attId}`, testTitle, stu.id, stu.group_id || '',
+        correct, wrong, pct, theta, se, now
+      ]
+    );
+
+    const nId = `ntf_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    await pool.query(
+      `INSERT INTO notification_records (
+        id, center_id, owner_uid, teacher_uid, member_uids, student_id, student_name,
+        type, title, message, read, sent_telegram, created_at_epoch, version, updated_at_epoch
+      ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, 'TEST', $8, $9, FALSE, FALSE, $10, 1, $10)`,
+      [
+        nId, centerId, stu.owner_uid || '', stu.teacher_uid || '', JSON.stringify(sanitizeJsonList(stu.member_uids)),
+        stu.id, stu.full_name, `🏆 HTML test: ${testTitle}`,
+        `👤 ${stu.full_name} — ${correct}/${total} (${pct}%), Rasch Theta: ${theta}`, now
+      ]
+    );
+
+    const allAtt = (await pool.query('SELECT percentage, test_title, correct_count, wrong_count, rasch_theta FROM test_attempts WHERE center_id = $1 AND student_id = $2 ORDER BY submitted_at_epoch DESC', [centerId, stu.id])).rows;
+    const avgPct = allAtt.reduce((s, r) => s + Number(r.percentage || 0), 0) / allAtt.length;
+    const recentTestsJson = JSON.stringify(allAtt.slice(0, 12).map((a) => ({
+      title: a.test_title,
+      mode: 'Onlayn',
+      correct: Number(a.correct_count || 0),
+      total: Number(a.correct_count || 0) + Number(a.wrong_count || 0),
+      pct: Number(a.percentage || 0),
+      theta: Number(a.rasch_theta || 0),
+      wrong: ''
+    })));
+    await pool.query(
+      `UPDATE parent_portals SET
+        average_test_percent = $1, rasch_theta = $2, has_rasch_theta = TRUE, rasch_level_uz = $3,
+        recent_tests_json = $4, updated_at_epoch = $5
+      WHERE portal_key = $6`,
+      [Number(avgPct.toFixed(1)), theta, raschLevelFromTheta(theta), recentTestsJson, now, pk]
+    );
+
+    res.json({ ok: true, correctCount: correct, totalCount: total, percentage: pct, raschTheta: theta });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/parent/submit-test', resolveParent, async (req, res) => {
   try {
     await ensureSchema();
