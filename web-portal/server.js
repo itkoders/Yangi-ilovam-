@@ -3806,7 +3806,9 @@ app.get('/api/parent/tests-key', async (req, res) => {
     )).rows;
     const { portal_code, portal_key, teacher_uid, ...studentSafe } = student;
     const { owner_email, owner_google_sub, owner_uid, admin_uids, member_uids, ...centerSafe } = publicCenter(center);
-    res.json({ student: studentSafe, center: centerSafe, tests: tests.map(stripCorrectAnswers), attempts });
+    // Xato savollar ro'yxati talabaga yashiriladi (javob kaliti oracle orqali ochilmasligi uchun)
+    const attemptsSafe = attempts.map(({ wrong_questions_json, uncertain_questions_json, ...rest }) => rest);
+    res.json({ student: studentSafe, center: centerSafe, tests: tests.map(stripCorrectAnswers), attempts: attemptsSafe });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -4500,6 +4502,14 @@ app.post('/api/parent/submit-test', resolveParent, async (req, res) => {
     if (!studentCanTakeTest(test, stu)) return res.status(403).json({ error: 'Bu test sizga tayinlanmagan.' });
     if (await activeTestBlock(centerId, studentId, testId)) {
       return res.status(403).json({ error: TEST_BLOCK_MESSAGE, blocked: true });
+    }
+    // Bir testni bir marta topshirish: javob kaliti oracle orqali ochilmasligi uchun qayta urinish yo'q
+    const prevAttempts = (await pool.query(
+      'SELECT COUNT(*)::int AS n FROM test_attempts WHERE center_id = $1 AND student_id = $2 AND test_id = $3',
+      [centerId, studentId, testId]
+    )).rows[0];
+    if (prevAttempts && prevAttempts.n > 0) {
+      return res.status(403).json({ error: "Bu testni allaqachon topshirgansiz. Qayta topshirish uchun ustoz bilan bog'laning." });
     }
 
     const nowCheck = nowEpoch();
