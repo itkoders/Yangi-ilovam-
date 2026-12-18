@@ -40,6 +40,10 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.key
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.security.PinLockScreen
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -396,6 +400,10 @@ fun SettingsScreen(
     onRefreshJournalLocks: () -> Unit = {},
     onSetJournalDateUnlocked: (String, Boolean, String) -> Unit = { _, _, _ -> },
     onDecideJournalRequest: (String, Boolean) -> Unit = { _, _ -> },
+    pinEnabled: Boolean = false,
+    onSetPin: (String) -> Unit = {},
+    onClearPin: () -> Unit = {},
+    verifyPin: (String) -> Boolean = { false },
     onSignOut: () -> Unit
 ) {
     val context = LocalContext.current
@@ -407,12 +415,53 @@ fun SettingsScreen(
     var botToken by remember(telegramConfig.botToken) { mutableStateOf(telegramConfig.botToken) }
     var chatId by remember(telegramConfig.chatId) { mutableStateOf(telegramConfig.chatId) }
     var expandedGuideIdx by remember { mutableIntStateOf(-1) }
+    var pinMode by remember { mutableStateOf<PinSettingsMode?>(null) }
+    var pendingPin by remember { mutableStateOf("") }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // 0. Kirish PIN-kodi: ilova ochilganda 4 xonali PIN so'raladi
+        item {
+            CleanCard(modifier = Modifier.fillMaxWidth(), accentGlow = PrimaryBlue) {
+                Text("🔐 Kirish PIN-kodi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (pinEnabled) {
+                        "Yoqilgan: ilova ochilganda va fondan qaytganda 4 xonali PIN so'raladi."
+                    } else {
+                        "O'chiq. 4 xonali PIN o'rnatsangiz, ilova har ochilganda qulflanadi."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (!pinEnabled) {
+                        FilterChip(
+                            selected = false,
+                            onClick = { pinMode = PinSettingsMode.SET_NEW },
+                            label = { Text("PIN-kod o'rnatish") }
+                        )
+                    } else {
+                        FilterChip(
+                            selected = false,
+                            onClick = { pinMode = PinSettingsMode.CHANGE_VERIFY },
+                            label = { Text("PIN o'zgartirish") }
+                        )
+                        FilterChip(
+                            selected = false,
+                            onClick = { pinMode = PinSettingsMode.DISABLE_VERIFY },
+                            label = { Text("PIN o'chirish") }
+                        )
+                    }
+                }
+            }
+        }
         // 1. Role & Profile Card (Admin vs Teacher cleanly separated)
         item {
             CleanCard(modifier = Modifier.fillMaxWidth(), accentGlow = PrimaryBlue) {
@@ -941,6 +990,68 @@ fun SettingsScreen(
             )
         }
     }
+
+    // PIN oqimlari: o'rnatish, o'zgartirish, o'chirish (klaviaturali ekran dialogda)
+    pinMode?.let { mode ->
+        Dialog(
+            onDismissRequest = { pinMode = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            key(mode) {
+                PinLockScreen(
+                    title = when (mode) {
+                        PinSettingsMode.SET_NEW, PinSettingsMode.CHANGE_NEW -> "Yangi PIN-kod kiriting"
+                        PinSettingsMode.SET_CONFIRM, PinSettingsMode.CHANGE_CONFIRM -> "PIN-kodni tasdiqlang"
+                        PinSettingsMode.CHANGE_VERIFY, PinSettingsMode.DISABLE_VERIFY -> "Joriy PIN-kodni kiriting"
+                    },
+                    subtitle = "4 ta raqam",
+                    onCancel = { pinMode = null },
+                    onComplete = { pin ->
+                        when (mode) {
+                            PinSettingsMode.SET_NEW, PinSettingsMode.CHANGE_NEW -> {
+                                pendingPin = pin
+                                pinMode = if (mode == PinSettingsMode.SET_NEW) PinSettingsMode.SET_CONFIRM else PinSettingsMode.CHANGE_CONFIRM
+                                null
+                            }
+                            PinSettingsMode.SET_CONFIRM, PinSettingsMode.CHANGE_CONFIRM -> {
+                                if (pin == pendingPin) {
+                                    onSetPin(pin)
+                                    pinMode = null
+                                    onShowMessage("🔐 PIN-kod saqlandi")
+                                    null
+                                } else {
+                                    pinMode = if (mode == PinSettingsMode.SET_CONFIRM) PinSettingsMode.SET_NEW else PinSettingsMode.CHANGE_NEW
+                                    "PIN mos kelmadi, qaytadan kiriting"
+                                }
+                            }
+                            PinSettingsMode.CHANGE_VERIFY -> {
+                                if (verifyPin(pin)) {
+                                    pinMode = PinSettingsMode.CHANGE_NEW
+                                    null
+                                } else {
+                                    "Joriy PIN noto'g'ri"
+                                }
+                            }
+                            PinSettingsMode.DISABLE_VERIFY -> {
+                                if (verifyPin(pin)) {
+                                    onClearPin()
+                                    pinMode = null
+                                    onShowMessage("PIN-kod o'chirildi")
+                                    null
+                                } else {
+                                    "Joriy PIN noto'g'ri"
+                                }
+                            }
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+private enum class PinSettingsMode {
+    SET_NEW, SET_CONFIRM, CHANGE_VERIFY, CHANGE_NEW, CHANGE_CONFIRM, DISABLE_VERIFY
 }
 
 @Composable

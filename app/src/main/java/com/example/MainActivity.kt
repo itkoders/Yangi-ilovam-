@@ -108,6 +108,8 @@ import com.example.data.local.ActiveAuthSession
 import com.example.data.local.ActivePortalSession
 import com.example.data.local.AppThemeMode
 import com.example.data.local.PreferencesStore
+import com.example.security.AppPinGate
+import com.example.security.PinSecurity
 import com.example.data.remote.CenterRepository
 import com.example.data.remote.GoogleSignInHelper
 import com.example.ui.screens.SupportChatBus
@@ -280,12 +282,14 @@ class MainActivity : ComponentActivity() {
                     else -> BatteryAccessGate { AppBackground {
                         IntroAdGate {
                             AppLaunchGate {
-                                AppContent(
-                                    themeMode = themeMode,
-                                    onSelectThemeMode = { mode -> scope.launch { prefs.saveThemeMode(mode) } },
-                                    pendingOpenTab = openTab,
-                                    onConsumeOpenTab = { pendingOpenTab.value = null }
-                                )
+                                AppPinGate {
+                                    AppContent(
+                                        themeMode = themeMode,
+                                        onSelectThemeMode = { mode -> scope.launch { prefs.saveThemeMode(mode) } },
+                                        pendingOpenTab = openTab,
+                                        onConsumeOpenTab = { pendingOpenTab.value = null }
+                                    )
+                                }
                             }
                         }
                     } }
@@ -313,6 +317,7 @@ fun AppContent(
     val scope = rememberCoroutineScope()
     val prefs = remember(context) { PreferencesStore(context.applicationContext) }
     val repository = remember(context) { CenterRepository(context.applicationContext) }
+    val appPinHash by prefs.appPinHash.collectAsStateWithLifecycle(initialValue = "")
 
     var hasNotifPermission by remember {
         mutableStateOf(AppNotificationHelper.hasNotificationPermission(context))
@@ -1575,6 +1580,10 @@ private fun AuthenticatedAppShell(
                                                         onRefreshJournalLocks = viewModel::refreshJournalLocks,
                                                         onSetJournalDateUnlocked = viewModel::setJournalDateUnlocked,
                                                         onDecideJournalRequest = viewModel::decideJournalRequest,
+                                                        pinEnabled = appPinHash.isNotBlank(),
+                                                        onSetPin = { pin -> scope.launch { prefs.saveAppPinHash(PinSecurity.hash(pin)) } },
+                                                        onClearPin = { scope.launch { prefs.saveAppPinHash("") } },
+                                                        verifyPin = { pin -> PinSecurity.verify(pin, appPinHash) },
                                                         onSignOut = {
                                                             scope.launch { prefs.clearAllRoleSessions() }
                                                         }

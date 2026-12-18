@@ -42,6 +42,7 @@ class PreferencesStore(private val context: Context) {
     private val keyAuthRole = stringPreferencesKey("active_auth_role")
     private val keyAdminKey = stringPreferencesKey("active_admin_key")
     private val keyThemeMode = stringPreferencesKey("app_theme_mode")
+    private val keyAppPinHash = stringPreferencesKey("app_pin_hash")
     private val keyPortalKey = stringPreferencesKey("active_portal_key")
     private val keyPortalLogin = stringPreferencesKey("active_portal_login")
 
@@ -119,6 +120,15 @@ class PreferencesStore(private val context: Context) {
     suspend fun saveActiveCenterId(centerId: String) {
         context.dataStore.edit { prefs ->
             prefs[keyActiveCenterId] = centerId.trim()
+        }
+    }
+
+    /** Ilova kirish PIN-kodi (salt:hash). Bo'sh bo'lsa PIN o'chiq. */
+    val appPinHash: Flow<String> = context.dataStore.data.map { prefs -> prefs[keyAppPinHash].orEmpty() }
+
+    suspend fun saveAppPinHash(value: String) {
+        context.dataStore.edit { prefs ->
+            prefs[keyAppPinHash] = value
         }
     }
 
