@@ -216,7 +216,7 @@ private fun BottomTab.navIconRes(): Int = when (this) {
     BottomTab.SETTINGS -> R.drawable.nav_icon_settings
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : androidx.fragment.app.FragmentActivity() {
     // Majburiy yangilanish: yangi versiya bo'lsa, ilova ochilmaydi (to'liq ekran yangilanish oynasi)
     private val forcedUpdate = MutableStateFlow<AppUpdateInfo?>(null)
     private val updateCheckDone = MutableStateFlow(false)

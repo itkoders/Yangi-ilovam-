@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -38,6 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,9 +87,10 @@ fun PinLockScreen(
     subtitle: String,
     onComplete: (String) -> String?,
     onCancel: (() -> Unit)? = null,
-    key: Any? = null
+    key: Any? = null,
+    onBiometric: (() -> Unit)? = null
 ) {
-    androidx.compose.runtime.key(key) { PinLockContent(title, subtitle, onComplete, onCancel) }
+    androidx.compose.runtime.key(key) { PinLockContent(title, subtitle, onComplete, onCancel, onBiometric) }
 }
 
 @Composable
@@ -92,7 +98,8 @@ private fun PinLockContent(
     title: String,
     subtitle: String,
     onComplete: (String) -> String?,
-    onCancel: (() -> Unit)?
+    onCancel: (() -> Unit)?,
+    onBiometric: (() -> Unit)?
 ) {
     var entered by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -155,6 +162,8 @@ private fun PinLockContent(
                 .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Text("🛡️", fontSize = 44.sp)
+            Spacer(Modifier.height(4.dp))
             Text("🎓 ITKODERS", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.height(14.dp))
             Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -208,6 +217,26 @@ private fun PinLockContent(
                 )
             }
 
+            if (onBiometric != null) {
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .clickable { onBiometric() }
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("👆", fontSize = 28.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Barmoq izi orqali kirish", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("Tez va xavfsiz", color = Color(0xFFBFD4FF), fontSize = 12.sp)
+                    }
+                }
+            }
+
             if (onCancel != null) {
                 Spacer(Modifier.height(10.dp))
                 Text(
@@ -237,6 +266,28 @@ private fun PinKey(label: String, accent: Boolean = false, onClick: () -> Unit) 
     ) {
         Text(label, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
     }
+}
+
+/** Qurilmada mustahkam biometrik (barmoq izi/yuz) sozlanganmi. */
+fun biometricAvailable(context: android.content.Context): Boolean =
+    BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
+        BiometricManager.BIOMETRIC_SUCCESS
+
+/** Barmoq izi so'rovi. Muvaffaqiyatli bo'lsa onSuccess chaqiriladi; PIN ga o'tish tugmasi bor. */
+fun showBiometricPrompt(activity: FragmentActivity, onSuccess: () -> Unit) {
+    val callback = object : BiometricPrompt.AuthenticationCallback() {
+        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+            onSuccess()
+        }
+    }
+    val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback)
+    val info = BiometricPrompt.PromptInfo.Builder()
+        .setTitle("ITKODERS")
+        .setSubtitle("Barmoq izi bilan kirish")
+        .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+        .setNegativeButtonText("PIN kiriting")
+        .build()
+    prompt.authenticate(info)
 }
 
 /** Majburiy PIN o'rnatish: bekor qilib bo'lmaydi, ikki marta kiritiladi. */
@@ -312,18 +363,29 @@ fun AppPinGate(content: @Composable () -> Unit) {
                 unlocked = true
             }
         })
-        !unlocked -> PinLockScreen(
-            title = "Ilovani qulfdan chiqaring",
-            subtitle = "Davom etish uchun PIN-kodni kiriting 🔒",
-            onComplete = { pin ->
-                if (PinSecurity.verify(pin, hash)) {
-                    unlocked = true
-                    null
-                } else {
-                    "Noto'g'ri PIN-kod"
-                }
+        !unlocked -> {
+            val activity = context as? FragmentActivity
+            val bioOk = activity != null && biometricAvailable(context)
+            // Qulf ochilganda barmoq izi so'rovi avtomatik chiqadi
+            LaunchedEffect(hash, unlocked) {
+                if (bioOk && activity != null) showBiometricPrompt(activity) { unlocked = true }
             }
-        )
+            PinLockScreen(
+                title = "Ilovani qulfdan chiqaring",
+                subtitle = "Davom etish uchun PIN-kodni kiriting 🔒",
+                onBiometric = if (bioOk && activity != null) {
+                    { showBiometricPrompt(activity) { unlocked = true } }
+                } else null,
+                onComplete = { pin ->
+                    if (PinSecurity.verify(pin, hash)) {
+                        unlocked = true
+                        null
+                    } else {
+                        "Noto'g'ri PIN-kod"
+                    }
+                }
+            )
+        }
         else -> content()
     }
 }
