@@ -1405,6 +1405,7 @@ app.post('/api/center/students/save', async (req, res) => {
     await ensureSchema();
     const access = await requireGradeAccess(req, centerId);
     if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    if (await idBelongsToOtherCenter('students', String(b.id || '').trim(), centerId)) return res.status(403).json({ error: "Bu yozuv boshqa markazga tegishli." });
     const center = access.center;
     const teacherUid = access.teacherUid;
 
@@ -1490,6 +1491,7 @@ app.post('/api/center/groups/save', async (req, res) => {
     await ensureSchema();
     const access = await requireGradeAccess(req, centerId);
     if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    if (await idBelongsToOtherCenter('study_groups', String(b.id || '').trim(), centerId)) return res.status(403).json({ error: "Bu yozuv boshqa markazga tegishli." });
     const center = access.center;
     const teacherUid = access.teacherUid;
     if (teacherUid) {
@@ -1734,10 +1736,24 @@ async function requireGradeAccess(req, centerId) {
   if (payload && payload.role === 'TEACHER' && payload.centerId === centerId) {
     const c = (await pool.query('SELECT * FROM centers WHERE id = $1 LIMIT 1', [centerId])).rows[0];
     if (c && String(c.status || 'ACTIVE').toUpperCase() !== 'SUSPENDED') {
+      // Admin bloklagan ustoz tokeni 12 soat davomida ishlamasligi kerak
+      if (payload.teacherUid) {
+        const t = (await pool.query('SELECT active FROM teachers WHERE center_id = $1 AND teacher_uid = $2 LIMIT 1', [centerId, payload.teacherUid])).rows[0];
+        if (t && t.active === false) return null;
+      }
       return { center: c, teacherUid: payload.teacherUid || '' };
     }
   }
   return null;
+}
+
+// Yozuv id si boshqa markazga tegishli bo'lsa true (ON CONFLICT orqali boshqa markaz ma'lumotini o'zgartirmaslik uchun)
+async function idBelongsToOtherCenter(table, id, centerId) {
+  if (!id) return false;
+  const allowed = { students: 1, teachers: 1, study_groups: 1, assessment_tests: 1, homework_records: 1 };
+  if (!allowed[table]) throw new Error("Noma'lum jadval");
+  const r = (await pool.query(`SELECT center_id FROM ${table} WHERE id = $1 LIMIT 1`, [id])).rows[0];
+  return !!r && r.center_id !== centerId;
 }
 
 // --- BALL JADVALI: katakchalar (admin) va baholar (admin yoki o'qituvchi) ---
@@ -1868,6 +1884,7 @@ app.post('/api/center/homework/save', async (req, res) => {
     await ensureSchema();
     const access = await requireGradeAccess(req, centerId);
     if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    if (await idBelongsToOtherCenter('homework_records', String(b.id || '').trim(), centerId)) return res.status(403).json({ error: "Bu yozuv boshqa markazga tegishli." });
     const center = access.center;
     const teacherUid = access.teacherUid;
     const groups = await studentsInCenter(centerId, [studentId]);
@@ -2013,6 +2030,7 @@ app.post('/api/center/tests/save-admin', async (req, res) => {
     await ensureSchema();
     const access = await requireGradeAccess(req, centerId);
     if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    if (await idBelongsToOtherCenter('assessment_tests', String(b.id || '').trim(), centerId)) return res.status(403).json({ error: "Bu yozuv boshqa markazga tegishli." });
     const center = access.center;
     const teacherUid = access.teacherUid;
     if (teacherUid) {
@@ -2193,6 +2211,7 @@ app.post('/api/center/teachers/save-admin', async (req, res) => {
     await ensureSchema();
     const center = await requireAdminCenter(req, centerId);
     if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    if (await idBelongsToOtherCenter('teachers', String(b.id || '').trim(), centerId)) return res.status(403).json({ error: "Bu yozuv boshqa markazga tegishli." });
     const teacherUid = String(b.teacherUid || '').trim() || `claimed_${id}`;
     const members = JSON.stringify(memberListFor(center, teacherUid));
     const inviteKey = computePortalKey(login, code);
@@ -4079,7 +4098,9 @@ app.get('/api/center/dashboard', requireRole('ADMIN', 'TEACHER'), async (req, re
 
     const groups = isAdmin ? groupsRes.rows : groupsRes.rows.filter((g) => allowedGroupIds.has(g.id));
     const groupSet = new Set(groups.map((g) => g.id));
-    const students = isAdmin ? studentsRes.rows : studentsRes.rows.filter((s) => groupSet.has(s.group_id) || s.teacher_uid === teacherUid);
+    // O'qituvchi ota-ona kirish kalitini (portal_key) ko'rmaydi; admin ko'radi
+    const students = (isAdmin ? studentsRes.rows : studentsRes.rows.filter((s) => groupSet.has(s.group_id) || s.teacher_uid === teacherUid))
+      .map((s) => (isAdmin ? s : (({ portal_key, ...rest }) => rest)(s)));
     const studentSet = new Set(students.map((s) => s.id));
 
     res.json({
