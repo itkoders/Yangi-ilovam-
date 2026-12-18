@@ -317,8 +317,6 @@ fun AppContent(
     val scope = rememberCoroutineScope()
     val prefs = remember(context) { PreferencesStore(context.applicationContext) }
     val repository = remember(context) { CenterRepository(context.applicationContext) }
-    val appPinHash by prefs.appPinHash.collectAsStateWithLifecycle(initialValue = "")
-    val appPinLockDelay by prefs.appPinLockDelaySec.collectAsStateWithLifecycle(initialValue = 0)
 
     var hasNotifPermission by remember {
         mutableStateOf(AppNotificationHelper.hasNotificationPermission(context))
@@ -762,6 +760,8 @@ private fun AuthenticatedAppShell(
     val telegramConfig by viewModel.telegramConfig.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val notificationSettings by viewModel.notificationSettings.collectAsStateWithLifecycle()
+    val appPinHash by prefs.appPinHash.collectAsStateWithLifecycle(initialValue = "")
+    val appPinLockDelay by prefs.appPinLockDelaySec.collectAsStateWithLifecycle(initialValue = 0)
     val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
     val journalLock by viewModel.journalLock.collectAsStateWithLifecycle()
     val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
