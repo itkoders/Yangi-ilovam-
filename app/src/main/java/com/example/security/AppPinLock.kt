@@ -1,6 +1,10 @@
 package com.example.security
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.R
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -148,123 +155,172 @@ private fun PinLockContent(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF0B1A5E), Color(0xFF1B3A8F), Color(0xFF0A1B4D))
+                    listOf(Color(0xFF092C7D), Color(0xFF1F4FC4), Color(0xFF0B2470))
                 )
             )
-            .padding(horizontal = 20.dp, vertical = 32.dp),
-        contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(32.dp))
-                .background(Color.White.copy(alpha = 0.10f))
-                .padding(20.dp),
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("🛡️", fontSize = 44.sp)
-            Spacer(Modifier.height(4.dp))
-            Text("🎓 ITKODERS", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-            Spacer(Modifier.height(14.dp))
-            Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(4.dp))
-            Text(subtitle, color = Color(0xFFBFD4FF), fontSize = 14.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(22.dp))
+            // Bayram illyustratsiyasi: qalqon, qulf, daraxt va bino (dizayn rasmidan)
+            Image(
+                painter = painterResource(R.drawable.pin_header_art),
+                contentDescription = null,
+                modifier = Modifier.fillMaxWidth(),
+                contentScale = ContentScale.FillWidth
+            )
+            Text("🎓 ITKODERS", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(18.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                repeat(PinSecurity.PIN_LENGTH) { i ->
-                    Box(
+            // Glass karta: sarlavha, nuqtalar, klaviatura
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(36.dp))
+                    .background(Color.White.copy(alpha = 0.14f))
+                    .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(36.dp))
+                    .padding(horizontal = 16.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    title,
+                    color = Color.White,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    subtitle,
+                    color = Color(0xFFD6E4FF),
+                    fontSize = 17.sp,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(20.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    repeat(PinSecurity.PIN_LENGTH) { i ->
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .border(2.dp, Color.White.copy(alpha = 0.7f), CircleShape)
+                                .background(if (i < entered.length) Color.White else Color.Transparent)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = when {
+                        locked -> "Qulf: ${((lockedUntilMs - now) / 1000L + 1).coerceAtLeast(1)} soniya"
+                        error != null -> error!!
+                        else -> " "
+                    },
+                    color = if (locked || error != null) Color(0xFFFFB4AB) else Color.Transparent,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(14.dp))
+
+                listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9")).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        row.forEach { d -> PinKey(label = d, modifier = Modifier.weight(1f), onClick = { press(d) }) }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    PinKey(label = "⌫", modifier = Modifier.weight(1f), onClick = {
+                        if (!locked && entered.isNotEmpty()) {
+                            entered = entered.dropLast(1)
+                            error = null
+                        }
+                    })
+                    PinKey(label = "0", modifier = Modifier.weight(1f), onClick = { press("0") })
+                    PinKey(
+                        label = "✓",
+                        accent = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            if (!locked && entered.length == PinSecurity.PIN_LENGTH) submit(entered)
+                        }
+                    )
+                }
+
+                if (onBiometric != null) {
+                    Spacer(Modifier.height(16.dp))
+                    Row(
                         modifier = Modifier
-                            .size(16.dp)
-                            .clip(CircleShape)
-                            .background(if (i < entered.length) Color.White else Color.White.copy(alpha = 0.18f))
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(Color.White.copy(alpha = 0.16f))
+                            .border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(28.dp))
+                            .clickable { onBiometric() }
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("👆", fontSize = 40.sp)
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text("Barmoq izi orqali kirish", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text("Tez va xavfsiz", color = Color(0xFFD6E4FF), fontSize = 15.sp)
+                        }
+                    }
+                }
+
+                if (onCancel != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "Bekor qilish",
+                        color = Color(0xFF9CC3FF),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onCancel() }
+                            .padding(12.dp)
                     )
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = when {
-                    locked -> "Qulf: ${((lockedUntilMs - now) / 1000L + 1).coerceAtLeast(1)} soniya"
-                    error != null -> error!!
-                    else -> " "
-                },
-                color = if (locked || error != null) Color(0xFFFFB4AB) else Color.Transparent,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center
-            )
             Spacer(Modifier.height(16.dp))
-
-            val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"))
-            rows.forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-                    row.forEach { d -> PinKey(label = d, onClick = { press(d) }) }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-                PinKey(label = "⌫", onClick = {
-                    if (!locked && entered.isNotEmpty()) {
-                        entered = entered.dropLast(1)
-                        error = null
-                    }
-                })
-                PinKey(label = "0", onClick = { press("0") })
-                PinKey(
-                    label = "✓",
-                    accent = true,
-                    onClick = {
-                        if (!locked && entered.length == PinSecurity.PIN_LENGTH) submit(entered)
-                    }
-                )
-            }
-
-            if (onBiometric != null) {
-                Spacer(Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Color.White.copy(alpha = 0.12f))
-                        .clickable { onBiometric() }
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("👆", fontSize = 28.sp)
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("Barmoq izi orqali kirish", color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text("Tez va xavfsiz", color = Color(0xFFBFD4FF), fontSize = 12.sp)
-                    }
-                }
-            }
-
-            if (onCancel != null) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "Bekor qilish",
-                    color = Color(0xFF9CC3FF),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onCancel() }
-                        .padding(12.dp)
-                )
-            }
+            Text("ITKODERS • 2026", color = Color(0xFFBFD4FF), fontSize = 14.sp)
         }
     }
 }
 
 @Composable
-private fun PinKey(label: String, accent: Boolean = false, onClick: () -> Unit) {
+private fun PinKey(
+    label: String,
+    modifier: Modifier = Modifier,
+    accent: Boolean = false,
+    onClick: () -> Unit
+) {
     Box(
-        modifier = Modifier
-            .size(width = 96.dp, height = 60.dp)
-            .clip(RoundedCornerShape(30.dp))
-            .background(if (accent) Color(0xFF2563EB) else Color.White.copy(alpha = 0.16f))
+        modifier = modifier
+            .height(76.dp)
+            .clip(RoundedCornerShape(38.dp))
+            .background(
+                if (accent) Brush.verticalGradient(listOf(Color(0xFF60A5FA), Color(0xFF2563EB)))
+                else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.12f)))
+            )
+            .border(
+                1.dp,
+                if (accent) Color(0xFFBFDBFE) else Color.White.copy(alpha = 0.35f),
+                RoundedCornerShape(38.dp)
+            )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
     }
 }
 
