@@ -295,10 +295,11 @@ object RaschEngine {
         correctCount: Int,
         totalItems: Int
     ): Pair<Double, Double> {
+        // Veb server (estimateSingleAttemptTheta) bilan bir xil formula: natijalar ilova va ota-ona kabinetida bir xil chiqadi
         if (totalItems <= 0) return 0.0 to 1.8
-        val p = ((correctCount + 0.5) / (totalItems + 1.0)).coerceIn(0.02, 0.98)
-        val theta = ln(p / (1.0 - p)).coerceIn(-4.0, 4.0)
-        val se = (1.0 / sqrt((totalItems * p * (1.0 - p)).coerceAtLeast(0.2))).coerceAtMost(3.0)
+        val p = (correctCount.toDouble() / totalItems.toDouble()).coerceIn(0.03, 0.97)
+        val theta = ln(p / (1.0 - p))
+        val se = 1.0 / sqrt((totalItems * p * (1.0 - p)).coerceAtLeast(0.25))
         return theta to se
     }
 
