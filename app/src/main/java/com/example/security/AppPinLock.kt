@@ -22,6 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -79,7 +81,18 @@ fun PinLockScreen(
     title: String,
     subtitle: String,
     onComplete: (String) -> String?,
-    onCancel: (() -> Unit)? = null
+    onCancel: (() -> Unit)? = null,
+    key: Any? = null
+) {
+    androidx.compose.runtime.key(key) { PinLockContent(title, subtitle, onComplete, onCancel) }
+}
+
+@Composable
+private fun PinLockContent(
+    title: String,
+    subtitle: String,
+    onComplete: (String) -> String?,
+    onCancel: (() -> Unit)?
 ) {
     var entered by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -226,21 +239,63 @@ private fun PinKey(label: String, accent: Boolean = false, onClick: () -> Unit) 
     }
 }
 
+/** Majburiy PIN o'rnatish: bekor qilib bo'lmaydi, ikki marta kiritiladi. */
+@Composable
+fun PinSetupScreen(onSave: (String) -> Unit) {
+    var step by remember { mutableIntStateOf(1) }
+    var first by remember { mutableStateOf("") }
+    PinLockScreen(
+        key = step,
+        title = if (step == 1) "Xavfsizlik uchun PIN-kod o'rnating" else "PIN-kodni qayta kiriting",
+        subtitle = if (step == 1) "Ilovaga kirish uchun 4 xonali PIN kerak 🔒" else "Tasdiqlash uchun shu PIN ni yana kiriting",
+        onComplete = { pin ->
+            if (step == 1) {
+                first = pin
+                step = 2
+                null
+            } else if (pin == first) {
+                onSave(pin)
+                null
+            } else {
+                step = 1
+                "PIN mos kelmadi, qaytadan kiriting"
+            }
+        }
+    )
+}
+
 /**
- * Ilova qulfi: PIN o'rnatilgan bo'lsa, ilova ochilganda va fon rejimidan qaytganda PIN so'raladi.
- * PIN o'rnatilmagan bo'lsa, kontent to'g'ridan-to'g'ri ko'rsatiladi.
+ * Ilova qulfi:
+ * - PIN hali o'rnatilmagan bo'lsa, PIN o'rnatish majburiy (bekor qilib bo'lmaydi);
+ * - PIN bor bo'lsa, ilova ochilganda yoki fon vaqti tanlangan muddatdan oshsa, PIN so'raladi.
  */
 @Composable
 fun AppPinGate(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { PreferencesStore(context.applicationContext) }
+    val scope = rememberCoroutineScope()
     val storedHash by prefs.appPinHash.collectAsStateWithLifecycle(initialValue = null)
+    val lockDelaySec by prefs.appPinLockDelaySec.collectAsStateWithLifecycle(initialValue = 0)
     var unlocked by rememberSaveable { mutableStateOf(false) }
+    var stoppedAtMs by remember { mutableLongStateOf(0L) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, lockDelaySec) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) unlocked = false
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    // Ekran aylanganda (rotation) qulf yopilmasin
+                    val changingConfig = (context as? android.app.Activity)?.isChangingConfigurations == true
+                    if (!changingConfig) stoppedAtMs = System.currentTimeMillis()
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (stoppedAtMs > 0L && System.currentTimeMillis() - stoppedAtMs >= lockDelaySec * 1000L) {
+                        unlocked = false
+                    }
+                    stoppedAtMs = 0L
+                }
+                else -> Unit
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -248,9 +303,16 @@ fun AppPinGate(content: @Composable () -> Unit) {
 
     val hash = storedHash
     when {
-        // PIN holati hali o'qilmagan: kontentni ko'rsatmaymiz (PIN ni chetlab o'tmaslik uchun)
+        // PIN holati hali o'qilmagan: kontentni ko'rsatmaymiz
         hash == null -> Box(modifier = Modifier.fillMaxSize().background(Color(0xFF0B1A5E)))
-        hash.isNotBlank() && !unlocked -> PinLockScreen(
+        // Yangi foydalanuvchi: PIN o'rnatmaguncha ilovaga kirish yo'q
+        hash.isBlank() -> PinSetupScreen(onSave = { pin ->
+            scope.launch {
+                prefs.saveAppPinHash(PinSecurity.hash(pin))
+                unlocked = true
+            }
+        })
+        !unlocked -> PinLockScreen(
             title = "Ilovani qulfdan chiqaring",
             subtitle = "Davom etish uchun PIN-kodni kiriting 🔒",
             onComplete = { pin ->

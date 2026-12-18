@@ -404,6 +404,8 @@ fun SettingsScreen(
     onSetPin: (String) -> Unit = {},
     onClearPin: () -> Unit = {},
     verifyPin: (String) -> Boolean = { false },
+    pinLockDelaySec: Int = 0,
+    onSetPinLockDelay: (Int) -> Unit = {},
     onSignOut: () -> Unit
 ) {
     val context = LocalContext.current
@@ -453,11 +455,28 @@ fun SettingsScreen(
                             onClick = { pinMode = PinSettingsMode.CHANGE_VERIFY },
                             label = { Text("PIN o'zgartirish") }
                         )
-                        FilterChip(
-                            selected = false,
-                            onClick = { pinMode = PinSettingsMode.DISABLE_VERIFY },
-                            label = { Text("PIN o'chirish") }
-                        )
+                    }
+                }
+                if (pinEnabled) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Qulflash vaqti", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = "Ilova fonda shu vaqtdan ko'proq tursa, PIN qayta so'raladi.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(0 to "Darhol", 60 to "1 daqiqa", 300 to "5 daqiqa").forEach { (sec, label) ->
+                            FilterChip(
+                                selected = pinLockDelaySec == sec,
+                                onClick = { onSetPinLockDelay(sec) },
+                                label = { Text(label) }
+                            )
+                        }
                     }
                 }
             }

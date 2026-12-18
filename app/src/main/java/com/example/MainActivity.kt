@@ -318,6 +318,7 @@ fun AppContent(
     val prefs = remember(context) { PreferencesStore(context.applicationContext) }
     val repository = remember(context) { CenterRepository(context.applicationContext) }
     val appPinHash by prefs.appPinHash.collectAsStateWithLifecycle(initialValue = "")
+    val appPinLockDelay by prefs.appPinLockDelaySec.collectAsStateWithLifecycle(initialValue = 0)
 
     var hasNotifPermission by remember {
         mutableStateOf(AppNotificationHelper.hasNotificationPermission(context))
@@ -1582,7 +1583,8 @@ private fun AuthenticatedAppShell(
                                                         onDecideJournalRequest = viewModel::decideJournalRequest,
                                                         pinEnabled = appPinHash.isNotBlank(),
                                                         onSetPin = { pin -> scope.launch { prefs.saveAppPinHash(PinSecurity.hash(pin)) } },
-                                                        onClearPin = { scope.launch { prefs.saveAppPinHash("") } },
+                                                        pinLockDelaySec = appPinLockDelay,
+                                                        onSetPinLockDelay = { sec -> scope.launch { prefs.saveAppPinLockDelaySec(sec) } },
                                                         verifyPin = { pin -> PinSecurity.verify(pin, appPinHash) },
                                                         onSignOut = {
                                                             scope.launch { prefs.clearAllRoleSessions() }
