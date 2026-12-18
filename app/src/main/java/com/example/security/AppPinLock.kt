@@ -1,5 +1,6 @@
 package com.example.security
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.R
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -151,16 +155,10 @@ private fun PinLockContent(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF0A1A6B), Color(0xFF1E4FD8), Color(0xFF0B1F5C))
+                    listOf(Color(0xFF092C7D), Color(0xFF1F4FC4), Color(0xFF0B2470))
                 )
             )
     ) {
-        // Bayram bezaklari (burchaklarda)
-        Text("❄️", fontSize = 30.sp, modifier = Modifier.align(Alignment.TopStart).padding(16.dp))
-        Text("❄️", fontSize = 26.sp, modifier = Modifier.align(Alignment.TopEnd).padding(18.dp))
-        Text("🎄", fontSize = 48.sp, modifier = Modifier.align(Alignment.BottomStart).padding(12.dp))
-        Text("🎁", fontSize = 44.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp))
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -168,20 +166,13 @@ private fun PinLockContent(
                 .padding(horizontal = 18.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Qalqon + qulf belgisi
-            Box(
-                modifier = Modifier
-                    .size(140.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(listOf(Color(0xFF6CB8FF), Color(0xFF2563EB), Color(0xFF1E3A8A)))
-                    )
-                    .border(3.dp, Color.White.copy(alpha = 0.6f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("🔒", fontSize = 68.sp)
-            }
-            Spacer(Modifier.height(14.dp))
+            // Bayram illyustratsiyasi: qalqon, qulf, daraxt va bino (dizayn rasmidan)
+            Image(
+                painter = painterResource(R.drawable.pin_header_art),
+                contentDescription = null,
+                modifier = Modifier.fillMaxWidth(),
+                contentScale = ContentScale.FillWidth
+            )
             Text("🎓 ITKODERS", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.height(18.dp))
 
