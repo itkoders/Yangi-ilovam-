@@ -892,8 +892,26 @@ private fun CreateTestDialog(
                 // Fayldagi sarlavha va vaqtni avtomatik qo'yamiz (faqat maydon bo'sh bo'lsa)
                 if (title.isBlank()) imported.title?.let { title = it }
                 imported.durationMinutes?.let { durationStr = it.coerceIn(1, 360).toString() }
-                // Import qilingan savollar "Savol tuzish" bo'limida turadi: shu bo'limga o'tamiz
-                builderTab = 0
+                // Fayldagi to'g'ri javoblarni EvalBee kalit katakchalariga avtomatik qo'yamiz
+                val importedClosed = imported.questions.filter { it.typeEnum() == QuestionType.YOPIQ }
+                val importedOpen = imported.questions.filter { it.typeEnum() == QuestionType.OCHIQ }
+                if (importedClosed.isNotEmpty()) {
+                    fastClosedKeys.clear()
+                    importedClosed.forEachIndexed { i, q ->
+                        fastClosedKeys[i + 1] = q.correctOption.trim().uppercase(Locale.ROOT).ifBlank { "A" }
+                    }
+                    val cnt = importedClosed.size.coerceIn(1, 200)
+                    fastClosedCount = cnt
+                    fastClosedInput = cnt.toString()
+                    fastOptionCount = if (importedClosed.any { it.optionE.isNotBlank() }) 5 else 4
+                }
+                if (importedOpen.isNotEmpty()) {
+                    fastOpenKeys.clear()
+                    importedOpen.take(15).forEachIndexed { i, q -> fastOpenKeys[i + 1] = q.correctOption.trim() }
+                    fastOpenCount = importedOpen.size.coerceAtMost(15)
+                }
+                // Kalit bor bo'lsa, foydalanuvchi to'g'ri javoblarni EvalBee bo'limida ko'radi
+                builderTab = if (importedClosed.isNotEmpty() || importedOpen.isNotEmpty()) 1 else 0
             }
         }
     }
@@ -1401,24 +1419,29 @@ private fun CreateTestDialog(
                     val keyBuilderActive = builderTab == 1 &&
                         (fastClosedKeys.isNotEmpty() || fastOpenKeys.isNotEmpty() || questions.isEmpty())
                     val finalQuestions = if (keyBuilderActive) {
+                        // Import qilingan savollar matni va variantlari saqlanadi; faqat javob kaliti grid dan olinadi
+                        val existingClosed = questions.filter { it.typeEnum() == QuestionType.YOPIQ }
+                        val existingOpen = questions.filter { it.typeEnum() == QuestionType.OCHIQ }
                         val closedQs = (1..fastClosedCount).map { qIdx ->
+                            val ex = existingClosed.getOrNull(qIdx - 1)
                             TestQuestion(
                                 index = qIdx.toLong(),
-                                text = "$qIdx-savol (OMR)",
-                                optionA = "A",
-                                optionB = "B",
-                                optionC = "C",
-                                optionD = "D",
-                                optionE = if (fastOptionCount == 5) "E" else "",
+                                text = ex?.text?.takeIf { it.isNotBlank() } ?: "$qIdx-savol (OMR)",
+                                optionA = ex?.optionA?.takeIf { it.isNotBlank() } ?: "A",
+                                optionB = ex?.optionB?.takeIf { it.isNotBlank() } ?: "B",
+                                optionC = ex?.optionC?.takeIf { it.isNotBlank() } ?: "C",
+                                optionD = ex?.optionD?.takeIf { it.isNotBlank() } ?: "D",
+                                optionE = if (fastOptionCount == 5) (ex?.optionE?.takeIf { it.isNotBlank() } ?: "E") else "",
                                 correctOption = fastClosedKeys[qIdx] ?: "A",
                                 type = QuestionType.YOPIQ.name
                             )
                         }
                         val openQs = (1..fastOpenCount).map { oIdx ->
                             val qNum = fastClosedCount + oIdx
+                            val ex = existingOpen.getOrNull(oIdx - 1)
                             TestQuestion(
                                 index = qNum.toLong(),
-                                text = "$qNum-savol (Ochiq yozma)",
+                                text = ex?.text?.takeIf { it.isNotBlank() } ?: "$qNum-savol (Ochiq yozma)",
                                 correctOption = fastOpenKeys[oIdx]?.trim().orEmpty().ifBlank { "TO'G'RI" },
                                 type = QuestionType.OCHIQ.name
                             )
