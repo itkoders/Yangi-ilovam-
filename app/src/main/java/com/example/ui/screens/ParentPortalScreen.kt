@@ -511,7 +511,7 @@ fun ParentPortalContent(
 
     LaunchedEffect(Unit) {
         while (true) {
-            delay(15_000L)
+            delay(30_000L)
             nowEpochSec = System.currentTimeMillis() / 1000L
         }
     }
