@@ -1432,6 +1432,7 @@ object TestDocumentParser {
         val letters = "ABCDE"
         val list = mutableListOf<TestQuestion>()
         var skipped = 0
+        var noKeyClosed = 0
         for (i in 0 until arr.length()) {
             val obj = arr.optJSONObject(i) ?: run { skipped++; null } ?: continue
             val qText = obj.optString("q").ifBlank { obj.optString("savol") }.trim()
@@ -1458,7 +1459,7 @@ object TestDocumentParser {
             val options = (0 until opts.length()).map { opts.optString(it, "") }
             val letter = when (rawAnswer) {
                 is Number -> letters.getOrElse(rawAnswer.toInt()) { 'A' }.toString()
-                null -> "A"
+                null -> { noKeyClosed++; "A" }
                 else -> {
                     val s = rawAnswer.toString().trim()
                     val byText = options.indexOfFirst { it.equals(s, ignoreCase = true) }
@@ -1466,7 +1467,7 @@ object TestDocumentParser {
                         byText >= 0 -> letters.getOrElse(byText) { 'A' }.toString()
                         s.length == 1 && s.uppercase(Locale.ROOT) in letters -> s.uppercase(Locale.ROOT)
                         s.toIntOrNull() != null -> letters.getOrElse(s.toInt()) { 'A' }.toString()
-                        else -> "A"
+                        else -> { noKeyClosed++; "A" }
                     }
                 }
             }
@@ -1484,6 +1485,12 @@ object TestDocumentParser {
         val warnings = mutableListOf<String>()
         if (list.isEmpty()) warnings += "HTML ichida savollar topilmadi."
         if (skipped > 0) warnings += "$skipped ta savol o'qilmadi (matn yoki javob yo'q)."
+        // Javob kaliti aniq bo'lmagan yopiq savollar "A" deb olinadi: buni foydalanuvchi bilishi kerak
+        if (noKeyClosed > 0) warnings += "$noKeyClosed ta yopiq savolda javob kaliti aniqlanmadi, ular A deb olindi. Tekshiring."
+        // Bir xil matnli savollar (dublikat) ro'yxatdan o'tkazilgan bo'lishi mumkin
+        val duplicateCount = list.groupBy { it.text.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim() }
+            .values.sumOf { g -> if (g.size > 1) g.size - 1 else 0 }
+        if (duplicateCount > 0) warnings += "$duplicateCount ta savol matni takrorlanadi. Dublikatlarni tekshiring."
         val rawTitle = Regex("<title>([\\s\\S]*?)</title>", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1).orEmpty()
         val title = rawTitle.substringBefore("\u2014").substringBefore(" - ").trim().ifBlank { null }
         val minutes = Regex("Umumiy vaqt:\\s*(\\d+)\\s*daqiqa", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.toIntOrNull()
