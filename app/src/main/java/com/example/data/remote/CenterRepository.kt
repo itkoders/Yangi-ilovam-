@@ -2075,7 +2075,7 @@ class CenterRepository(
         }
     }
     companion object {
-        private const val POLL_INTERVAL_MS = 10_000L
+        private const val POLL_INTERVAL_MS = 30_000L
         const val REFRESH_ALL = "__refresh_all__"
 
         fun filterPortalEligibleTests(

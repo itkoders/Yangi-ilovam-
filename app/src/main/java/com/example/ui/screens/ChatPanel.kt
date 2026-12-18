@@ -115,8 +115,8 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
-private const val THREAD_POLL_MS = 2000L
-private const val LIST_POLL_MS = 6000L
+private const val THREAD_POLL_MS = 5000L
+private const val LIST_POLL_MS = 15000L
 private const val DAY_MS = 86_400_000L
 
 private val TagGreen = Color(0xFF3E9B54)
