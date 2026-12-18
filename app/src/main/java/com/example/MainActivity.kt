@@ -44,6 +44,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -194,7 +195,9 @@ enum class BottomTab(
     RANKING("tab_ranking", "Reyting", Icons.Default.EmojiEvents),
     MESSAGES("tab_messages", "Xabarlar", Icons.Default.Notifications),
     CHAT("tab_chat", "Chat", Icons.AutoMirrored.Filled.Send),
-    REPORT("tab_report", "Hisobot", Icons.Default.Assessment);
+    REPORT("tab_report", "Hisobot", Icons.Default.Assessment),
+    /** Barcha sozlamalar (bildirishnoma, Telegram, yangilanish, jurnal ruxsatlari, chiqish) shu yerda */
+    SETTINGS("tab_settings", "Nastroyka", Icons.Default.Settings);
 
     /** Admin uchun "Profil" tabi markaz profilini ochadi. */
     fun routeFor(isAdmin: Boolean): String =
@@ -208,6 +211,7 @@ private fun BottomTab.navIconRes(): Int = when (this) {
     BottomTab.MESSAGES -> R.drawable.nav_icon_bell
     BottomTab.CHAT -> R.drawable.nav_icon_chat
     BottomTab.REPORT -> R.drawable.nav_icon_chart
+    BottomTab.SETTINGS -> R.drawable.nav_icon_settings
 }
 
 class MainActivity : ComponentActivity() {
@@ -836,6 +840,7 @@ private fun AuthenticatedAppShell(
         val target = when (dest) {
             MenuDestination.STUDENTS -> BottomTab.PROFILE.route
             MenuDestination.REPORTS -> BottomTab.REPORT.route
+            MenuDestination.SETTINGS -> BottomTab.SETTINGS.route
             else -> dest.route
         }
         navController.navigate(target) {
@@ -1531,7 +1536,7 @@ private fun AuthenticatedAppShell(
                                                         onShowMessage = viewModel::showMessage
                                                     )
                                                 }
-                                                composable(MenuDestination.SETTINGS.route) {
+                                                composable(BottomTab.SETTINGS.route) {
                                                     SettingsScreen(
                                                         data = data,
                                                         telegramConfig = telegramConfig,
