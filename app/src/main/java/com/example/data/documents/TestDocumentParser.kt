@@ -1419,11 +1419,18 @@ object TestDocumentParser {
      * - opts yo'q yoki type "open"/"ochiq" bo'lsa: yozma (ochiq) savol, to'g'ri javob matni kalit sifatida olinadi.
      * Bir nechta to'g'ri javob ";" yoki "|" bilan yozilsa, server ularning birortasini qabul qiladi.
      */
+    // Ixcham format: ["savol", ["A", "B", "C", "D"], to'g'ri_indeks]
+    private fun compactQuestionToObject(a: org.json.JSONArray): org.json.JSONObject? {
+        if (a.length() < 3) return null
+        val opts = a.optJSONArray(1) ?: return null
+        return org.json.JSONObject().put("q", a.optString(0)).put("opts", opts).put("a", a.opt(2))
+    }
+
     private fun tryParseEmbeddedHtmlTest(rawBytes: ByteArray, lowerName: String): ParsedTestImportResult? {
         val isHtmlName = lowerName.contains(".html") || lowerName.contains(".htm") || lowerName.contains("text/html")
         val text = decodeBestText(rawBytes)
         if (!isHtmlName && !text.contains("<html", ignoreCase = true)) return null
-        val match = Regex("(?:const|let|var)\\s+(?:questions|savollar)\\s*=\\s*(\\[[\\s\\S]*?\\])\\s*;").find(text) ?: return null
+        val match = Regex("(?:const|let|var)\\s+(?:questions|savollar|Q)\\s*=\\s*(\\[[\\s\\S]*?\\])\\s*;").find(text) ?: return null
         val arr = try {
             org.json.JSONArray(match.groupValues[1])
         } catch (e: Exception) {
@@ -1434,7 +1441,9 @@ object TestDocumentParser {
         var skipped = 0
         var noKeyClosed = 0
         for (i in 0 until arr.length()) {
-            val obj = arr.optJSONObject(i) ?: run { skipped++; null } ?: continue
+            val obj = arr.optJSONObject(i)
+                ?: arr.optJSONArray(i)?.let { compactQuestionToObject(it) }
+                ?: run { skipped++; null } ?: continue
             val qText = obj.optString("q").ifBlank { obj.optString("savol") }.trim()
             if (qText.isBlank()) { skipped++; continue }
             val type = obj.optString("type").lowercase(Locale.ROOT)
