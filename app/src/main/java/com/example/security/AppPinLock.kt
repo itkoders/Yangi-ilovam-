@@ -159,6 +159,14 @@ private fun PinLockContent(
                 )
             )
     ) {
+        // Bayram fon: qalqon, daraxt, bino va qor (dizayn rasmi)
+        Image(
+            painter = painterResource(R.drawable.pin_bg_christmas),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.TopCenter
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -166,26 +174,25 @@ private fun PinLockContent(
                 .padding(horizontal = 18.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Bayram illyustratsiyasi: qalqon, qulf, daraxt va bino (dizayn rasmidan)
-            Image(
-                painter = painterResource(R.drawable.pin_header_art),
-                contentDescription = null,
-                modifier = Modifier.fillMaxWidth(),
-                contentScale = ContentScale.FillWidth
-            )
-            Text("🎓 ITKODERS", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Black)
-            Spacer(Modifier.height(18.dp))
+            // Yuqoridagi bo'sh joy: fondagi qalqon ko'rinib turishi uchun
+            Spacer(Modifier.height(230.dp))
 
-            // Glass karta: sarlavha, nuqtalar, klaviatura
+            // Glass karta: logotip, sarlavha, nuqtalar, klaviatura
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(36.dp))
-                    .background(Color.White.copy(alpha = 0.14f))
-                    .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(36.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = 0.22f), Color(0xFF1B3FA8).copy(alpha = 0.55f))
+                        )
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(36.dp))
                     .padding(horizontal = 16.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Text("🎓 ITKODERS", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.height(12.dp))
                 Text(
                     title,
                     color = Color.White,
@@ -270,10 +277,18 @@ private fun PinLockContent(
                     ) {
                         Text("👆", fontSize = 40.sp)
                         Spacer(Modifier.width(14.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text("Barmoq izi orqali kirish", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                             Text("Tez va xavfsiz", color = Color(0xFFD6E4FF), fontSize = 15.sp)
                         }
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .width(1.dp)
+                                .height(44.dp)
+                                .background(Color.White.copy(alpha = 0.35f))
+                        )
+                        Text("🙂", fontSize = 34.sp)
                     }
                 }
 
