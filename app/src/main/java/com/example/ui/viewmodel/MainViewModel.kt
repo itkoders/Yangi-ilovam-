@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import com.example.domain.text.UzLatin
 import org.json.JSONArray
 import org.json.JSONObject
 import android.content.Context
@@ -728,7 +729,7 @@ class MainViewModel(
             repository.addOrUpdateStudent(
                 center = data.center,
                 existingStudent = existing,
-                fullName = fullName,
+                fullName = UzLatin.toNew(fullName),
                 phone = phone,
                 parentPhone = parentPhone,
                 group = group,
@@ -1766,9 +1767,11 @@ class MainViewModel(
         studentId: String,
         studentName: String,
         type: NotificationType,
-        title: String,
-        message: String
+        rawTitle: String,
+        rawMessage: String
     ) {
+        val title = UzLatin.toNew(rawTitle)
+        val message = UzLatin.toNew(rawMessage)
         val tg = telegramConfig.value
         var sentTg = false
         if (tg.botToken.isNotBlank() && tg.chatId.isNotBlank()) {
@@ -2175,8 +2178,8 @@ class MainViewModel(
         }
         val formattedTitle = NotificationFormatter.decorateTitle(
             type = NotificationType.DAVOMAT,
-            rawTitle = "📢 Elon: ${title.trim()}",
-            rawMessage = message.trim()
+            rawTitle = "📢 Elon: ${UzLatin.toNew(title.trim())}",
+            rawMessage = UzLatin.toNew(message.trim())
         )
         viewModelScope.launch {
             sendAndRecordNotification(

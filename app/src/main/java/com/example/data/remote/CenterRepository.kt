@@ -1,5 +1,6 @@
 package com.example.data.remote
 
+import com.example.domain.text.UzLatin
 import android.content.Context
 import com.example.domain.model.AssessmentTest
 import com.example.domain.model.AttendanceRecord
@@ -2151,8 +2152,8 @@ private fun JSONObject.toCenterOverviewFromPortal(): CenterGlobalOverview {
 
 private fun JSONObject.toGlobalAnnouncement() = GlobalAnnouncement(
     id = colStr("id"),
-    title = colStr("title"),
-    message = colStr("message"),
+    title = UzLatin.toNew(colStr("title")),
+    message = UzLatin.toNew(colStr("message")),
     targetPlan = colStr("target_plan", "ALL"),
     createdAtEpoch = colLong("created_at_epoch", 0L)
 )
@@ -2162,7 +2163,7 @@ private fun JSONObject.toTeacherRecord() = TeacherRecord(
     ownerUid = colStr("owner_uid"),
     teacherUid = colStr("teacher_uid"),
     memberUids = colStringList("member_uids"),
-    fullName = colStr("full_name"),
+    fullName = UzLatin.toNew(colStr("full_name")),
     email = colStr("email"),
     phone = colStr("phone"),
     subject = colStr("subject"),
@@ -2202,7 +2203,7 @@ private fun JSONObject.toStudentRecord() = StudentRecord(
     ownerUid = colStr("owner_uid"),
     teacherUid = colStr("teacher_uid"),
     memberUids = colStringList("member_uids"),
-    fullName = colStr("full_name"),
+    fullName = UzLatin.toNew(colStr("full_name")),
     phone = colStr("phone"),
     parentPhone = colStr("parent_phone"),
     groupId = colStr("group_id"),
@@ -2244,7 +2245,7 @@ private fun JSONObject.toHomeworkRecord() = HomeworkRecord(
     studentId = colStr("student_id"),
     groupId = colStr("group_id"),
     assignedDate = colStr("assigned_date"),
-    title = colStr("title"),
+    title = UzLatin.toNew(colStr("title")),
     content = colStr("content"),
     completionStatus = colStr("completion_status", HomeworkStatus.BAJARILDI.name),
     readinessScore = colLong("readiness_score", 100L),
@@ -2281,7 +2282,7 @@ private fun JSONObject.toAssessmentTest(): AssessmentTest {
         ownerUid = colStr("owner_uid"),
         teacherUid = colStr("teacher_uid"),
         memberUids = colStringList("member_uids"),
-        title = colStr("title"),
+        title = UzLatin.toNew(colStr("title")),
         subject = colStr("subject"),
         groupId = colStr("group_id"),
         durationMinutes = colLong("duration_minutes", 30L),
@@ -2352,8 +2353,8 @@ private fun JSONObject.toNotificationRecord() = NotificationRecord(
     studentId = colStr("student_id"),
     studentName = colStr("student_name"),
     type = colStr("type", NotificationType.TEST.name),
-    title = colStr("title"),
-    message = colStr("message"),
+    title = UzLatin.toNew(colStr("title")),
+    message = UzLatin.toNew(colStr("message")),
     read = colBool("read", false),
     sentTelegram = colBool("sent_telegram", false),
     createdAtEpoch = colLong("created_at_epoch", 0L),
