@@ -253,7 +253,7 @@ fun AttendanceScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Oylik ($monthKey): Keldi $keldi • Keçikdi $keçikdi • Kelmadi $kelmadi • Sababli $sababli",
+                    text = "Oylik ($monthKey): Keldi $keldi • Keçikdi $kechikdi • Kelmadi $kelmadi • Sababli $sababli",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
