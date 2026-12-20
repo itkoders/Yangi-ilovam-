@@ -245,7 +245,7 @@ fun TestsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Oxirgi topshirilgan test natijasi", style = MaterialTheme.typography.titleMedium, color = adaptiveSuccessColor())
+                            Text("Oxirgi topşirilgan test natijasi", style = MaterialTheme.typography.titleMedium, color = adaptiveSuccessColor())
                             TextButton(onClick = onClearLastAttempt) { Text("Yopish") }
                         }
                         Text("${lastAttempt.testTitle} (${lastAttempt.modeEnum().labelUz})", style = MaterialTheme.typography.labelLarge)
@@ -278,12 +278,12 @@ fun TestsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Mustaqil OMR Blanka Yaratuvchi",
+                                text = "Mustaqil OMR Blanka Yaratuvçi",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Savol matni kiritmasdan 10–60 yopiq + 0–15 ochiq savolli A4 PDF blanka yarating.",
+                                text = "Savol matni kiritmasdan 10–60 yopiq + 0–15 oçiq savolli A4 PDF blanka yarating.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -309,7 +309,7 @@ fun TestsScreen(
                         FilterChip(
                             selected = selectedGroupFilter == null,
                             onClick = { selectedGroupFilter = null },
-                            label = { Text("Barcha testlar") }
+                            label = { Text("Barça testlar") }
                         )
                         data.groups.forEach { g ->
                             FilterChip(
@@ -362,7 +362,7 @@ fun TestsScreen(
                                     ) {
                                         Icon(
                                             Icons.Default.Delete,
-                                            contentDescription = "Testni o'chirish",
+                                            contentDescription = "Testni öçiriş",
                                             tint = MaterialTheme.colorScheme.error
                                         )
                                     }
@@ -432,7 +432,7 @@ fun TestsScreen(
                                                 onShowMessage("OMR varaqasi yaratildi (${pdf.name}), ulashish ilovasi topilmadi.")
                                             }
                                         }.onFailure { err ->
-                                            onShowMessage(err.localizedMessage ?: "PDF yaratishda xatolik.")
+                                            onShowMessage(err.localizedMessage ?: "PDF yaratişda xatolik.")
                                         }
                                     }
                                 }
@@ -454,7 +454,7 @@ fun TestsScreen(
                                                 onShowMessage("EvalBee kalit varaqasi yaratildi (${pdf.name}).")
                                             }
                                         }.onFailure { err ->
-                                            onShowMessage(err.localizedMessage ?: "PDF yaratishda xatolik.")
+                                            onShowMessage(err.localizedMessage ?: "PDF yaratişda xatolik.")
                                         }
                                     }
                                 }
@@ -500,7 +500,7 @@ fun TestsScreen(
                             }
                             if (canManageTests) {
                                 ModernToolbarButton(
-                                    text = "Nusxa olish",
+                                    text = "Nusxa oliş",
                                     icon = Icons.Default.ContentCopy,
                                     tone = ToolbarButtonTone.OUTLINED,
                                     onClick = { onDuplicateTest(test) }
@@ -526,14 +526,14 @@ fun TestsScreen(
     groupTargetTest?.let { targetTest ->
         AlertDialog(
             onDismissRequest = { groupTargetTest = null },
-            title = { Text("Testni sinfga biriktirish") },
+            title = { Text("Testni sinfga biriktiriş") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "\"${targetTest.title}\" testi qaysi sinf o'quvchilariga ko'rinsin?",
+                        "\"${targetTest.title}\" testi qaysi sinf öquvçilariga körinsin?",
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    val options = listOf("" to "Barcha guruhlar") +
+                    val options = listOf("" to "Barça guruhlar") +
                         data.groups.map { it.id to it.name }
                     options.forEach { (id, label) ->
                         val current = targetTest.groupId.ifBlank { "" }
@@ -562,7 +562,7 @@ fun TestsScreen(
         var picked by remember(targetTest.id) { mutableStateOf(targetTest.assignedStudentIds.toSet()) }
         AlertDialog(
             onDismissRequest = { studentTargetTest = null },
-            title = { Text("O'quvchilarga tayinlash") },
+            title = { Text("Öquvçilarga tayinlaş") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
@@ -588,7 +588,7 @@ fun TestsScreen(
                 }) { Text("Saqlash") }
             },
             dismissButton = {
-                TextButton(onClick = { studentTargetTest = null }) { Text("Bekor qilish") }
+                TextButton(onClick = { studentTargetTest = null }) { Text("Bekor qiliş") }
             }
         )
     }
@@ -609,8 +609,8 @@ fun TestsScreen(
     deleteConfirmTest?.let { t ->
         AlertDialog(
             onDismissRequest = { deleteConfirmTest = null },
-            title = { Text("Testni o'chirish") },
-            text = { Text("\"${t.title}\" testini o'chirishni tasdiqlaysizmi?") },
+            title = { Text("Testni öçiriş") },
+            text = { Text("\"${t.title}\" testini öçirişni tasdiqlaysizmi?") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -623,7 +623,7 @@ fun TestsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleteConfirmTest = null }) { Text("Bekor qilish") }
+                TextButton(onClick = { deleteConfirmTest = null }) { Text("Bekor qiliş") }
             }
         )
     }
@@ -644,7 +644,7 @@ fun TestsScreen(
                 ) {
                     if (qStats.isNotEmpty() && testAttempts.isNotEmpty()) {
                         Text(
-                            text = "Savollar bo'yicha aniqlik xaritasi",
+                            text = "Savollar böyiça aniqlik xaritasi",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -685,7 +685,7 @@ fun TestsScreen(
                         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                     }
                     if (testAttempts.isEmpty()) {
-                        Text("Topshiriqlar hali yo'q.")
+                        Text("Topşiriqlar hali yöq.")
                     } else {
                         Text(
                             text = "Topshirgan o'quvchilar (${testAttempts.size})",
@@ -746,8 +746,8 @@ fun TestsScreen(
         if (data.students.isEmpty()) {
             AlertDialog(
                 onDismissRequest = { selectStudentTest = null },
-                title = { Text("O'quvchi kerak") },
-                text = { Text("Test topshirish uchun avval O'quvchilar bo'limidan o'quvchi qo'shing.") },
+                title = { Text("Öquvçi kerak") },
+                text = { Text("Test topşiriş uçun avval Öquvçilar bölimidan öquvçi qöşing.") },
                 confirmButton = { TextButton(onClick = { selectStudentTest = null }) { Text("Yopish") } }
             )
         } else {
@@ -777,7 +777,7 @@ private fun StudentPickerForTestDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Test topshiruvchi o'quvchi") },
+        title = { Text("Test topşiruvçi öquvçi") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${test.title} (${test.durationMinutes} daqiqa)", style = MaterialTheme.typography.bodyMedium)
@@ -786,7 +786,7 @@ private fun StudentPickerForTestDialog(
                         value = selected.fullName,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("O'quvchini tanlang") },
+                        label = { Text("Öquvçini tanlang") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
                         modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true).fillMaxWidth()
                     )
@@ -804,7 +804,7 @@ private fun StudentPickerForTestDialog(
         confirmButton = {
             TextButton(onClick = { onStart(selected) }) { Text("Boshlash") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Bekor qilish") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Bekor qiliş") } }
     )
 }
 
@@ -835,7 +835,7 @@ private fun CreateTestDialog(
                     pickedPdf = picked
                     pdfReadError = ""
                 } else {
-                    pdfReadError = "PDF o'qib bo'lmadi yoki hajmi 10 MB dan katta."
+                    pdfReadError = "PDF öqib bölmadi yoki hajmi 10 MB dan katta."
                 }
             }
         }
@@ -918,7 +918,7 @@ private fun CreateTestDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Yangi test yaratish (Yopiq + Ochiq)") },
+        title = { Text("Yangi test yaratiş (Yopiq + Oçiq)") },
         text = {
             Column(
                 modifier = Modifier
@@ -944,14 +944,14 @@ private fun CreateTestDialog(
                     OutlinedTextField(
                         value = durationStr,
                         onValueChange = { durationStr = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("Ishlash vaqti (daq)") },
+                        label = { Text("Işlaş vaqti (daq)") },
                         singleLine = true,
                         modifier = Modifier.weight(0.95f)
                     )
                 }
 
                 Text(
-                    text = "Har bir ishlovchiga beriladigan vaqt:",
+                    text = "Har bir işlovçiga beriladigan vaqt:",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -969,7 +969,7 @@ private fun CreateTestDialog(
                 }
 
                 Text(
-                    text = "Test ochiq bo'lish rejimi:",
+                    text = "Test oçiq böliş rejimi:",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -992,7 +992,7 @@ private fun CreateTestDialog(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "Vaqtli oyna (masalan 19:00 dan 20:00 gacha)",
+                                text = "Vaqtli oyna (masalan 19:00 dan 20:00 gaça)",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = PrimaryBlue
@@ -1034,14 +1034,14 @@ private fun CreateTestDialog(
                                 OutlinedTextField(
                                     value = windowStartTimeStr,
                                     onValueChange = { windowStartTimeStr = it.trim(); validationError = null },
-                                    label = { Text("Boshlanish (HH:mm)") },
+                                    label = { Text("Boşlaniş (HH:mm)") },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f).testTag("test_window_start_input")
                                 )
                                 OutlinedTextField(
                                     value = windowEndTimeStr,
                                     onValueChange = { windowEndTimeStr = it.trim(); validationError = null },
-                                    label = { Text("Tugash (HH:mm)") },
+                                    label = { Text("Tugaş (HH:mm)") },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f).testTag("test_window_end_input")
                                 )
@@ -1063,13 +1063,13 @@ private fun CreateTestDialog(
                             value = selectedGrpLabel,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Guruhga biriktirish") },
+                            label = { Text("Guruhga biriktiriş") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = groupMenuOpen) },
                             modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true).fillMaxWidth()
                         )
                         ExposedDropdownMenu(expanded = groupMenuOpen, onDismissRequest = { groupMenuOpen = false }) {
                             DropdownMenuItem(
-                                text = { Text("Barcha guruhlar (Markaz bo'ylab)") },
+                                text = { Text("Barça guruhlar (Markaz böylab)") },
                                 onClick = { selectedGroupId = ""; groupMenuOpen = false }
                             )
                             data.groups.forEach { grp ->
@@ -1097,7 +1097,7 @@ private fun CreateTestDialog(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         listOf(
-                            0 to Pair("Savol tuzish", "test_tab_detailed"),
+                            0 to Pair("Savol tuziş", "test_tab_detailed"),
                             1 to Pair("EvalBee Kalit", "test_tab_evalbee_fast")
                         ).forEach { (tabIdx, pair) ->
                             val isSel = builderTab == tabIdx
@@ -1131,7 +1131,7 @@ private fun CreateTestDialog(
 
                 if (builderTab == 0) {
                     ModernSecondaryButton(
-                        text = "PDF, Excel, Word, HTML fayldan yuklash",
+                        text = "PDF, Excel, Word, HTML fayldan yuklaş",
                         icon = Icons.Default.UploadFile,
                         tonal = true,
                         onClick = { filePicker.launch(arrayOf("*/*")) },
@@ -1147,7 +1147,7 @@ private fun CreateTestDialog(
                     )
                     if (pickedPdf != null) {
                         TextButton(onClick = { pickedPdf = null }, modifier = Modifier.fillMaxWidth()) {
-                            Text("PDF biriktirishni bekor qilish")
+                            Text("PDF biriktirişni bekor qiliş")
                         }
                     }
                     if (pdfReadError.isNotBlank()) {
@@ -1157,13 +1157,13 @@ private fun CreateTestDialog(
                     TextButton(
                         onClick = {
                             clipboardManager.setText(AnnotatedString(DocumentImportExportEngine.sampleTestTemplateCsv()))
-                            onShowMessage("CSV namuna shabloni buferga nusxalandi.")
+                            onShowMessage("CSV namuna şabloni buferga nusxalandi.")
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Namuna CSV shablonini nusxalash")
+                        Text("Namuna CSV şablonini nusxalaş")
                     }
 
                     if (questions.isNotEmpty()) {
@@ -1231,7 +1231,7 @@ private fun CreateTestDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("5-variant (E) qo'shish", style = MaterialTheme.typography.bodySmall)
+                            Text("5-variant (E) qöşiş", style = MaterialTheme.typography.bodySmall)
                             Switch(
                                 checked = includeOptionE,
                                 onCheckedChange = {
@@ -1266,7 +1266,7 @@ private fun CreateTestDialog(
                         OutlinedTextField(
                             value = openExpectedAnswer,
                             onValueChange = { openExpectedAnswer = it },
-                            label = { Text("To'g'ri yozma javob * (bir nechta bo'lsa ; bilan)") },
+                            label = { Text("Töğri yozma javob * (bir neçta bölsa ; bilan)") },
                             placeholder = { Text("Masalan: 42; 42.0") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().testTag("create_open_expected_input")
@@ -1281,14 +1281,14 @@ private fun CreateTestDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                     ModernPrimaryButton(
-                        text = "Savolni ro'yxatga qo'shish",
+                        text = "Savolni röyxatga qöşiş",
                         icon = Icons.Default.Add,
                         height = 48.dp,
                         onClick = {
                             if (qText.isBlank()) {
                                 validationError = "Avval savol matnini kiriting."
                             } else if (qType == QuestionType.OCHIQ && openExpectedAnswer.isBlank()) {
-                                validationError = "Ochiq savol uchun to'g'ri yozma javobni kiriting."
+                                validationError = "Oçiq savol uçun töğri yozma javobni kiriting."
                             } else {
                                 val nextIdx = (questions.size + 1).toLong()
                                 val createdQ = if (qType == QuestionType.OCHIQ) {
@@ -1336,7 +1336,7 @@ private fun CreateTestDialog(
                                 if (n in 1..200) fastClosedCount = n
                             }
                         },
-                        label = { Text("Yopiq savollar soni (qo'lda, 1–200)") },
+                        label = { Text("Yopiq savollar soni (qölda, 1–200)") },
                         singleLine = true,
                         isError = fastClosedInput.toIntOrNull()?.let { it !in 1..200 } ?: true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1395,7 +1395,7 @@ private fun CreateTestDialog(
                             value = fastOpenKeys[openIdx].orEmpty(),
                             onValueChange = { fastOpenKeys[openIdx] = it },
                             label = { Text("$qNum-savol (Ochiq) javobi") },
-                            placeholder = { Text("Masalan: 42 yoki TO'G'RI") },
+                            placeholder = { Text("Masalan: 42 yoki TÖĞRI") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1477,14 +1477,14 @@ private fun CreateTestDialog(
                     }
                     when {
                         title.isBlank() -> validationError = "Test nomini kiriting."
-                        finalQuestions.isEmpty() -> validationError = "Kamida 1 ta savol qo'shing yoki fayldan import qiling."
+                        finalQuestions.isEmpty() -> validationError = "Kamida 1 ta savol qöşing yoki fayldan import qiling."
                         else -> {
                             val safeDuration = (durationStr.toIntOrNull() ?: 30).coerceIn(1, 360)
                             if (availabilityMode == TestAvailabilityMode.CHEGARALANGAN) {
                                 val startEpoch = parseWindowDateTimeEpoch(windowDateStr, windowStartTimeStr)
                                 val endEpoch = parseWindowDateTimeEpoch(windowDateStr, windowEndTimeStr)
                                 if (startEpoch == null || endEpoch == null || endEpoch <= startEpoch) {
-                                    validationError = "Sana (YYYY-MM-DD) va vaqtni (masalan 19:00 dan 20:00 gacha) to'g'ri kiriting."
+                                    validationError = "Sana (YYYY-MM-DD) va vaqtni (masalan 19:00 dan 20:00 gaça) töğri kiriting."
                                 } else {
                                     onSave(
                                         title,
@@ -1516,12 +1516,12 @@ private fun CreateTestDialog(
                 },
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Testni saqlash", fontWeight = FontWeight.Bold)
+                Text("Testni saqlaş", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Bekor qilish")
+                Text("Bekor qiliş")
             }
         }
     )
@@ -1593,7 +1593,7 @@ fun OnlineTestRunnerScreen(
                     pdfScope.launch {
                         onFetchQuestionPdf(test.id)
                             .onSuccess { pdfOpen = it }
-                            .onFailure { pdfNotice = it.localizedMessage ?: "Bu testda savollar PDF'i yo'q." }
+                            .onFailure { pdfNotice = it.localizedMessage ?: "Bu testda savollar PDF'i yöq." }
                         pdfLoading = false
                     }
                 }
@@ -1602,7 +1602,7 @@ fun OnlineTestRunnerScreen(
         ) {
             Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text(if (pdfLoading) "Yuklanmoqda..." else "Savollarni ko'rish")
+            Text(if (pdfLoading) "Yuklanmoqda..." else "Savollarni köriş")
         }
         Surface(
             color = PrimaryContainerBlue,
@@ -1706,7 +1706,7 @@ fun OnlineTestRunnerScreen(
 
         Surface(shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth()) {
             ModernPrimaryButton(
-                text = "Testni yakunlash va tekshirish",
+                text = "Testni yakunlaş va tekşiriş",
                 icon = Icons.Default.CheckCircle,
                 onClick = {
                     if (!submitted) {

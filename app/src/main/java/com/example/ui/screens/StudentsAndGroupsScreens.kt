@@ -150,7 +150,7 @@ fun StudentsScreen(
                     contentColor = Color.White,
                     modifier = Modifier.testTag("add_student_fab")
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "O'quvchi qo'shish")
+                    Icon(Icons.Default.Add, contentDescription = "Öquvçi qöşiş")
                 }
             }
         }
@@ -164,7 +164,7 @@ fun StudentsScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("O'quvchi, guruh yoki fan bo'yicha qidirish...") },
+                placeholder = { Text("Öquvçi, guruh yoki fan böyiça qidiriş...") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier
@@ -192,18 +192,18 @@ fun StudentsScreen(
                         onClick = {
                             val rosterText = MainViewModel.buildGroupPortalRosterText(
                                 centerName = data.center.name,
-                                groupName = "Tanlangan o'quvchilar",
+                                groupName = "Tanlangan öquvçilar",
                                 students = filtered.map { it.student }
                             )
                             val ok = sharePlainTextSafely(
                                 context = context,
                                 subject = "Ota-ona kabineti kodlari",
-                                chooserTitle = "Kabinet kodlarini ulashish",
+                                chooserTitle = "Kabinet kodlarini ulaşiş",
                                 text = rosterText
                             )
                             if (!ok) {
                                 clipboardManager.setText(AnnotatedString(rosterText))
-                                onShowMessage("Kabinet kodlari ro'yxati buferga nusxalandi.")
+                                onShowMessage("Kabinet kodlari röyxati buferga nusxalandi.")
                             }
                         },
                         modifier = Modifier.testTag("share_students_portal_roster_button")
@@ -213,11 +213,11 @@ fun StudentsScreen(
 
             if (filtered.isEmpty()) {
                 EmptyStateCard(
-                    title = "O'quvchilar topilmadi",
+                    title = "Öquvçilar topilmadi",
                     subtitle = if (canManageStudents) {
-                        "Yangi o'quvchi qo'shish uchun pastki + tugmasini bosing."
+                        "Yangi öquvçi qöşiş uçun pastki + tugmasini bosing."
                     } else {
-                        "Qidiruv bo'yicha mos o'quvchi topilmadi."
+                        "Qidiruv böyiça mos öquvçi topilmadi."
                     }
                 )
             } else {
@@ -434,7 +434,7 @@ private fun StudentEditorDialog(
                     OutlinedTextField(
                         value = monthlyFeeStr,
                         onValueChange = { monthlyFeeStr = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("Oylik to'lov (so'm)") },
+                        label = { Text("Oylik tölov (söm)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1.4f)
@@ -442,7 +442,7 @@ private fun StudentEditorDialog(
                     OutlinedTextField(
                         value = discountStr,
                         onValueChange = { discountStr = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("Chegirma %") },
+                        label = { Text("Çegirma %") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -462,7 +462,7 @@ private fun StudentEditorDialog(
                     )
                     ModernIconSquircleButton(
                         icon = Icons.Default.Refresh,
-                        contentDescription = "Login va kodni yangilash",
+                        contentDescription = "Login va kodni yangilaş",
                         onClick = {
                             loginSeed = (100..998).random()
                             val regenerated = PortalCredentialsGenerator.generateForStudent(fullName, loginSeed)
@@ -489,7 +489,7 @@ private fun StudentEditorDialog(
                         validationError = null
                         customCredsEdited = true
                     },
-                    label = { Text("Kirish kodi (ota-ona uchun)") },
+                    label = { Text("Kiriş kodi (ota-ona uçun)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("student_portal_code_input")
                 )
@@ -507,10 +507,10 @@ private fun StudentEditorDialog(
                 onClick = {
                     when {
                         fullName.isBlank() -> {
-                            validationError = "Iltimos, o'quvchi ism-familiyasini kiriting."
+                            validationError = "Iltimos, öquvçi ism-familiyasini kiriting."
                         }
                         portalLogin.isBlank() || portalCode.isBlank() -> {
-                            validationError = "Kabinet logini va kirish kodi bo'sh bo'lmasligi kerak."
+                            validationError = "Kabinet logini va kiriş kodi böş bölmasligi kerak."
                         }
                         else -> {
                             onSave(
@@ -539,7 +539,7 @@ private fun StudentEditorDialog(
             TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp)
-            ) { Text("Bekor qilish") }
+            ) { Text("Bekor qiliş") }
         }
     )
 }
@@ -599,12 +599,12 @@ fun StudentDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     ModernToolbarButton(
-                        text = st.phone.ifBlank { "Raqam yo'q" },
+                        text = st.phone.ifBlank { "Raqam yöq" },
                         icon = Icons.Default.Phone,
                         tone = ToolbarButtonTone.OUTLINED,
                         onClick = {
                             if (!safeDialPhone(context, st.phone)) {
-                                onShowMessage("O'quvchi telefon raqami kiritilmagan.")
+                                onShowMessage("Öquvçi telefon raqami kiritilmagan.")
                             }
                         },
                         modifier = Modifier.testTag("call_student_button")
@@ -622,7 +622,7 @@ fun StudentDetailScreen(
                     )
                     if (data.isAdmin && data.groups.size >= 2) {
                         ModernToolbarButton(
-                            text = "Guruhga ko'chirish",
+                            text = "Guruhga köçiriş",
                             icon = Icons.Default.SwapHoriz,
                             tone = ToolbarButtonTone.TONAL,
                             onClick = { showTransferDialog = true },
@@ -647,7 +647,7 @@ fun StudentDetailScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Ota-ona kabineti kirishi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Ota-ona kabineti kirişi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     StatusPill(
                         text = if (data.center.parentPortalEnabled) "Faol" else "O'chirilgan",
@@ -681,28 +681,28 @@ fun StudentDetailScreen(
                                 clipboardManager.setText(
                                     AnnotatedString("Login: ${st.portalLogin}\nKirish kodi: ${st.portalCode}")
                                 )
-                                onShowMessage("Login va kirish kodi nusxalandi.")
+                                onShowMessage("Login va kiriş kodi nusxalandi.")
                             } else {
-                                onShowMessage("Login yoki kirish kodi hali yaratilmagan.")
+                                onShowMessage("Login yoki kiriş kodi hali yaratilmagan.")
                             }
                         },
                         modifier = Modifier.testTag("copy_portal_creds_button")
                     )
                     ModernToolbarButton(
-                        text = "Ota-onaga yuborish",
+                        text = "Ota-onaga yuboriş",
                         icon = Icons.Default.Share,
                         tone = ToolbarButtonTone.PRIMARY,
                         onClick = {
                             val inviteText = onBuildInviteText(st)
                             val ok = sharePlainTextSafely(
                                 context = context,
-                                subject = "Ota-ona kabineti kirishi",
-                                chooserTitle = "Ota-onaga yuborish",
+                                subject = "Ota-ona kabineti kirişi",
+                                chooserTitle = "Ota-onaga yuboriş",
                                 text = inviteText
                             )
                             if (!ok) {
                                 clipboardManager.setText(AnnotatedString(inviteText))
-                                onShowMessage("Ulashish ilovasi topilmadi, matn buferga nusxalandi.")
+                                onShowMessage("Ulaşiş ilovasi topilmadi, matn buferga nusxalandi.")
                             }
                         },
                         modifier = Modifier.testTag("share_portal_creds_button")
@@ -749,7 +749,7 @@ fun StudentDetailScreen(
                 Spacer(Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     ProfileMetricBox("Umumiy reyting", String.format(Locale.US, "%.1f", analytics.overallRatingScore))
-                    ProfileMetricBox("Test o'rtacha", String.format(Locale.US, "%.1f%%", analytics.averageTestPercent))
+                    ProfileMetricBox("Test örtaça", String.format(Locale.US, "%.1f%%", analytics.averageTestPercent))
                     ProfileMetricBox(
                         "Rasch Theta",
                         analytics.raschTheta?.let { String.format(Locale.US, "%.2f", it) } ?: "—"
@@ -763,7 +763,7 @@ fun StudentDetailScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 ModernSecondaryButton(
-                    text = "Natijalar kartasini ulashish",
+                    text = "Natijalar kartasini ulaşiş",
                     icon = Icons.Default.Share,
                     tonal = true,
                     onClick = {
@@ -771,7 +771,7 @@ fun StudentDetailScreen(
                         val ok = sharePlainTextSafely(
                             context = context,
                             subject = "${st.fullName} — natijalar kartasi",
-                            chooserTitle = "Natijalar kartasini ulashish",
+                            chooserTitle = "Natijalar kartasini ulaşiş",
                             text = text
                         )
                         if (!ok) {
@@ -787,11 +787,11 @@ fun StudentDetailScreen(
         // O'zlashtirish dinamikasi (Progress Chart)
         item {
             CleanCard(modifier = Modifier.fillMaxWidth()) {
-                Text("O'zlashtirish dinamikasi (test natijalari)", style = MaterialTheme.typography.titleMedium)
+                Text("Özlaştiriş dinamikasi (test natijalari)", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 val scores = stuAttempts.sortedBy { it.submittedAtEpoch }.map { it.percentage }
                 if (scores.isEmpty()) {
-                    Text("Hozircha test topshiriqlari mavjud emas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Hozirça test topşiriqlari mavjud emas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     ProgressSparklineChart(values = scores)
                 }
@@ -801,7 +801,7 @@ fun StudentDetailScreen(
         // To'lov va Qarzdorlik
         item {
             CleanCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Oylik to'lovlar va qarzdorlik", style = MaterialTheme.typography.titleMedium)
+                Text("Oylik tölovlar va qarzdorlik", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(6.dp))
                 Text("Belgilangan oylik to'lov: ${formatSoum(analytics.currentMonthDue)}", style = MaterialTheme.typography.bodyMedium)
                 Text("To'langan summa: ${formatSoum(analytics.currentMonthPaid)}", style = MaterialTheme.typography.bodyMedium, color = adaptiveSuccessColor())
@@ -829,10 +829,10 @@ fun StudentDetailScreen(
                 Text("Test natijalari va xatolar tahlili", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(6.dp))
                 if (stuAttempts.isEmpty()) {
-                    Text("Test natijalari hali yo'q.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Test natijalari hali yöq.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     stuAttempts.take(6).forEach { a ->
-                        val wrongStr = if (a.wrongQuestions.isEmpty()) "Xato yo'q" else "Xato savollar: ${a.wrongQuestions.joinToString(", ")}"
+                        val wrongStr = if (a.wrongQuestions.isEmpty()) "Xato yöq" else "Xato savollar: ${a.wrongQuestions.joinToString(", ")}"
                         Column(modifier = Modifier.padding(vertical = 4.dp)) {
                             Text(
                                 text = "${a.testTitle} (${a.modeEnum().labelUz}) — ${a.correctCount}/${a.correctCount + a.wrongCount} (${String.format(Locale.US, "%.1f%%", a.percentage)})",
@@ -880,7 +880,7 @@ fun StudentDetailScreen(
             title = { Text("${st.fullName} — guruhga ko'chirish") },
             text = {
                 if (candidateGroups.isEmpty()) {
-                    Text("Ko'chirish uchun boshqa guruh mavjud emas.")
+                    Text("Köçiriş uçun boşqa guruh mavjud emas.")
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
@@ -932,7 +932,7 @@ fun StudentDetailScreen(
                 TextButton(
                     onClick = { showTransferDialog = false },
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Bekor qilish") }
+                ) { Text("Bekor qiliş") }
             }
         )
     }
@@ -999,7 +999,7 @@ fun GroupsScreen(
                     contentColor = Color.White,
                     modifier = Modifier.testTag("add_group_fab")
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Guruh qo'shish")
+                    Icon(Icons.Default.Add, contentDescription = "Guruh qöşiş")
                 }
             }
         }
@@ -1031,11 +1031,11 @@ fun GroupsScreen(
             if (filteredGroups.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                     EmptyStateCard(
-                        title = if (data.groups.isEmpty()) "Guruhlar mavjud emas" else "Bu kunda dars guruhlari yo'q",
+                        title = if (data.groups.isEmpty()) "Guruhlar mavjud emas" else "Bu kunda dars guruhlari yöq",
                         subtitle = if (canManageStudents && data.groups.isEmpty()) {
-                            "Yangi o'quv guruhini yaratish uchun + tugmasini bosing."
+                            "Yangi öquv guruhini yaratiş uçun + tugmasini bosing."
                         } else {
-                            "Boshqa dars kunini tanlang yoki barcha guruhlarni ko'ring."
+                            "Boşqa dars kunini tanlang yoki barça guruhlarni köring."
                         }
                     )
                 }
@@ -1077,7 +1077,7 @@ fun GroupsScreen(
                                     if (data.isAdmin) {
                                         ModernIconSquircleButton(
                                             icon = Icons.Default.Delete,
-                                            contentDescription = "Guruhni o'chirish",
+                                            contentDescription = "Guruhni öçiriş",
                                             tint = ErrorRed,
                                             onClick = { deleteConfirmGroup = group },
                                             modifier = Modifier.testTag("delete_group_button_${group.id}")
@@ -1134,7 +1134,7 @@ fun GroupsScreen(
                                         val ok = sharePlainTextSafely(
                                             context = context,
                                             subject = "${group.name} — Ota-ona kabineti kodlari",
-                                            chooserTitle = "Kabinet kodlarini ulashish",
+                                            chooserTitle = "Kabinet kodlarini ulaşiş",
                                             text = rosterText
                                         )
                                         if (!ok) {
@@ -1155,7 +1155,7 @@ fun GroupsScreen(
     deleteConfirmGroup?.let { grp ->
         AlertDialog(
             onDismissRequest = { deleteConfirmGroup = null },
-            title = { Text("Guruhni o'chirish") },
+            title = { Text("Guruhni öçiriş") },
             text = {
                 Text("\"${grp.name}\" guruhi o'chirilsinmi? Guruhdagi o'quvchilar ma'lumotlari saqlanib qoladi.")
             },
@@ -1176,7 +1176,7 @@ fun GroupsScreen(
                 TextButton(
                     onClick = { deleteConfirmGroup = null },
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Bekor qilish") }
+                ) { Text("Bekor qiliş") }
             }
         )
     }
@@ -1228,10 +1228,10 @@ private fun GroupEditorDialog(
                         onExpandedChange = { teacherMenuOpen = !teacherMenuOpen }
                     ) {
                         OutlinedTextField(
-                            value = selectedTeacher?.fullName ?: "O'qituvchi tanlash (ixtiyoriy)",
+                            value = selectedTeacher?.fullName ?: "Öqituvçi tanlaş (ixtiyoriy)",
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Biriktirilgan o'qituvchi") },
+                            label = { Text("Biriktirilgan öqituvçi") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = teacherMenuOpen) },
                             modifier = Modifier
                                 .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
@@ -1262,7 +1262,7 @@ private fun GroupEditorDialog(
                         }
                     }
                 }
-                OutlinedTextField(value = teacherName, onValueChange = { teacherName = it }, label = { Text("O'qituvchi ismi") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = teacherName, onValueChange = { teacherName = it }, label = { Text("Öqituvçi ismi") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = scheduleDays, onValueChange = { scheduleDays = it }, label = { Text("Dars kunlari") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = lessonTime, onValueChange = { lessonTime = it }, label = { Text("Dars vaqti") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (validationError != null) {
@@ -1278,7 +1278,7 @@ private fun GroupEditorDialog(
             TextButton(
                 onClick = {
                     if (name.isBlank() || subject.isBlank()) {
-                        validationError = "Guruh nomi va fan kiritilishi shart."
+                        validationError = "Guruh nomi va fan kiritilişi şart."
                     } else {
                         onSave(name, subject, teacherName, scheduleDays, lessonTime, selectedTeacher)
                     }
@@ -1292,7 +1292,7 @@ private fun GroupEditorDialog(
             TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp)
-            ) { Text("Bekor qilish") }
+            ) { Text("Bekor qiliş") }
         }
     )
 }

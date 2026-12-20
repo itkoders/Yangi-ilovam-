@@ -99,7 +99,7 @@ fun RaschAnalysisScreen(
                 Text("1PL IRT Rasch Statistik Tahlili (JMLE)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 if (data.tests.isEmpty()) {
-                    Text("Tahlil qilish uchun test yarating.", style = MaterialTheme.typography.bodySmall)
+                    Text("Tahlil qiliş uçun test yarating.", style = MaterialTheme.typography.bodySmall)
                 } else {
                     val activeTest = data.tests.firstOrNull { it.id == analysis?.testId } ?: data.tests.first()
                     ExposedDropdownMenuBox(expanded = testMenuOpen, onExpandedChange = { testMenuOpen = !testMenuOpen }) {
@@ -130,7 +130,7 @@ fun RaschAnalysisScreen(
             item {
                 EmptyStateCard(
                     title = "Rasch tahlili mavjud emas",
-                    subtitle = "Test va topshiriqlar kiritilgandan so'ng Theta, Difficulty va MNSQ hisoblanadi."
+                    subtitle = "Test va topşiriqlar kiritilgandan söng Theta, Difficulty va MNSQ hisoblanadi."
                 )
             }
         } else {
@@ -142,12 +142,12 @@ fun RaschAnalysisScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         StatusPill(
-                            text = if (analysis.isReliable) "Statistik ishonchli" else "Ma'lumot yetarli emas",
+                            text = if (analysis.isReliable) "Statistik işonçli" else "Ma'lumot yetarli emas",
                             containerColor = if (analysis.isReliable) SuccessContainer else WarningContainer,
                             contentColor = if (analysis.isReliable) SuccessGreen else WarningAmber
                         )
                         StatusPill(
-                            text = if (analysis.isCalibratedOnCommonScale) "Umumiy shkala (Anchor)" else "Kalibrlanmagan",
+                            text = if (analysis.isCalibratedOnCommonScale) "Umumiy şkala (Ançor)" else "Kalibrlanmagan",
                             containerColor = if (analysis.isCalibratedOnCommonScale) PrimaryContainerBlue else ErrorContainer,
                             contentColor = if (analysis.isCalibratedOnCommonScale) PrimaryBlue else ErrorRed
                         )
@@ -183,13 +183,13 @@ fun RaschAnalysisScreen(
             // Person Abilities (Theta)
             item {
                 SectionHeader(
-                    title = "O'quvchilarning qobiliyati (Theta)",
+                    title = "Öquvçilarning qobiliyati (Theta)",
                     countText = "${analysis.persons.size} nafar"
                 )
             }
             if (analysis.persons.isEmpty()) {
                 item {
-                    Text("Ushbu test bo'yicha hali topshiriqlar yo'q.", style = MaterialTheme.typography.bodySmall)
+                    Text("Uşbu test böyiça hali topşiriqlar yöq.", style = MaterialTheme.typography.bodySmall)
                 }
             } else {
                 items(analysis.persons, key = { it.studentId }) { p ->
@@ -337,7 +337,7 @@ fun RankingScreen(
                         FilterChip(
                             selected = selectedGroupFilter == null,
                             onClick = { selectedGroupFilter = null },
-                            label = { Text("Barcha guruhlar") }
+                            label = { Text("Barça guruhlar") }
                         )
                         data.groups.forEach { g ->
                             FilterChip(
@@ -358,8 +358,8 @@ fun RankingScreen(
         if (ranked.isEmpty()) {
             item {
                 EmptyStateCard(
-                    title = "Reyting jadvali bo'sh",
-                    subtitle = "O'quvchilar va natijalar qo'shilganda reyting avtomatik hisoblanadi."
+                    title = "Reyting jadvali böş",
+                    subtitle = "Öquvçilar va natijalar qöşilganda reyting avtomatik hisoblanadi."
                 )
             }
         } else {
@@ -427,7 +427,7 @@ private fun RankingHero(weightsText: String, studentCount: Int, topScore: Double
         RankingSnow(modifier = Modifier.matchParentSize())
         Column {
             Text(
-                text = "Umumiy rivojlanish reytingi",
+                text = "Umumiy rivojlaniş reytingi",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
@@ -484,7 +484,7 @@ private fun RankingSnow(modifier: Modifier = Modifier) {
 private fun GroupStatsStrip(groupStats: List<GroupComparisonStat>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "Guruhlar bo'yicha",
+            text = "Guruhlar böyiça",
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold
         )

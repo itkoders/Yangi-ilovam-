@@ -109,7 +109,7 @@ private fun IntroAdScreen(onFinished: () -> Unit) {
         ) {
             if (canSkip) {
                 TextButton(onClick = onFinished) {
-                    Text(text = "Davom etish", color = Color.White)
+                    Text(text = "Davom etiş", color = Color.White)
                 }
             } else {
                 Text(

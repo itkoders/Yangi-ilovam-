@@ -91,7 +91,7 @@ fun BatteryAccessGate(content: @Composable () -> Unit) {
         confirmButton = {
             TextButton(onClick = {
                 runCatching { context.startActivity(BatteryAccess.requestIgnoreBatteryIntent(context)) }
-            }) { Text("Ruxsat berish") }
+            }) { Text("Ruxsat beriş") }
         },
         dismissButton = {
             TextButton(onClick = {

@@ -79,7 +79,7 @@ fun CenterProfileScreen(
                 knownPendingIds = nb.requests.filter { it.status == "PENDING" }.map { it.id }.toSet()
                 billing = nb
             }
-            .onFailure { onShowMessage(it.localizedMessage ?: "Tarif ma'lumotini yuklab bo'lmadi.") }
+            .onFailure { onShowMessage(it.localizedMessage ?: "Tarif ma'lumotini yuklab bölmadi.") }
     }
 
     // So'rov kutilayotgan bo'lsa, har 60 soniyada yangilanadi
@@ -132,7 +132,7 @@ fun CenterProfileScreen(
                         color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                     )
                 }
-                InfoRow("O'quvchi limiti", "${data.students.size} / ${b?.maxStudents ?: center.maxStudents}")
+                InfoRow("Öquvçi limiti", "${data.students.size} / ${b?.maxStudents ?: center.maxStudents}")
                 InfoRow("O'qituvchilar", "${data.teachers.size} ta")
                 InfoRow("Guruhlar", "${data.groups.size} ta")
             }
@@ -149,7 +149,7 @@ fun CenterProfileScreen(
                 val paid = billing?.tariffs.orEmpty()
                 if (paid.isEmpty()) {
                     CleanCard(modifier = Modifier.fillMaxWidth()) {
-                        Text("Hozircha pulli tariflar yo'q.", style = MaterialTheme.typography.bodySmall)
+                        Text("Hozirça pulli tariflar yöq.", style = MaterialTheme.typography.bodySmall)
                     }
                 } else {
                     paid.forEach { t -> TariffCard(t = t, currentPlanName = billing?.plan.orEmpty()) }
@@ -162,7 +162,7 @@ fun CenterProfileScreen(
                     )
                 }
                 ModernPrimaryButton(
-                    text = "Tarif uchun to'lov yuborish",
+                    text = "Tarif uçun tölov yuboriş",
                     onClick = { showPayDialog = true },
                     enabled = paid.isNotEmpty() && billing?.hasPending == false,
                     modifier = Modifier.fillMaxWidth().testTag("center_billing_pay_btn")
@@ -172,7 +172,7 @@ fun CenterProfileScreen(
 
         item {
             CleanCard(modifier = Modifier.fillMaxWidth()) {
-                Text("To'lov uchun Uzum karta", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Tölov uçun Uzum karta", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
                 val card = billing?.cardNumber.orEmpty()
                 Text(
@@ -192,7 +192,7 @@ fun CenterProfileScreen(
                             onShowMessage("Karta raqami nusxalandi.")
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Karta raqamini nusxalash") }
+                    ) { Text("Karta raqamini nusxalaş") }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -205,11 +205,11 @@ fun CenterProfileScreen(
 
         item {
             CleanCard(modifier = Modifier.fillMaxWidth()) {
-                Text("To'lov so'rovlari", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Tölov sörovlari", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 val reqs = billing?.requests.orEmpty()
                 if (reqs.isEmpty()) {
-                    Text("Hali so'rov yuborilmagan.", style = MaterialTheme.typography.bodySmall)
+                    Text("Hali sörov yuborilmagan.", style = MaterialTheme.typography.bodySmall)
                 } else {
                     reqs.forEach { r ->
                         Row(
@@ -243,7 +243,7 @@ fun CenterProfileScreen(
                 OutlinedTextField(
                     value = centerName,
                     onValueChange = { centerName = it },
-                    label = { Text("O'quv markazi nomi") },
+                    label = { Text("Öquv markazi nomi") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -253,18 +253,18 @@ fun CenterProfileScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Ota-ona va o'quvchi kabineti faol", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    Text("Ota-ona va öquvçi kabineti faol", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                     Switch(checked = parentPortal, onCheckedChange = { parentPortal = it })
                 }
                 Spacer(Modifier.height(10.dp))
                 ModernPrimaryButton(
-                    text = "Markaz ma'lumotlarini saqlash",
+                    text = "Markaz ma'lumotlarini saqlaş",
                     onClick = { onSaveCenter(centerName, parentPortal) },
                     modifier = Modifier.fillMaxWidth().testTag("center_profile_save_btn")
                 )
                 Spacer(Modifier.height(8.dp))
                 ModernSecondaryButton(
-                    text = "Barcha o'quvchi kabinetlarini sinxronlash",
+                    text = "Barça öquvçi kabinetlarini sinxronlaş",
                     icon = Icons.Default.Sync,
                     tonal = true,
                     onClick = onSyncAllPortals
@@ -286,7 +286,7 @@ fun CenterProfileScreen(
                             onShowMessage("To'lov so'rovi yuborildi. Super admin tekshirgach tarif faollashadi.")
                             refreshTick++
                         }
-                        .onFailure { onShowMessage(it.localizedMessage ?: "So'rovni yuborib bo'lmadi.") }
+                        .onFailure { onShowMessage(it.localizedMessage ?: "Sörovni yuborib bölmadi.") }
                 }
             }
         )
@@ -320,7 +320,7 @@ private fun PaymentRequestDialog(
 
     AlertDialog(
         onDismissRequest = { if (!processing) onDismiss() },
-        title = { Text("To'lov so'rovi") },
+        title = { Text("Tölov sörovi") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Tarifni tanlang:", style = MaterialTheme.typography.labelLarge)
@@ -360,7 +360,7 @@ private fun PaymentRequestDialog(
                     enabled = !processing,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (receipt.isBlank()) "Chek rasmini tanlash" else "Chek tanlandi ✓ (almashtirish)")
+                    Text(if (receipt.isBlank()) "Çek rasmini tanlaş" else "Çek tanlandi ✓ (almaştiriş)")
                 }
                 if (processing) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -373,7 +373,7 @@ private fun PaymentRequestDialog(
             ) { Text("Yuborish") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !processing) { Text("Bekor qilish") }
+            TextButton(onClick = onDismiss, enabled = !processing) { Text("Bekor qiliş") }
         }
     )
 }
@@ -508,7 +508,7 @@ internal fun TariffCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     StatChip(label = "O'quvchi", value = "${t.maxStudents}", modifier = Modifier.weight(1f))
                     StatChip(label = "Muddat", value = "${t.durationDays} kun", modifier = Modifier.weight(1f))
-                    StatChip(label = "1 o'quvchi", value = formatSoum(perStudent.toDouble()), modifier = Modifier.weight(1f))
+                    StatChip(label = "1 öquvçi", value = formatSoum(perStudent.toDouble()), modifier = Modifier.weight(1f))
                 }
                 if (features.isNotEmpty()) {
                     features.forEach { f ->
@@ -520,7 +520,7 @@ internal fun TariffCard(
                     }
                 }
                 if (!t.active) {
-                    Text("Yashirilgan tarif", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                    Text("Yaşirilgan tarif", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                 }
             }
         }

@@ -191,7 +191,7 @@ fun AttendanceScreen(
                         FilterChip(
                             selected = selectedGroupFilter == null,
                             onClick = { selectedGroupFilter = null },
-                            label = { Text("Barcha guruhlar") }
+                            label = { Text("Barça guruhlar") }
                         )
                         data.groups.forEach { g ->
                             FilterChip(
@@ -263,7 +263,7 @@ fun AttendanceScreen(
         if (students.isEmpty()) {
             item {
                 EmptyStateCard(
-                    title = if (onlyAbsentFilter) "Kelmagan o'quvchilar yo'q" else "O'quvchilar mavjud emas",
+                    title = if (onlyAbsentFilter) "Kelmagan öquvçilar yöq" else "Öquvçilar mavjud emas",
                     subtitle = if (onlyAbsentFilter) "$selectedDate sanasida kelmaganlar aniqlanmadi." else "Avval O'quvchilar bo'limidan o'quvchi qo'shing."
                 )
             }
@@ -336,7 +336,7 @@ fun AttendanceScreen(
                                 val ok = sharePlainTextSafely(
                                     context = context,
                                     subject = "Davomat xabari — ${stu.fullName}",
-                                    chooserTitle = "Ota-onaga yuborish",
+                                    chooserTitle = "Ota-onaga yuboriş",
                                     text = smsText
                                 )
                                 if (!ok) {
@@ -446,7 +446,7 @@ fun HomeworkScreen(
                 item {
                     EmptyStateCard(
                         title = "Vazifalar hali biriktirilmagan",
-                        subtitle = "O'quvchiga vazifa biriktirish va baholash uchun + tugmasini bosing."
+                        subtitle = "Öquvçiga vazifa biriktiriş va baholaş uçun + tugmasini bosing."
                     )
                 }
             } else {
@@ -515,8 +515,8 @@ fun HomeworkScreen(
     } else if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            title = { Text("O'quvchi yo'q") },
-            text = { Text("Avval kamida bitta o'quvchi qo'shing.") },
+            title = { Text("Öquvçi yöq") },
+            text = { Text("Avval kamida bitta öquvçi qöşing.") },
             confirmButton = {
                 TextButton(
                     onClick = { showDialog = false },
@@ -609,7 +609,7 @@ private fun HomeworkAssignDialog(
                     onValueChange = { scoreFloat = it },
                     valueRange = 0f..100f
                 )
-                OutlinedTextField(value = comment, onValueChange = { comment = it }, label = { Text("O'qituvchi izohi") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = comment, onValueChange = { comment = it }, label = { Text("Öqituvçi izohi") }, modifier = Modifier.fillMaxWidth())
                 if (validationError != null) {
                     Text(
                         text = validationError!!,
@@ -635,7 +635,7 @@ private fun HomeworkAssignDialog(
             TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp)
-            ) { Text("Bekor qilish") }
+            ) { Text("Bekor qiliş") }
         }
     )
 }
