@@ -230,7 +230,7 @@ fun ParentPortalHostScreen(
             onDismissRequest = { testBlockNotice = null },
             title = { Text("Test bloklandi") },
             text = { Text(notice) },
-            confirmButton = { TextButton(onClick = { testBlockNotice = null }) { Text("Tushunarli") } }
+            confirmButton = { TextButton(onClick = { testBlockNotice = null }) { Text("Tuşunarli") } }
         )
     }
     var reviewPair by remember { mutableStateOf<Pair<AssessmentTest, TestAttempt>?>(null) }
@@ -308,7 +308,7 @@ fun ParentPortalHostScreen(
                         ) {
                             CleanCard(modifier = Modifier.fillMaxWidth()) {
                                 Text(
-                                    text = "Kabinet ma'lumotlari topilmadi",
+                                    text = "Kabinet malumotlari topilmadi",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -327,7 +327,7 @@ fun ParentPortalHostScreen(
                                         modifier = Modifier.weight(1f)
                                     )
                                     ModernDangerButton(
-                                        text = "Chiqish",
+                                        text = "Çiqiş",
                                         icon = Icons.AutoMirrored.Filled.Logout,
                                         onClick = onExitPortal,
                                         modifier = Modifier.weight(1f)
@@ -352,7 +352,7 @@ fun ParentPortalHostScreen(
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    text = "${snapshot.centerName} ma'muriyati tomonidan ota-ona kabineti vaqtincha to'xtatilgan.",
+                                    text = "${snapshot.centerName} mamuriyati tomonidan ota-ona kabineti vaqtinça töxtatilgan.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -495,7 +495,7 @@ fun ParentPortalContent(
         if (pendingTests.isNotEmpty()) "Onlayn testlar (${pendingTests.size})" else "Onlayn testlar",
         "Natijalar & Rasch",
         "Davomat & Vazifa",
-        "To'lovlar",
+        "Tölovlar",
         "Xabarlar"
     )
 
@@ -595,7 +595,7 @@ fun ParentPortalContent(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Default.Lock, contentDescription = "O'chirilmaydi", tint = SuccessGreen, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Lock, contentDescription = "Öçirilmaydi", tint = SuccessGreen, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Bildirişnoma ovozi", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                                 }
@@ -743,11 +743,11 @@ fun ParentPortalContent(
                     tonal = true,
                     onClick = {
                         val summary = buildString {
-                            appendLine("TA'LIM NAZORATI — Öquvçi natijalari")
+                            appendLine("TALIM NAZORATI — Öquvçi natijalari")
                             appendLine("Markaz: ${snapshot.centerName}")
-                            appendLine("O'quvchi: ${snapshot.studentName} (${snapshot.groupName})")
+                            appendLine("Öquvçi: ${snapshot.studentName} (${snapshot.groupName})")
                             appendLine("Bugungi natijalar (${snapshot.todayDate.ifBlank { "bugun" }}, 00:00 dan): reyting ${String.format(Locale.US, "%.1f", snapshot.overallRatingScore)} / 100 ($badgeText)")
-                            appendLine("O'rtacha test: ${String.format(Locale.US, "%.1f%%", snapshot.averageTestPercent)} | Daraja: ${snapshot.raschLevelUz}")
+                            appendLine("Örtaça test: ${String.format(Locale.US, "%.1f%%", snapshot.averageTestPercent)} | Daraja: ${snapshot.raschLevelUz}")
                             appendLine("Davomat: ${String.format(Locale.US, "%.0f%%", snapshot.attendancePercent)} | Vazifa: ${String.format(Locale.US, "%.0f%%", snapshot.homeworkCompletionPercent)}")
                         }
                         val ok = sharePlainTextSafely(
@@ -802,7 +802,7 @@ fun ParentPortalContent(
                 )
                 KpiTile(
                     label = if (snapshot.currentMonthDebt > 0) "Joriy qarzdorlik" else "Tölov holati",
-                    value = if (snapshot.currentMonthDebt > 0) formatSoum(snapshot.currentMonthDebt) else "To'langan",
+                    value = if (snapshot.currentMonthDebt > 0) formatSoum(snapshot.currentMonthDebt) else "Tölangan",
                     icon = Icons.Default.Payments,
                     accentColor = if (snapshot.currentMonthDebt > 0) ErrorRed else SuccessGreen,
                     modifier = Modifier.weight(1f)
@@ -882,7 +882,7 @@ fun ParentPortalContent(
                         )
                         if (!isPreviewMode) {
                             ModernToolbarButton(
-                                text = "Yangilash",
+                                text = "Yangilaş",
                                 icon = Icons.Default.Refresh,
                                 tone = ToolbarButtonTone.OUTLINED,
                                 enabled = !isLoadingTests,
@@ -927,7 +927,7 @@ fun ParentPortalContent(
                     if (pendingTests.isNotEmpty()) {
                         item {
                             Text(
-                                text = "Ishlanishi kutilayotgan testlar (${pendingTests.size})",
+                                text = "Işlanişi kutilayotgan testlar (${pendingTests.size})",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -961,7 +961,7 @@ fun ParentPortalContent(
                                     }
                                     when {
                                         !t.isTimeLimited() -> StatusPill("Doimiy", PrimaryContainerBlue, PrimaryBlue)
-                                        windowStatus == TestWindowStatus.OPEN -> StatusPill("Hozir ochiq", SuccessContainer, SuccessGreen)
+                                        windowStatus == TestWindowStatus.OPEN -> StatusPill("Hozir oçiq", SuccessContainer, SuccessGreen)
                                         windowStatus == TestWindowStatus.UPCOMING -> StatusPill("Kutilmoqda", WarningContainer, WarningAmber)
                                         else -> StatusPill("Tugagan", ErrorContainer, ErrorRed)
                                     }
@@ -970,7 +970,7 @@ fun ParentPortalContent(
                                 ModernPrimaryButton(
                                     text = when {
                                         isOpenNow || isPreviewMode -> "Testni boşlaş"
-                                        windowStatus == TestWindowStatus.UPCOMING -> "Hali boshlanmagan"
+                                        windowStatus == TestWindowStatus.UPCOMING -> "Hali boşlanmagan"
                                         else -> "Muddati tugagan"
                                     },
                                     icon = Icons.Default.PlayArrow,
@@ -991,7 +991,7 @@ fun ParentPortalContent(
                     if (completedTests.isNotEmpty()) {
                         item {
                             Text(
-                                text = "Topshirilgan testlar (${completedTests.size})",
+                                text = "Topşirilgan testlar (${completedTests.size})",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = adaptiveSuccessColor()
                             )
@@ -1010,7 +1010,7 @@ fun ParentPortalContent(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(t.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                         Text(
-                                            text = "${t.subject} • To'g'ri: ${att.correctCount}/${att.correctCount + att.wrongCount}",
+                                            text = "${t.subject} • Töğri: ${att.correctCount}/${att.correctCount + att.wrongCount}",
                                             style = MaterialTheme.typography.bodySmall.merge(TabularNumberStyle),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -1042,7 +1042,7 @@ fun ParentPortalContent(
                                     ModernToolbarButton(
                                         text = when {
                                             isOpenNow || isPreviewMode -> "Qayta işlaş"
-                                            windowStatus == TestWindowStatus.UPCOMING -> "Hali boshlanmagan"
+                                            windowStatus == TestWindowStatus.UPCOMING -> "Hali boşlanmagan"
                                             else -> "Muddati tugagan"
                                         },
                                         icon = Icons.Default.Refresh,
@@ -1128,7 +1128,7 @@ fun ParentPortalContent(
                             }
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "${item.mode} • To'g'ri: ${item.correct}/${item.total} • Rasch Theta: ${String.format(Locale.US, "%.2f", item.theta)}",
+                                text = "${item.mode} • Töğri: ${item.correct}/${item.total} • Rasch Theta: ${String.format(Locale.US, "%.2f", item.theta)}",
                                 style = MaterialTheme.typography.bodySmall.merge(TabularNumberStyle),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1158,7 +1158,7 @@ fun ParentPortalContent(
                         Text("Davomat statistikasi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "Keldi: ${snapshot.presentCount}  •  Kechikdi: ${snapshot.lateCount}  •  Kelmadi: ${snapshot.absentCount}  •  Sababli: ${snapshot.excusedCount}",
+                            text = "Keldi: ${snapshot.presentCount}  •  Keçikdi: ${snapshot.lateCount}  •  Kelmadi: ${snapshot.absentCount}  •  Sababli: ${snapshot.excusedCount}",
                             style = MaterialTheme.typography.bodyMedium.merge(TabularNumberStyle)
                         )
                         if (attendanceEntries.isNotEmpty()) {
@@ -1215,7 +1215,7 @@ fun ParentPortalContent(
                             if (hw.comment.isNotBlank()) {
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    text = "O'qituvchi izohi: ${hw.comment}",
+                                    text = "Öqituvçi izohi: ${hw.comment}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1230,8 +1230,8 @@ fun ParentPortalContent(
                     CleanCard(modifier = Modifier.fillMaxWidth()) {
                         Text("Joriy oylik hisob-kitob", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(8.dp))
-                        Text("Belgilangan oylik to'lov: ${formatSoum(snapshot.currentMonthDue)}", style = MaterialTheme.typography.bodyMedium)
-                        Text("To'langan summa: ${formatSoum(snapshot.currentMonthPaid)}", style = MaterialTheme.typography.bodyMedium, color = adaptiveSuccessColor())
+                        Text("Belgilangan oylik tölov: ${formatSoum(snapshot.currentMonthDue)}", style = MaterialTheme.typography.bodyMedium)
+                        Text("Tölangan summa: ${formatSoum(snapshot.currentMonthPaid)}", style = MaterialTheme.typography.bodyMedium, color = adaptiveSuccessColor())
                         Text(
                             text = "Qolgan qarzdorlik: ${formatSoum(snapshot.currentMonthDebt)}",
                             style = MaterialTheme.typography.titleSmall,
@@ -1283,9 +1283,9 @@ fun ParentPortalContent(
                             val combined = "${alert.type} ${alert.title} ${alert.message}".lowercase(Locale.ROOT)
                             when {
                                 "qarz" in combined -> NotificationType.QARZDORLIK
-                                "to'lov" in combined || "tolov" in combined || "oylik" in combined -> NotificationType.TOLOV_MUDDAT
+                                "tölov" in combined || "to'lov" in combined || "tolov" in combined || "oylik" in combined -> NotificationType.TOLOV_MUDDAT
                                 "vazifa" in combined || "baho" in combined || "ball" in combined -> NotificationType.VAZIFA
-                                "davomat" in combined || "kelmadi" in combined || "kechik" in combined -> NotificationType.DAVOMAT
+                                "davomat" in combined || "kelmadi" in combined || "kechik" in combined || "keçik" in combined -> NotificationType.DAVOMAT
                                 else -> NotificationType.TEST
                             }
                         }
@@ -1336,10 +1336,10 @@ fun ParentPortalContent(
 
     WinterBottomBar(
         items = listOf(
-            WinterNavItem("Bosh sahifa", R.drawable.nav_icon_home, selectedTab == 0, 0) { selectedTab = 0 },
+            WinterNavItem("Boş sahifa", R.drawable.nav_icon_home, selectedTab == 0, 0) { selectedTab = 0 },
             WinterNavItem("Testlar", R.drawable.nav_icon_trophy, selectedTab == 1, 0) { selectedTab = 1 },
             WinterNavItem("Natijalar", R.drawable.nav_icon_chart, selectedTab == 2, 0) { selectedTab = 2 },
-            WinterNavItem("To'lovlar", R.drawable.nav_icon_coins, selectedTab == 3, 0) { selectedTab = 3 },
+            WinterNavItem("Tölovlar", R.drawable.nav_icon_coins, selectedTab == 3, 0) { selectedTab = 3 },
             WinterNavItem("Xabarlar", R.drawable.nav_icon_bell, selectedTab == 4, alertEntries.size) { selectedTab = 4 },
             WinterNavItem("Chat", R.drawable.nav_icon_chat, selectedTab == 5, 0) { selectedTab = 5 },
             WinterNavItem("Nastroyka", R.drawable.nav_icon_settings, selectedTab == 6, 0) { selectedTab = 6 }
@@ -1419,7 +1419,7 @@ private fun PortalOnlineTestRunner(
         AlertDialog(
             onDismissRequest = { pdfNotice = null },
             text = { Text(notice) },
-            confirmButton = { TextButton(onClick = { pdfNotice = null }) { Text("Tushunarli") } }
+            confirmButton = { TextButton(onClick = { pdfNotice = null }) { Text("Tuşunarli") } }
         )
     }
 
@@ -1728,8 +1728,8 @@ fun PortalTestResultReviewDialog(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         val badgeEmoji = when {
-                            attempt.percentage >= 90.0 -> "🏆 A'lo! Barakalla!"
-                            attempt.percentage >= 70.0 -> "🎯 Yaxshi natija!"
+                            attempt.percentage >= 90.0 -> "🏆 Alo! Barakalla!"
+                            attempt.percentage >= 70.0 -> "🎯 Yaxşi natija!"
                             else -> "💪 Yana maşq qilaylik!"
                         }
                         Text(
@@ -1779,7 +1779,7 @@ fun PortalTestResultReviewDialog(
                                 }
                                 Icon(
                                     imageVector = if (isRight) Icons.Default.CheckCircle else Icons.Default.Close,
-                                    contentDescription = if (isRight) "To'g'ri" else "Xato",
+                                    contentDescription = if (isRight) "Töğri" else "Xato",
                                     tint = if (isRight) SuccessGreen else ErrorRed,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -1790,9 +1790,9 @@ fun PortalTestResultReviewDialog(
                             }
                             Text(
                                 text = if (isRight) {
-                                    "Sizning javobingiz: ${chosen.uppercase()} (To'g'ri)"
+                                    "Sizning javobingiz: ${chosen.uppercase()} (Töğri)"
                                 } else {
-                                    "Sizning javobingiz: ${chosen.ifBlank { "Belgilanmagan" }} • To'g'ri javob: ${q.correctOption}"
+                                    "Sizning javobingiz: ${chosen.ifBlank { "Belgilanmagan" }} • Töğri javob: ${q.correctOption}"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (isRight) SuccessGreen else ErrorRed
@@ -1806,7 +1806,7 @@ fun PortalTestResultReviewDialog(
             Button(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp)
-            ) { Text("Yopish") }
+            ) { Text("Yopiş") }
         }
     )
 }
@@ -1814,20 +1814,20 @@ fun PortalTestResultReviewDialog(
 private fun buildParentRecommendations(s: ParentPortalSnapshot): List<Pair<String, Boolean>> {
     val list = mutableListOf<Pair<String, Boolean>>()
     if (s.absentCount >= 2 || (s.attendancePercent in 0.1..79.9)) {
-        list += "Davomatga alohida e'tibor bering: ${s.absentCount} marta dars qoldirilgan, ${s.lateCount} marta kechikilgan." to true
+        list += "Davomatga alohida etibor bering: ${s.absentCount} marta dars qoldirilgan, ${s.lateCount} marta keçikilgan." to true
     }
     if (s.averageTestPercent >= 85.0) {
-        list += "A'lo ko'rsatkich! Test natijasi ${String.format(Locale.US, "%.0f%%", s.averageTestPercent)} — murakkabroq bosqichga tayyor." to false
+        list += "Alo körsatkiç! Test natijasi ${String.format(Locale.US, "%.0f%%", s.averageTestPercent)} — murakkabroq bosqiçga tayyor." to false
     } else if (s.averageTestPercent in 1.0..69.9) {
-        list += "Test ko'rsatkichi ${String.format(Locale.US, "%.0f%%", s.averageTestPercent)} — xato qilingan savollarni takrorlash tavsiya etiladi." to true
+        list += "Test körsatkiçi ${String.format(Locale.US, "%.0f%%", s.averageTestPercent)} — xato qilingan savollarni takrorlaş tavsiya etiladi." to true
     }
     if (s.homeworkCompletionPercent in 0.1..74.9) {
-        list += "Uy vazifalari bajarilishi ${String.format(Locale.US, "%.0f%%", s.homeworkCompletionPercent)} — uy nazoratini kuchaytirish foydali bo'ladi." to true
+        list += "Uy vazifalari bajarilişi ${String.format(Locale.US, "%.0f%%", s.homeworkCompletionPercent)} — uy nazoratini kuçaytiriş foydali böladi." to true
     } else if (s.homeworkCompletionPercent >= 85.0) {
         list += "Uy vazifalariga mas'uliyati yuqori (${String.format(Locale.US, "%.0f%%", s.homeworkCompletionPercent)})." to false
     }
     if (s.currentMonthDebt > 0.0) {
-        list += "Joriy oy uchun ${formatSoum(s.currentMonthDebt)} to'lov qarzdorligi mavjud." to true
+        list += "Joriy oy uçun ${formatSoum(s.currentMonthDebt)} tölov qarzdorligi mavjud." to true
     } else if (s.currentMonthDue > 0.0) {
         list += "Oylik tölov töliq amalga oşirilgan." to false
     }
@@ -1928,14 +1928,14 @@ private fun parsePortalAlerts(json: String): List<PortalAlertEntry> {
     }
 }
 
-/** Guruh reytingi: o'quvchi o'rni (gradient karta) va guruhning eng yaxshi uchtasi (ismlar yashirin). */
+/** Guruh reytingi: öquvçi örni (gradient karta) va guruhning eng yaxşi uçtasi (ismlar yaşirin). */
 @Composable
 private fun ParentRankingBlock(snapshot: ParentPortalSnapshot) {
     if (snapshot.groupSize <= 0L || snapshot.groupRank <= 0L) {
         // Bugun hali faollik bo'lmasa o'rin hisoblanmaydi; "Reyting nima?" tugmasi doim ko'rinadi
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = "Bugun hali natija yo'q. Test, davomat yoki vazifa kiritilgach reyting hisoblanadi.",
+                text = "Bugun hali natija yöq. Test, davomat yoki vazifa kiritilgaç reyting hisoblanadi.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -2078,12 +2078,12 @@ private fun RatingExplainer() {
         AlertDialog(
             onDismissRequest = { open = false },
             confirmButton = {
-                TextButton(onClick = { open = false }) { Text("Tushunarli") }
+                TextButton(onClick = { open = false }) { Text("Tuşunarli") }
             },
             title = { Text("Reyting qanday hisoblanadi?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Umumiy reyting 100 ballik shkala bo'yicha, quyidagi qismlar og'irligi bilan hisoblanadi. Og'irliklarni markaz belgilaydi:")
+                    Text("Umumiy reyting 100 ballik şkala böyiça, quyidagi qismlar oğirligi bilan hisoblanadi. Oğirliklarni markaz belgilaydi:")
                     Text("Davomat ballga kirmaydi: u faqat körsatiladi.")
                     Text("• Testlar: topşirilgan testlar foizining örtaçasi.")
                                         Text("• Uy vazifasi: bajariliş holati (50%) va tayyorgarlik balli (50%).")
@@ -2120,13 +2120,13 @@ fun PushPreferencesCard(portalKey: String) {
 
     val options = listOf(
         "score" to "Test natijalari",
-        "payment" to "To'lovlar",
+        "payment" to "Tölovlar",
         "absent" to "Darsga kelmadi",
         "debt" to "Qarz eslatmasi",
         "due" to "Tölov muddati eslatmasi"
     )
     CleanCard(modifier = Modifier.fillMaxWidth()) {
-        Text("Bildirishnomalar", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text("Bildirişnomalar", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         Text(
             text = "Qaysi xabarlar telefoningizga kelişini tanlang.",
             style = MaterialTheme.typography.bodySmall,

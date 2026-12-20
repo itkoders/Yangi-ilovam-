@@ -24,7 +24,7 @@ import com.example.ui.components.ModernPrimaryButton
 import com.example.ui.components.formatSoum
 import kotlinx.coroutines.launch
 
-/** Super admin: tariflar, Uzum karta va to'lov so'rovlari (chek bilan) boshqaruvi. */
+/** Super admin: tariflar, Uzum karta va tölov sörovlari (çek bilan) boşqaruvi. */
 @Composable
 fun SuperBillingDialog(
     onDismiss: () -> Unit,
@@ -51,7 +51,7 @@ fun SuperBillingDialog(
                     cardLoaded = true
                 }
             }
-            .onFailure { onShowMessage(it.localizedMessage ?: "Ma'lumotni yuklab bölmadi.") }
+            .onFailure { onShowMessage(it.localizedMessage ?: "Malumotni yuklab bölmadi.") }
     }
 
     Dialog(
@@ -65,7 +65,7 @@ fun SuperBillingDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Yopish")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Yopiş")
                     }
                     Text(
                         "Tariflar va tölovlar",
@@ -74,7 +74,7 @@ fun SuperBillingDialog(
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = { refreshTick++ }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Yangilash")
+                        Icon(Icons.Default.Refresh, contentDescription = "Yangilaş")
                     }
                 }
 
@@ -137,7 +137,7 @@ fun SuperBillingDialog(
                             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 TariffCard(t = t, currentPlanName = "")
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = { tariffDraft = t }) { Text("Tahrirlash") }
+                                    OutlinedButton(onClick = { tariffDraft = t }) { Text("Tahrirlaş") }
                                     if (!t.isFree && t.active) {
                                         OutlinedButton(onClick = {
                                             scope.launch {
@@ -145,7 +145,7 @@ fun SuperBillingDialog(
                                                     .onSuccess { onShowMessage("Tarif yaşirildi."); refreshTick++ }
                                                     .onFailure { onShowMessage(it.localizedMessage ?: "Xatolik.") }
                                             }
-                                        }) { Text("Yashirish") }
+                                        }) { Text("Yaşiriş") }
                                     }
                                 }
                             }
@@ -180,7 +180,7 @@ fun SuperBillingDialog(
                                     }
                                     if (r.status == "PENDING") {
                                         ModernPrimaryButton(
-                                            text = "Tasdiqlash",
+                                            text = "Tasdiqlaş",
                                             onClick = {
                                                 scope.launch {
                                                     BillingRepository.decide(r.id, true)
@@ -247,13 +247,13 @@ fun SuperBillingDialog(
             title = { Text("Tölov çeki") },
             text = {
                 if (bitmap != null) {
-                    Image(bitmap = bitmap, contentDescription = "Chek", modifier = Modifier.fillMaxWidth())
+                    Image(bitmap = bitmap, contentDescription = "Çek", modifier = Modifier.fillMaxWidth())
                 } else {
                     Text("Çekni körsatib bölmadi.")
                 }
             },
             confirmButton = {
-                TextButton(onClick = { receiptRequestId = null; receiptData = "" }) { Text("Yopish") }
+                TextButton(onClick = { receiptRequestId = null; receiptData = "" }) { Text("Yopiş") }
             }
         )
     }
@@ -277,7 +277,7 @@ private fun TariffEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Yangi tarif" else "Tarifni tahrirlash") },
+        title = { Text(if (initial == null) "Yangi tarif" else "Tarifni tahrirlaş") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, label = { Text("Nomi") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -322,7 +322,7 @@ private fun TariffEditorDialog(
                         )
                     )
                 }
-            }) { Text("Saqlash") }
+            }) { Text("Saqlaş") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Bekor qiliş") } }
     )

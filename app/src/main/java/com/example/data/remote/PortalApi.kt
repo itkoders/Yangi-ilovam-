@@ -50,14 +50,14 @@ object PortalApi {
     /** Rol bo'yicha markaz ma'lumoti (serverda o'qituvchiga faqat o'z guruhlari). */
     suspend fun getDashboard(): JSONObject {
         val token = bearerToken?.takeIf { it.isNotBlank() }
-            ?: throw IOException("Sessiya tugagan. Kirish sahifasidan qayta kiring.")
+            ?: throw IOException("Sessiya tugagan. Kiriş sahifasidan qayta kiring.")
         return getWithKey("/api/center/dashboard", "Authorization", "Bearer $token")
     }
 
     /** Markaz jadvalidagi qatorlarni serverdan o'qiydi (faqat admin sessiyasi uchun). */
     suspend fun getCenterRows(table: String, centerId: String): List<JSONObject> = withContext(Dispatchers.IO) {
         val key = adminKey?.takeIf { it.isNotBlank() }
-            ?: throw IOException("Sessiya tugagan. Kirish sahifasidan qayta kiring.")
+            ?: throw IOException("Sessiya tugagan. Kiriş sahifasidan qayta kiring.")
         val url = baseUrl() + "/api/center/read/" + table +
             "?centerId=" + URLEncoder.encode(centerId, "UTF-8")
         val request = Request.Builder()
@@ -108,13 +108,13 @@ object PortalApi {
                     json
                 }
             }
-            else -> throw IOException("Sessiya tugagan. Kirish sahifasidan qayta kiring.")
+            else -> throw IOException("Sessiya tugagan. Kiriş sahifasidan qayta kiring.")
         }
     }
 
     suspend fun postAdmin(path: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         val key = adminKey?.takeIf { it.isNotBlank() }
-            ?: throw IOException("Sessiya tugagan. Kirish sahifasidan qayta kiring.")
+            ?: throw IOException("Sessiya tugagan. Kiriş sahifasidan qayta kiring.")
         val request = Request.Builder()
             .url(baseUrl() + path)
             .header("X-Access-Key", key)
@@ -284,7 +284,7 @@ object PortalApi {
                 "PATCH" -> builder.patch(payload ?: "{}".toRequestBody(jsonType))
                 "PUT" -> builder.put(payload ?: "{}".toRequestBody(jsonType))
                 "DELETE" -> if (payload != null) builder.delete(payload) else builder.delete()
-                else -> throw IllegalArgumentException("Noto'g'ri so'rov turi: $method")
+                else -> throw IllegalArgumentException("Notöğri sörov turi: $method")
             }
             client.newCall(builder.build()).execute().use { response ->
                 val text = response.body?.string().orEmpty()

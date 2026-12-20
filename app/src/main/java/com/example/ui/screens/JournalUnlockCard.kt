@@ -14,7 +14,7 @@ import com.example.ui.theme.PrimaryBlue
 import com.example.ui.viewmodel.JournalLockUi
 import androidx.compose.ui.Alignment
 
-/** Admin: jurnalni muzdan yechish, o'qituvchi so'rovlari va ochiq kunlar. Sozlamalarda joylashgan. */
+/** Admin: jurnalni muzdan yeçiş, öqituvçi sörovlari va oçiq kunlar. Sozlamalarda joylaşgan. */
 @Composable
 fun JournalUnlockCard(
     journalLock: JournalLockUi,
@@ -48,7 +48,7 @@ fun JournalUnlockCard(
                                         Spacer(Modifier.height(4.dp))
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             ModernToolbarButton(
-                                                text = "Tasdiqlash",
+                                                text = "Tasdiqlaş",
                                                 icon = Icons.Default.Check,
                                                 tone = ToolbarButtonTone.PRIMARY,
                                                 onClick = { onDecideJournalRequest(req.id, true) }

@@ -40,13 +40,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.example.R
 
-/** Qo'llab-quvvatlash chatini ochish so'rovi. ChatHomeScreen buni ko'rib, xizmat chatini ochadi. */
+/** Qöllab-quvvatlaş chatini oçiş sörovi. ChatHomeScreen buni körib, xizmat chatini oçadi. */
 object SupportChatBus {
     var pending by mutableStateOf(false)
 }
 
 /**
- * Ilovaning yuqori qismidagi "Qo'llab-quvvatlash" kartochkasi. Bosilsa xizmat chati ochiladi.
+ * Ilovaning yuqori qismidagi "Qöllab-quvvatlaş" kartochkasi. Bosilsa xizmat chati ochiladi.
  * Har doim ko'rinadi (yashirilmaydi), rol bo'yicha rangda.
  */
 @Composable
@@ -70,7 +70,7 @@ fun SupportStrip(
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Qo'llab-quvvatlash",
+                text = "Qöllab-quvvatlaş",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold,
                 color = Color.White
@@ -98,7 +98,7 @@ fun SupportStrip(
 }
 
 /**
- * Chat ro'yxatidagi alohida "Qo'llab-quvvatlash" kartochkasi: och ko'k karta, katta garnitura
+ * Chat ro'yxatidagi alohida "Qöllab-quvvatlaş" kartochkasi: och ko'k karta, katta garnitura
  * va sarlavha. Boshqa chatlardan ajralib turishi uchun alohida ko'rinishda.
  */
 @Composable
@@ -194,7 +194,7 @@ fun SupportAvatar(
             ) {
                 Image(
                     painter = painterResource(R.drawable.support_agent_avatar),
-                    contentDescription = "Qo'llab-quvvatlash",
+                    contentDescription = "Qöllab-quvvatlaş",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(0.94f).clip(CircleShape)
                 )

@@ -228,7 +228,7 @@ object ChatRepository {
         text: String
     ): Result<ChatMessage> {
         val clean = text.trim()
-        if (clean.isEmpty()) return Result.failure(IllegalArgumentException("Xabar bo'sh bo'lmasin."))
+        if (clean.isEmpty()) return Result.failure(IllegalArgumentException("Xabar böş bölmasin."))
         if (clean.length > MAX_LEN) return Result.failure(IllegalArgumentException("Xabar $MAX_LEN belgidan oshmasin."))
         return try {
             val body = JSONObject().put("channel", channel).put("body", clean)
@@ -329,7 +329,7 @@ object ChatRepository {
     /** Ustoz/admin: bitta xabarni o'quvchilarning hammasiga yuboradi. Qaytaradi: yuborilganlar soni. */
     suspend fun broadcast(identity: ChatIdentity, text: String): Result<Int> {
         val clean = text.trim()
-        if (clean.isEmpty()) return Result.failure(IllegalArgumentException("Xabar bo'sh bo'lmasin."))
+        if (clean.isEmpty()) return Result.failure(IllegalArgumentException("Xabar böş bölmasin."))
         if (clean.length > MAX_LEN) return Result.failure(IllegalArgumentException("Xabar $MAX_LEN belgidan oshmasin."))
         return try {
             val reply = PortalApi.postWithHeaders(
@@ -457,7 +457,7 @@ object ChatRepository {
     /** Super Admin: hammaga bir xil xabar yuboradi. Qaytaradi: yuborilganlar soni. */
     suspend fun broadcastSuper(token: String, text: String): Result<Int> {
         val clean = text.trim()
-        if (clean.isEmpty()) return Result.failure(IllegalArgumentException("Xabar bo'sh bo'lmasin."))
+        if (clean.isEmpty()) return Result.failure(IllegalArgumentException("Xabar böş bölmasin."))
         if (clean.length > MAX_LEN) return Result.failure(IllegalArgumentException("Xabar $MAX_LEN belgidan oshmasin."))
         return try {
             val reply = PortalApi.postWithHeaders(

@@ -86,7 +86,7 @@ fun BatteryAccessGate(content: @Composable () -> Unit) {
         onDismissRequest = {},
         title = { Text("Ruxsat kerak") },
         text = {
-            Text("Bildirishnomalar ilova yopiq bo'lganda ham kelishi uchun batareya tejash va fon rejimiga ruxsat bering. Ruxsat berilmaguncha ilova ochilmaydi.")
+            Text("Bildirişnomalar ilova yopiq bölganda ham kelişi uçun batareya tejaş va fon rejimiga ruxsat bering. Ruxsat berilmagunça ilova oçilmaydi.")
         },
         confirmButton = {
             TextButton(onClick = {

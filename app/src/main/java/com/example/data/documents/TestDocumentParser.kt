@@ -371,11 +371,11 @@ object TestDocumentParser {
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             var entry = zip.nextEntry
             while (entry != null) {
-                if (entries.size >= ZIP_MAX_ENTRIES) throw IllegalArgumentException("ZIP ichida fayllar juda ko'p.")
+                if (entries.size >= ZIP_MAX_ENTRIES) throw IllegalArgumentException("ZIP içida fayllar juda köp.")
                 if (!entry.isDirectory) {
                     val data = readBoundedBytes(zip, ZIP_MAX_ENTRY_BYTES)
                     total += data.size
-                    if (total > ZIP_MAX_TOTAL_BYTES) throw IllegalArgumentException("ZIP arxivning ochilgan hajmi juda katta.")
+                    if (total > ZIP_MAX_TOTAL_BYTES) throw IllegalArgumentException("ZIP arxivning oçilgan hajmi juda katta.")
                     entries[entry.name] = data
                 }
                 entry = zip.nextEntry
@@ -392,7 +392,7 @@ object TestDocumentParser {
             val n = input.read(buf)
             if (n < 0) break
             read += n
-            if (read > max) throw IllegalArgumentException("ZIP ichidagi fayl juda katta.")
+            if (read > max) throw IllegalArgumentException("ZIP içidagi fayl juda katta.")
             out.write(buf, 0, n)
         }
         return out.toByteArray()

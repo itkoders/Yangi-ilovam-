@@ -176,7 +176,7 @@ fun NightSkyBackground(
     }
 }
 
-/** Shisha (frost glass) karta: yarim shaffof oq fon va yorug' chegara. */
+/** Şişa (frost glass) karta: yarim şaffof oq fon va yoruğ çegara. */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,

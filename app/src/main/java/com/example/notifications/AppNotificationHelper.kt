@@ -49,7 +49,7 @@ object NotificationFormatter {
         val combined = "$title $body".lowercase(Locale.ROOT)
         return when (type) {
             NotificationType.TEST -> when {
-                "a'lo" in combined || "alo" in combined || "9" in title || "100%" in combined -> "🏆"
+                "a'lo" in combined || "alo" in combined || "Alo" in combined || "9" in title || "100%" in combined -> "🏆"
                 else -> "📝"
             }
             NotificationType.TOLOV_MUDDAT -> when {
@@ -60,12 +60,12 @@ object NotificationFormatter {
             NotificationType.VAZIFA -> when {
                 "bajarilmadi" in combined -> "⚠️"
                 "qisman" in combined -> "✏️"
-                "a'lo" in combined || "baho" in combined -> "🌟"
+                "a'lo" in combined || "alo" in combined || "baho" in combined -> "🌟"
                 else -> "📚"
             }
             NotificationType.DAVOMAT -> when {
                 "kelmadi" in combined -> "🚨"
-                "kechik" in combined -> "⏳"
+                "kechik" in combined || "keçik" in combined -> "⏳"
                 else -> "📅"
             }
         }
@@ -89,8 +89,8 @@ object NotificationFormatter {
         levelUz: String = ""
     ): Pair<String, String> {
         val badge = when {
-            pct >= 90.0 -> "🏆 A'lo natija!"
-            pct >= 75.0 -> "🎯 Yaxshi natija!"
+            pct >= 90.0 -> "🏆 Alo natija!"
+            pct >= 75.0 -> "🎯 Yaxşi natija!"
             pct >= 55.0 -> "📝 Test natijasi:"
             else -> "📊 Test tahlili:"
         }
@@ -98,7 +98,7 @@ object NotificationFormatter {
         val pctStr = String.format(Locale.US, "%.1f%%", pct)
         val thetaStr = String.format(Locale.US, "%.2f", theta)
         val levelSuffix = if (levelUz.isNotBlank()) " • 🎓 $levelUz" else ""
-        val body = "👤 $studentName\n✅ To'g'ri javob: $correct/$total ($pctStr)\n📈 Rasch Theta: $thetaStr$levelSuffix"
+        val body = "👤 $studentName\n✅ Töğri javob: $correct/$total ($pctStr)\n📈 Rasch Theta: $thetaStr$levelSuffix"
         return title to body
     }
 
@@ -111,12 +111,12 @@ object NotificationFormatter {
         isJournalGrade: Boolean = false
     ): Pair<String, String> {
         val header = when {
-            isJournalGrade && score >= 85 -> "🌟 A'lo baho ($score/100): $studentName"
+            isJournalGrade && score >= 85 -> "🌟 Alo baho ($score/100): $studentName"
             isJournalGrade && score >= 65 -> "📘 Jurnal bahosi ($score/100): $studentName"
             isJournalGrade -> "📌 Jurnal bahosi ($score/100): $studentName"
             status == HomeworkStatus.BAJARILMADI -> "⚠️ Vazifa bajarilmadi ($score/100): $studentName"
             status == HomeworkStatus.QISMAN -> "✏️ Qisman bajarildi ($score/100): $studentName"
-            score >= 85 -> "🌟 A'lo tayyorgarlik ($score/100): $studentName"
+            score >= 85 -> "🌟 Alo tayyorgarlik ($score/100): $studentName"
             else -> "📚 Vazifa baholandi ($score/100): $studentName"
         }
         val commentLine = if (comment.isNotBlank()) "\n💬 Izoh: $comment" else ""
@@ -133,16 +133,16 @@ object NotificationFormatter {
     ): Pair<String, String> {
         return when {
             isReminder -> {
-                "⏰ Oylik to'lov muddati: $studentName" to
-                    "📅 Oy: $monthKey\n💸 Qolgan qarzdorlik: ${formatSpaces(remainingDebt)} so'm\n📌 Iltimos, o'z vaqtida to'lovni amalga oshiring."
+                "⏰ Oylik tölov muddati: $studentName" to
+                    "📅 Oy: $monthKey\n💸 Qolgan qarzdorlik: ${formatSpaces(remainingDebt)} söm\n📌 Iltimos, öz vaqtida tölovni amalga oşiring."
             }
             remainingDebt > 0L -> {
-                "💸 Qisman to'lov va qarzdorlik: $studentName" to
-                    "📅 Oy: $monthKey\n💰 To'landi: ${formatSpaces(paidAmount)} so'm\n⏳ Qolgan qarz: ${formatSpaces(remainingDebt)} so'm"
+                "💸 Qisman tölov va qarzdorlik: $studentName" to
+                    "📅 Oy: $monthKey\n💰 Tölandi: ${formatSpaces(paidAmount)} söm\n⏳ Qolgan qarz: ${formatSpaces(remainingDebt)} söm"
             }
             else -> {
-                "💳 To'lov qabul qilindi: $studentName" to
-                    "📅 Oy: $monthKey\n💰 Summa: ${formatSpaces(paidAmount)} so'm\n✅ Joriy oy to'lovi to'liq yopildi!"
+                "💳 Tölov qabul qilindi: $studentName" to
+                    "📅 Oy: $monthKey\n💰 Summa: ${formatSpaces(paidAmount)} söm\n✅ Joriy oy tölovi töliq yopildi!"
             }
         }
     }
@@ -155,9 +155,9 @@ object NotificationFormatter {
     ): Pair<String, String> {
         return if (status == AttendanceStatus.KELMADI) {
             "🚨 Darsga kelmadi: $studentName" to
-                "📅 Sana: $date • 🏫 Guruh: $groupName\n📞 Ota-onani xabardor qilish tavsiya etiladi."
+                "📅 Sana: $date • 🏫 Guruh: $groupName\n📞 Ota-onani xabardor qiliş tavsiya etiladi."
         } else {
-            "⏳ Darsga kechikdi: $studentName" to
+            "⏳ Darsga keçikdi: $studentName" to
                 "📅 Sana: $date • 🏫 Guruh: $groupName"
         }
     }
@@ -175,12 +175,12 @@ object NotificationFormatter {
     ): Pair<String, String> {
         val title = "📊 Kunlik markaz xulosasi ($today)"
         val body = buildString {
-            appendLine("👥 O'quvchilar: $studentCount ta")
-            appendLine("📅 Kelmadi: $absentCount • Kechikdi: $lateCount")
+            appendLine("👥 Öquvçilar: $studentCount ta")
+            appendLine("📅 Kelmadi: $absentCount • Keçikdi: $lateCount")
             appendLine("📚 Bajarilmagan vazifa: $pendingHwCount ta")
-            append("💰 Qarzdorlar: $debtorCount ta (${formatSpaces(totalDebt)} so'm)")
+            append("💰 Qarzdorlar: $debtorCount ta (${formatSpaces(totalDebt)} söm)")
             if (!topStudentName.isNullOrBlank() && topRating != null) {
-                append("\n🏆 Yetakchi: $topStudentName (${String.format(Locale.US, "%.1f", topRating)} ball)")
+                append("\n🏆 Yetakçi: $topStudentName (${String.format(Locale.US, "%.1f", topRating)} ball)")
             }
         }
         return title to body
@@ -194,8 +194,8 @@ object NotificationFormatter {
         revenueAmount: Long,
         sharePercent: Int
     ): Pair<String, String> {
-        val title = "💼 Oylik maosh hisoboti ($monthKey): $teacherName"
-        val body = "🏫 $centerName\n💰 Yig'ilgan tushum: ${formatSpaces(revenueAmount)} so'm\n📈 Ulush: $sharePercent% → Oylik: ${formatSpaces(salaryAmount)} so'm"
+        val title = "💼 Oylik maoş hisoboti ($monthKey): $teacherName"
+        val body = "🏫 $centerName\n💰 Yiğilgan tuşum: ${formatSpaces(revenueAmount)} söm\n📈 Uluş: $sharePercent% → Oylik: ${formatSpaces(salaryAmount)} söm"
         return title to body
     }
 }
@@ -260,15 +260,15 @@ object AppNotificationHelper {
                 "Chat xabarlari",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Yangi chat xabarlari va qo'llab-quvvatlash javoblari"
+                description = "Yangi chat xabarlari va qöllab-quvvatlaş javoblari"
                 enableVibration(true)
             },
             NotificationChannel(
                 CHANNEL_PAYMENTS,
-                "To'lov va oylik hisobotlar",
+                "Tölov va oylik hisobotlar",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Oylik to'lovlar, cheklar, oylik maosh va qarzdorlik eslatmalari"
+                description = "Oylik tölovlar, çeklar, oylik maoş va qarzdorlik eslatmalari"
                 setSound(urgentSoundUri, notifAudioAttrs)
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 140, 80, 160)
@@ -280,7 +280,7 @@ object AppNotificationHelper {
                 "Ball, vazifa va davomat",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Darsga kelmaslik, kechikish, jurnal ballari va uy vazifasi nazorati"
+                description = "Darsga kelmaslik, keçikiş, jurnal ballari va uy vazifasi nazorati"
                 setSound(urgentSoundUri, notifAudioAttrs)
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 120, 70, 140)
@@ -304,7 +304,7 @@ object AppNotificationHelper {
                 "Ota-ona kabineti va kunlik xulosa",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Kunlik markaz xulosasi, e'lonlar va ota-ona kabineti yangilanishlari"
+                description = "Kunlik markaz xulosasi, elonlar va ota-ona kabineti yangilanişlari"
                 setSound(richSoundUri, notifAudioAttrs)
                 enableVibration(true)
                 enableLights(true)
@@ -315,7 +315,7 @@ object AppNotificationHelper {
                 "Orqa fon sinxronizatsiyasi",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Ilova yopilganda ham Neon va Render buluti bilan tezkor xabarlar almashinuvi"
+                description = "Ilova yopilganda ham Neon va Render buluti bilan tezkor xabarlar almaşinuvi"
                 setShowBadge(false)
             }
         )
@@ -430,8 +430,8 @@ object AppNotificationHelper {
         if (oldRank > 0L && newRank > 0L && newRank != oldRank && oldDay == snapshot.todayDate) {
             val up = newRank < oldRank
             return Triple(
-                if (up) "🏆 Guruhdagi o'rni yaxshilandi: ${snapshot.studentName}" else "📉 Guruhdagi o'rni o'zgardi: ${snapshot.studentName}",
-                "Oldin ${oldRank}-o'rin edi, endi ${newRank}-o'rin.",
+                if (up) "🏆 Guruhdagi örni yaxşilandi: ${snapshot.studentName}" else "📉 Guruhdagi örni özgardi: ${snapshot.studentName}",
+                "Oldin ${oldRank}-örin edi, endi ${newRank}-örin.",
                 NotificationType.TEST
             )
         }
@@ -463,7 +463,7 @@ object AppNotificationHelper {
         if (snapshot.absentCount > oldAbsent || snapshot.lateCount > oldLate) {
             return Triple(
                 "📅 Davomat yangilandi: ${snapshot.studentName}",
-                "🚨 Kelmagan: ${snapshot.absentCount} kun • ⏳ Kechikkan: ${snapshot.lateCount} kun",
+                "🚨 Kelmagan: ${snapshot.absentCount} kun • ⏳ Keçikkan: ${snapshot.lateCount} kun",
                 NotificationType.DAVOMAT
             )
         }
@@ -498,7 +498,7 @@ object AppNotificationHelper {
         channelId: String,
         title: String,
         body: String,
-        categoryLabel: String = "🔔 Ta'lim Nazorati",
+        categoryLabel: String = "🔔 Talim Nazorati",
         openTabRoute: String = TAB_MESSAGES,
         postSummary: Boolean = false
     ) {
@@ -560,11 +560,11 @@ object AppNotificationHelper {
                 val summary = NotificationCompat.Builder(context, channelId)
                     .setSmallIcon(R.drawable.ic_stat_talim)
                     .setColor(accentColor)
-                    .setContentTitle("🔔 TA'LIM NAZORATI")
-                    .setContentText("Yangi muhim bildirishnomalar keldi")
+                    .setContentTitle("🔔 TALIM NAZORATI")
+                    .setContentText("Yangi muhim bildirişnomalar keldi")
                     .setStyle(
                         NotificationCompat.InboxStyle()
-                            .setSummaryText("TA'LIM NAZORATI xabarnomalari")
+                            .setSummaryText("TALIM NAZORATI xabarnomalari")
                     )
                     .setGroup(GROUP_KEY_TALIM)
                     .setGroupSummary(true)
@@ -583,8 +583,8 @@ object AppNotificationHelper {
             context = context,
             notificationId = 900105,
             channelId = CHANNEL_TESTS_RASCH,
-            title = "🔔 Bildirishnoma ovozi va ko'rinishi faol!",
-            body = "🌟 Ball: 95/100 • 📝 Test: 92% • 💳 Oylik to'lov: qabul qilindi.\n🔊 Bildirishnoma qo'ng'irog'i doim yoniq holatda ishlaydi!",
+            title = "🔔 Bildirişnoma ovozi va körinişi faol!",
+            body = "🌟 Ball: 95/100 • 📝 Test: 92% • 💳 Oylik tölov: qabul qilindi.\n🔊 Bildirişnoma qönğiroği doim yoniq holatda işlaydi!",
             categoryLabel = "🔔 Sinov xabari",
             openTabRoute = TAB_MESSAGES,
             postSummary = false
@@ -607,9 +607,9 @@ object AppNotificationHelper {
         val lower = text.lowercase(Locale.ROOT)
         return when {
             "qarz" in lower -> NotificationType.QARZDORLIK
-            "to'lov" in lower || "tolov" in lower || "oylik" in lower -> NotificationType.TOLOV_MUDDAT
+            "tölov" in lower || "tolov" in lower || "oylik" in lower -> NotificationType.TOLOV_MUDDAT
             "vazifa" in lower || "tayyorgarlik" in lower || "baho" in lower || "ball" in lower -> NotificationType.VAZIFA
-            "kelmadi" in lower || "kechik" in lower || "davomat" in lower -> NotificationType.DAVOMAT
+            "kelmadi" in lower || "keçik" in lower || "davomat" in lower -> NotificationType.DAVOMAT
             else -> NotificationType.TEST
         }
     }

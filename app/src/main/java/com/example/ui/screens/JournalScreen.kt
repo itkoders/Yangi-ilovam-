@@ -182,7 +182,7 @@ fun JournalScreen(
     var exportingType by remember { mutableStateOf<String?>(null) }
 
     val selectedGroupName = remember(data.groups, selectedGroupId) {
-        data.groups.firstOrNull { it.id == selectedGroupId }?.name ?: "Barcha guruhlar"
+        data.groups.firstOrNull { it.id == selectedGroupId }?.name ?: "Barça guruhlar"
     }
 
     val filteredStudents = remember(data.students, selectedGroupId, searchQuery) {
@@ -265,8 +265,8 @@ fun JournalScreen(
     frozenRequestDate?.let { day ->
         JournalReasonDialog(
             title = "Oçişni söraş",
-            description = "$day kunini nega ochish kerak? Admin so'rovni ko'rib chiqadi.",
-            confirmText = "Yuborish",
+            description = "$day kunini nega oçiş kerak? Admin sörovni körib çiqadi.",
+            confirmText = "Yuboriş",
             requireReason = true,
             onConfirm = { reason ->
                 frozenRequestDate = null
@@ -281,11 +281,11 @@ fun JournalScreen(
         JournalReasonDialog(
             title = if (isRequest) "Oçişni söraş" else "Kunni 24 soatga oçiş",
             description = if (isRequest) {
-                "$effectiveActiveDate kunini nega ochish kerak? Admin so'rovni ko'rib chiqadi."
+                "$effectiveActiveDate kunini nega oçiş kerak? Admin sörovni körib çiqadi."
             } else {
-                "$effectiveActiveDate kuni 24 soatga ochiladi, keyin avtomatik qayta muzlaydi. Sabab ixtiyoriy."
+                "$effectiveActiveDate kuni 24 soatga oçiladi, keyin avtomatik qayta muzlaydi. Sabab ixtiyoriy."
             },
-            confirmText = if (isRequest) "Yuborish" else "Ochish",
+            confirmText = if (isRequest) "Yuboriş" else "Oçiş",
             requireReason = isRequest,
             onConfirm = { reason ->
                 journalReasonMode = null
@@ -332,14 +332,14 @@ fun JournalScreen(
                             Text(
                                 text = when {
                                     activeFrozen -> "$effectiveActiveDate kuni muzlatilgan"
-                                    isPastDay -> "$effectiveActiveDate kuni admin tomonidan ochilgan"
+                                    isPastDay -> "$effectiveActiveDate kuni admin tomonidan oçilgan"
                                     else -> "Bugungi kun oçiq"
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Har kuni 00:00 da o'tgan kunlar muzlaydi (Toshkent vaqti). Keyingi muzlash: $freezeTimeText",
+                                text = "Har kuni 00:00 da ötgan kunlar muzlaydi (Toşkent vaqti). Keyingi muzlaş: $freezeTimeText",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -364,7 +364,7 @@ fun JournalScreen(
                                 enabled = myPendingHere == null,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
                             ) {
-                                Text(if (myPendingHere == null) "Ochishni so'rash" else "So'rov adminga yuborilgan")
+                                Text(if (myPendingHere == null) "Oçişni söraş" else "Sörov adminga yuborilgan")
                             }
                         }
                     }
@@ -372,7 +372,7 @@ fun JournalScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             if (pendingRequests.isNotEmpty()) {
                                 OutlinedButton(onClick = { showJournalRequests = true }, modifier = Modifier.weight(1f)) {
-                                    Text("So'rovlar (${pendingRequests.size})")
+                                    Text("Sörovlar (${pendingRequests.size})")
                                 }
                             }
                             OutlinedButton(onClick = { showJournalHistory = true }, modifier = Modifier.weight(1f)) {
@@ -399,7 +399,7 @@ fun JournalScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "$selectedGroupName • ${filteredStudents.size} o'quvchi",
+                            text = "$selectedGroupName • ${filteredStudents.size} öquvçi",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -684,7 +684,7 @@ fun JournalScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "O'rtacha",
+                                        text = "Örtaça",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = PrimaryBlue,
                                         fontWeight = FontWeight.Bold
@@ -731,7 +731,7 @@ fun JournalScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "O'rt: $stuMonthAvg • Dav: ${String.format(Locale.US, "%.0f%%", stuAnalytics?.attendancePercent ?: 100.0)}",
+                                        text = "Ört: $stuMonthAvg • Dav: ${String.format(Locale.US, "%.0f%%", stuAnalytics?.attendancePercent ?: 100.0)}",
                                         style = MaterialTheme.typography.labelSmall.merge(TabularNumberStyle),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -977,7 +977,7 @@ fun JournalScreen(
                             "application/pdf"
                         }
                         val ok = saveOrShareExport(context, file, mime, onShowMessage)
-                        if (!ok) onShowMessage("Fayl yaratildi (${file.name}), ulashish ilovasi topilmadi.")
+                        if (!ok) onShowMessage("Fayl yaratildi (${file.name}), ulaşiş ilovasi topilmadi.")
                     }.onFailure { err ->
                         onShowMessage(err.localizedMessage ?: "Eksportda xatolik.")
                     }
@@ -1230,7 +1230,7 @@ private fun JournalCellEditorDialog(
                     .heightIn(min = 48.dp)
                     .testTag("journal_cell_save_button")
             ) {
-                Text("Saqlash", fontWeight = FontWeight.Bold)
+                Text("Saqlaş", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
@@ -1259,7 +1259,7 @@ private fun JournalDayPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Sana tanlash ($monthKey)") },
+        title = { Text("Sana tanlaş ($monthKey)") },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
@@ -1301,7 +1301,7 @@ private fun JournalDayPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Yopish") }
+            TextButton(onClick = onDismiss) { Text("Yopiş") }
         }
     )
 }
@@ -1328,7 +1328,7 @@ private fun JournalBatchGradeDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "$groupName ($studentCount nafar o'quvchi) • Sana: $date",
+                    text = "$groupName ($studentCount nafar öquvçi) • Sana: $date",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -1453,7 +1453,7 @@ private fun JournalRequestsDialog(
                             Text("${r.date} • ${r.teacherName}", fontWeight = FontWeight.Bold)
                             Text(r.reason, style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = { onDecide(r.id, true) }) { Text("Tasdiqlash") }
+                                TextButton(onClick = { onDecide(r.id, true) }) { Text("Tasdiqlaş") }
                                 TextButton(onClick = { onDecide(r.id, false) }) { Text("Rad etiş") }
                             }
                         }
@@ -1461,7 +1461,7 @@ private fun JournalRequestsDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Yopish") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Yopiş") } }
     )
 }
 
@@ -1483,11 +1483,11 @@ private fun JournalHistoryDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                     history.forEach { h ->
                         val action = when (h.action) {
-                            "OCHILDI" -> "ochdi"
+                            "OCHILDI" -> "oçdi"
                             "QAYTA_MUZLATILDI" -> "qayta muzlatdi"
-                            "SO'RALDI" -> "oçişni söradi"
-                            "SO'ROV_TASDIQLANDI" -> "sörovni tasdiqladi"
-                            "SO'ROV_RAD_ETILDI" -> "sörovni rad etdi"
+                            "SÖRALDI" -> "oçişni söradi"
+                            "SÖROV_TASDIQLANDI" -> "sörovni tasdiqladi"
+                            "SÖROV_RAD_ETILDI" -> "sörovni rad etdi"
                             else -> h.action
                         }
                         Column {
@@ -1504,11 +1504,11 @@ private fun JournalHistoryDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Yopish") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Yopiş") } }
     )
 }
 
-/** Jurnal ranglari izohi: nima nimani anglatishini ko'rsatadi. */
+/** Jurnal ranglari izohi: nima nimani anglatişini körsatadi. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun JournalLegend() {

@@ -143,7 +143,7 @@ fun PaymentsScreen(
         ) {
             item {
                 CleanCard(modifier = Modifier.fillMaxWidth()) {
-                    Text("Oylik to'lovlar hisoboti ($selectedMonth)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Oylik tölovlar hisoboti ($selectedMonth)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -175,7 +175,7 @@ fun PaymentsScreen(
                             Text(formatSoum(totalDue), style = MaterialTheme.typography.labelLarge.merge(TabularNumberStyle))
                         }
                         Column {
-                            Text("To'landi", style = MaterialTheme.typography.labelSmall)
+                            Text("Tölandi", style = MaterialTheme.typography.labelSmall)
                             Text(formatSoum(totalPaid), style = MaterialTheme.typography.labelLarge.merge(TabularNumberStyle), color = adaptiveSuccessColor())
                         }
                         Column {
@@ -191,7 +191,7 @@ fun PaymentsScreen(
                         FilterChip(
                             selected = !showOnlyDebtors,
                             onClick = { showOnlyDebtors = false },
-                            label = { Text("Barchasi (${data.studentAnalytics.size})") }
+                            label = { Text("Barçasi (${data.studentAnalytics.size})") }
                         )
                         FilterChip(
                             selected = showOnlyDebtors,
@@ -234,27 +234,27 @@ fun PaymentsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(item.student.fullName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 Text(
-                                    text = "Belgilangan: ${formatSoum(item.currentMonthDue)} (Chegirma: ${item.student.discountPercent.toInt()}%)",
+                                    text = "Belgilangan: ${formatSoum(item.currentMonthDue)} (Çegirma: ${item.student.discountPercent.toInt()}%)",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             StatusPill(
-                                text = if (hasDebt) "Qarz: ${formatSoum(item.currentMonthDebt)}" else "To'langan",
+                                text = if (hasDebt) "Qarz: ${formatSoum(item.currentMonthDebt)}" else "Tölangan",
                                 containerColor = if (hasDebt) ErrorContainer else SuccessContainer,
                                 contentColor = if (hasDebt) ErrorRed else SuccessGreen
                             )
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "To'langan: ${formatSoum(item.currentMonthPaid)} • Qolgan qarzdorlik = Belgilangan − To'langan",
+                            text = "Tölangan: ${formatSoum(item.currentMonthPaid)} • Qolgan qarzdorlik = Belgilangan − Tölangan",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (hasDebt) {
                             Spacer(Modifier.height(10.dp))
                             ModernSecondaryButton(
-                                text = "To'liq to'lash (${formatSoum(item.currentMonthDebt)})",
+                                text = "Töliq tölaş (${formatSoum(item.currentMonthDebt)})",
                                 icon = Icons.Default.CheckCircle,
                                 tonal = true,
                                 accentColor = SuccessGreen,
@@ -305,7 +305,7 @@ fun PaymentsScreen(
                                         val receipt = MainViewModel.buildPaymentReceiptText(data.center.name, p)
                                         val ok = sharePlainTextSafely(
                                             context = context,
-                                            subject = "To'lov kvitansiyasi — ${p.studentName}",
+                                            subject = "Tölov kvitansiyasi — ${p.studentName}",
                                             chooserTitle = "Kvitansiyani ulaşiş",
                                             text = receipt
                                         )
@@ -360,7 +360,7 @@ private fun RecordPaymentDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("To'lov kiritish ($monthKey)") },
+        title = { Text("Tölov kiritiş ($monthKey)") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ExposedDropdownMenuBox(expanded = menuOpen, onExpandedChange = { menuOpen = !menuOpen }) {
@@ -368,7 +368,7 @@ private fun RecordPaymentDialog(
                         value = selected.student.fullName,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("O'quvchi") },
+                        label = { Text("Öquvçi") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuOpen) },
                         modifier = Modifier
                             .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
@@ -428,7 +428,7 @@ private fun RecordPaymentDialog(
                     }
                 },
                 modifier = Modifier.heightIn(min = 48.dp)
-            ) { Text("Saqlash") }
+            ) { Text("Saqlaş") }
         },
         dismissButton = {
             TextButton(
@@ -466,7 +466,7 @@ fun ReportsScreen(
                 showPeriodDialog = false
                 onShowMessage("Davr tanlandi. Endi PDF yoki Excel tugmasini bosing.")
             },
-            confirmLabel = "Tanlash",
+            confirmLabel = "Tanlaş",
             showSaveNote = false
         )
     }
@@ -481,7 +481,7 @@ fun ReportsScreen(
                 Text("Hisobotlar va Eksport Markazi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Har bir hisobotni Excel (.xlsx) yoki PDF formatida yaratib, ulashishingiz mumkin. Belgilar: K — keldi, Kch — kechikdi, Y — kelmadi, S — sababli. Ballar 0–100 oralig'ida ko'rsatiladi.",
+                    text = "Har bir hisobotni Excel (.xlsx) yoki PDF formatida yaratib, ulaşişingiz mumkin. Belgilar: K — keldi, Kch — keçikdi, Y — kelmadi, S — sababli. Ballar 0–100 oraliğida körsatiladi.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -493,13 +493,13 @@ fun ReportsScreen(
                 Text("Hammasini yuklab oliş", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "Markaz ochilgan kundan bugungacha barcha hisobotlar Excel formatida Downloads/Talim Nazorati papkasiga yuklanadi.",
+                    text = "Markaz oçilgan kundan bugungaça barça hisobotlar Excel formatida Downloads/Talim Nazorati papkasiga yuklanadi.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(10.dp))
                 ModernToolbarButton(
-                    text = if (exportingTag == "all") "Yuklanmoqda..." else "Hammasini yuklab olish",
+                    text = if (exportingTag == "all") "Yuklanmoqda..." else "Hammasini yuklab oliş",
                     icon = Icons.Default.TableView,
                     tone = ToolbarButtonTone.PRIMARY,
                     enabled = exportingTag == null,
@@ -573,7 +573,7 @@ fun ReportsScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     ModernToolbarButton(
-                        text = "Saqlash",
+                        text = "Saqlaş",
                         icon = Icons.Default.DateRange,
                         tone = ToolbarButtonTone.PRIMARY,
                         onClick = {
@@ -587,7 +587,7 @@ fun ReportsScreen(
                                             "/api/center/payment-due-day",
                                             JSONObject().put("centerId", data.center.id).put("day", day)
                                         )
-                                    }.onSuccess { onShowMessage("To'lov kuni saqlandi: $day") }
+                                    }.onSuccess { onShowMessage("Tölov kuni saqlandi: $day") }
                                         .onFailure { err -> onShowMessage(err.localizedMessage ?: "Saqlaşda xatolik.") }
                                 }
                             }
@@ -614,7 +614,7 @@ fun ReportsScreen(
                         value = selectedStudent?.fullName ?: "Öquvçini tanlang",
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("O'quvchi") },
+                        label = { Text("Öquvçi") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = studentMenuOpen) },
                         modifier = Modifier
                             .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
@@ -649,7 +649,7 @@ fun ReportsScreen(
                                 exportingTag = null
                                 res.onSuccess { file ->
                                     if (!saveOrShareExport(context, file, "application/pdf", onShowMessage)) {
-                                        onShowMessage("PDF yaratildi (${file.name}), ulashish ilovasi topilmadi.")
+                                        onShowMessage("PDF yaratildi (${file.name}), ulaşiş ilovasi topilmadi.")
                                     }
                                 }.onFailure { err -> onShowMessage(err.localizedMessage ?: "PDF yaratişda xatolik.") }
                             }
@@ -671,7 +671,7 @@ fun ReportsScreen(
                                 res.onSuccess { file ->
                                     val mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                                     if (!saveOrShareExport(context, file, mime, onShowMessage)) {
-                                        onShowMessage("Excel yaratildi (${file.name}), ulashish ilovasi topilmadi.")
+                                        onShowMessage("Excel yaratildi (${file.name}), ulaşiş ilovasi topilmadi.")
                                     }
                                 }.onFailure { err -> onShowMessage(err.localizedMessage ?: "Excel yaratişda xatolik.") }
                             }
@@ -707,7 +707,7 @@ fun ReportsScreen(
                                 res.onSuccess { file ->
                                     val shared = saveOrShareExport(context, file, "application/pdf", onShowMessage)
                                     if (!shared) {
-                                        onShowMessage("PDF fayl yaratildi (${file.name}), ulashish ilovasi topilmadi.")
+                                        onShowMessage("PDF fayl yaratildi (${file.name}), ulaşiş ilovasi topilmadi.")
                                     }
                                 }.onFailure { err ->
                                     onShowMessage(err.localizedMessage ?: "PDF yaratişda xatolik.")
@@ -738,7 +738,7 @@ fun ReportsScreen(
                                         onShowMessage
                                     )
                                     if (!shared) {
-                                        onShowMessage("Excel fayl yaratildi (${file.name}), ulashish ilovasi topilmadi.")
+                                        onShowMessage("Excel fayl yaratildi (${file.name}), ulaşiş ilovasi topilmadi.")
                                     }
                                 }.onFailure { err ->
                                     onShowMessage(err.localizedMessage ?: "Excel yaratişda xatolik.")

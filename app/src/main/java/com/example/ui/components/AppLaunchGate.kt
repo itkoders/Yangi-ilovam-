@@ -245,14 +245,14 @@ private fun LaunchContent() {
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ill_owl_scene),
-                    contentDescription = "Ta'lim Nazorati",
+                    contentDescription = "Talim Nazorati",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "TA'LIM NAZORATI",
+                text = "TALIM NAZORATI",
                 style = MaterialTheme.typography.headlineMedium.copy(
                     shadow = Shadow(
                         color = PremiumGold.copy(alpha = glow * 0.9f),

@@ -36,7 +36,7 @@ fun StudentTeacherAssignDialog(
     fun isAdminUid(uid: String) = uid.isBlank() || uid == adminUid || uid.startsWith("admin_")
     fun isUnassigned(s: StudentRecord) = isAdminUid(s.teacherUid)
     fun teacherLabel(uid: String): String =
-        if (isAdminUid(uid)) "Admin (o'zim)" else activeTeachers.firstOrNull { it.teacherUid == uid }?.fullName ?: "Noma'lum ustoz"
+        if (isAdminUid(uid)) "Admin (özim)" else activeTeachers.firstOrNull { it.teacherUid == uid }?.fullName ?: "Nomalum ustoz"
 
     val unassignedCount = students.count(::isUnassigned)
     val visible = students.filter { s ->
@@ -65,7 +65,7 @@ fun StudentTeacherAssignDialog(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it.take(60) },
-                    label = { Text("Qidirish") },
+                    label = { Text("Qidiriş") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -107,7 +107,7 @@ fun StudentTeacherAssignDialog(
                         Text("Köringanlarni tanlaş")
                     }
                     TextButton(onClick = { selected = emptySet() }, enabled = selected.isNotEmpty()) {
-                        Text("Tozalash")
+                        Text("Tozalaş")
                     }
                 }
                 Box(modifier = Modifier.fillMaxWidth().height(230.dp)) {
@@ -149,7 +149,7 @@ fun StudentTeacherAssignDialog(
                 Text("Tanlandi: ${selected.size} ta", style = MaterialTheme.typography.bodySmall)
                 if (groupTeacherDiffers) {
                     Text(
-                        "Eslatma: tanlangan o'quvchilarning guruhi boshqa ustozga tegishli. Guruh o'zgarganda ustoz yana guruh ustoziga o'tishi mumkin.",
+                        "Eslatma: tanlangan öquvçilarning guruhi boşqa ustozga tegişli. Guruh özgarganda ustoz yana guruh ustoziga ötişi mumkin.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -160,8 +160,8 @@ fun StudentTeacherAssignDialog(
             TextButton(
                 enabled = selected.isNotEmpty(),
                 onClick = { onAssign(selected.toList(), targetUid) }
-            ) { Text("Biriktirish (${selected.size})") }
+            ) { Text("Biriktiriş (${selected.size})") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Yopish") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Yopiş") } }
     )
 }

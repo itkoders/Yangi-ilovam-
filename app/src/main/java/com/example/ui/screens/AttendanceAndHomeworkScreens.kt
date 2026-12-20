@@ -205,7 +205,7 @@ fun AttendanceScreen(
                 if (students.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
                     ModernPrimaryButton(
-                        text = "Barchasini 'Keldi' belgilash (${students.size})",
+                        text = "Barçasini 'Keldi' belgilaş (${students.size})",
                         icon = Icons.Default.CheckCircle,
                         containerColor = SuccessGreen,
                         useGradient = false,
@@ -230,14 +230,14 @@ fun AttendanceScreen(
             val kelmadi = monthAtt.count { it.statusEnum() == AttendanceStatus.KELMADI }
             val sababli = monthAtt.count { it.statusEnum() == AttendanceStatus.SABABLI }
             CleanCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Tanlangan kun ($selectedDate) jonli hisoblagichi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text("Tanlangan kun ($selectedDate) jonli hisoblagiçi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     StatusPill("Keldi: $todayKeldi", SuccessContainer, SuccessGreen)
-                    StatusPill("Kechikdi: $todayKech", WarningContainer, WarningAmber)
+                    StatusPill("Keçikdi: $todayKech", WarningContainer, WarningAmber)
                     StatusPill("Kelmadi: $todayKelmadi", ErrorContainer, ErrorRed)
                     StatusPill("Sababli: $todaySababli", PrimaryContainerBlue, PrimaryBlue)
                     if (todayUnmarked > 0) {
@@ -253,7 +253,7 @@ fun AttendanceScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Oylik ($monthKey): Keldi $keldi • Kechikdi $kechikdi • Kelmadi $kelmadi • Sababli $sababli",
+                    text = "Oylik ($monthKey): Keldi $keldi • Keçikdi $kechikdi • Kelmadi $kelmadi • Sababli $sababli",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -264,7 +264,7 @@ fun AttendanceScreen(
             item {
                 EmptyStateCard(
                     title = if (onlyAbsentFilter) "Kelmagan öquvçilar yöq" else "Öquvçilar mavjud emas",
-                    subtitle = if (onlyAbsentFilter) "$selectedDate sanasida kelmaganlar aniqlanmadi." else "Avval O'quvchilar bo'limidan o'quvchi qo'shing."
+                    subtitle = if (onlyAbsentFilter) "$selectedDate sanasida kelmaganlar aniqlanmadi." else "Avval Öquvçilar bölimidan öquvçi qöşing."
                 )
             }
         } else {
@@ -383,7 +383,7 @@ fun HomeworkScreen(
                 contentColor = Color.White,
                 modifier = Modifier.testTag("add_homework_fab")
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Vazifa berish/baholash")
+                Icon(Icons.Default.Add, contentDescription = "Vazifa beriş/baholaş")
             }
         }
     ) { padding ->
@@ -418,7 +418,7 @@ fun HomeworkScreen(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Tayyorgarlik 0–100 ball oralig'ida baholanadi. Mavjud yozuvni tahrirlash uchun kartochka ustiga bosing.",
+                        text = "Tayyorgarlik 0–100 ball oraliğida baholanadi. Mavjud yozuvni tahrirlaş uçun kartoçka ustiga bosing.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -428,7 +428,7 @@ fun HomeworkScreen(
                             FilterChip(
                                 selected = selectedGroupFilter == null,
                                 onClick = { selectedGroupFilter = null },
-                                label = { Text("Barchasi") }
+                                label = { Text("Barçasi") }
                             )
                             data.groups.forEach { g ->
                                 FilterChip(
@@ -451,7 +451,7 @@ fun HomeworkScreen(
                 }
             } else {
                 items(displayedHomework, key = { it.id }) { hw ->
-                    val studentName = data.students.firstOrNull { it.id == hw.studentId }?.fullName ?: "O'quvchi"
+                    val studentName = data.students.firstOrNull { it.id == hw.studentId }?.fullName ?: "Öquvçi"
                     val (bg, fg) = when (hw.statusEnum()) {
                         HomeworkStatus.BAJARILDI -> SuccessContainer to SuccessGreen
                         HomeworkStatus.QISMAN -> WarningContainer to WarningAmber
@@ -475,7 +475,7 @@ fun HomeworkScreen(
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 StatusPill(hw.statusEnum().labelUz, bg, fg)
-                                Icon(Icons.Default.Edit, contentDescription = "Tahrirlash", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(Icons.Default.Edit, contentDescription = "Tahrirlaş", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         if (hw.content.isNotBlank()) {
@@ -521,7 +521,7 @@ fun HomeworkScreen(
                 TextButton(
                     onClick = { showDialog = false },
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Yopish") }
+                ) { Text("Yopiş") }
             }
         )
     }
@@ -551,7 +551,7 @@ private fun HomeworkAssignDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Vazifa biriktirish va baholash" else "Vazifani tahrirlash") },
+        title = { Text(if (existing == null) "Vazifa biriktiriş va baholaş" else "Vazifani tahrirlaş") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -565,7 +565,7 @@ private fun HomeworkAssignDialog(
                         value = selectedStudent.fullName,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("O'quvchi") },
+                        label = { Text("Öquvçi") },
                         trailingIcon = {
                             if (existing == null) {
                                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = studentMenuOpen)
@@ -629,7 +629,7 @@ private fun HomeworkAssignDialog(
                     }
                 },
                 modifier = Modifier.heightIn(min = 48.dp)
-            ) { Text("Saqlash") }
+            ) { Text("Saqlaş") }
         },
         dismissButton = {
             TextButton(

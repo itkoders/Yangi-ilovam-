@@ -207,13 +207,13 @@ class MainViewModel(
                 _centerId.value?.let { repository.triggerRefresh(it) }
             }
         } else {
-            _snackbarMessage.value = "Internet aloqasi hali ham yo'q. Wi-Fi yoki mobil internetni yoqing."
+            _snackbarMessage.value = "Internet aloqasi hali ham yöq. Wi-Fi yoki mobil internetni yoqing."
         }
     }
 
     fun forceOnlineSync() {
         if (!_isOnline.value) {
-            _snackbarMessage.value = "Internet aloqasi yo'q — ilova faqat onlayn ishlaydi."
+            _snackbarMessage.value = "Internet aloqasi yöq — ilova faqat onlayn işlaydi."
             return
         }
         viewModelScope.launch {
@@ -225,7 +225,7 @@ class MainViewModel(
                     _refreshNonce.value++
                     _centerId.value?.let { repository.triggerRefresh(it) }
                 }
-                _snackbarMessage.value = "Neon bulut bazasi bilan ma'lumotlar yangilandi."
+                _snackbarMessage.value = "Neon bulut bazasi bilan malumotlar yangilandi."
             } finally {
                 _isSyncing.value = false
             }
@@ -274,7 +274,7 @@ class MainViewModel(
 
     fun initializeSession() {
         if (!_isOnline.value) {
-            _sessionInitError.value = "Internet aloqasi yo'q — ilova faqat onlayn rejimda ishlaydi."
+            _sessionInitError.value = "Internet aloqasi yöq — ilova faqat onlayn rejimda işlaydi."
             return
         }
         _sessionInitError.value = null
@@ -299,7 +299,7 @@ class MainViewModel(
                 }
                 .onFailure { err ->
                     Log.e(TAG, "Session init failed", err)
-                    val msg = err.localizedMessage ?: "Sessiyani yuklashda xatolik"
+                    val msg = err.localizedMessage ?: "Sessiyani yuklaşda xatolik"
                     _sessionInitError.value = msg
                     _snackbarMessage.value = msg
                 }
@@ -313,7 +313,7 @@ class MainViewModel(
             return
         }
         if (!_isOnline.value) {
-            _snackbarMessage.value = "Internet aloqasi yo'q — markazni ulab bo'lmaydi."
+            _snackbarMessage.value = "Internet aloqasi yöq — markazni ulab bölmaydi."
             return
         }
         viewModelScope.launch {
@@ -327,12 +327,12 @@ class MainViewModel(
 
     private fun requireOnlineAndData(): SessionData? {
         if (!_isOnline.value) {
-            _snackbarMessage.value = "Internet aloqasi uzilgan. Amal bajarish uchun internetni yoqing."
+            _snackbarMessage.value = "Internet aloqasi uzilgan. Amal bajariş uçun internetni yoqing."
             return null
         }
         val data = currentData()
         if (data == null) {
-            _snackbarMessage.value = "Ma'lumotlar hali yuklanmoqda, biroz kuting."
+            _snackbarMessage.value = "Malumotlar hali yuklanmoqda, biroz kuting."
             return null
         }
         return data
@@ -361,7 +361,7 @@ class MainViewModel(
             val profile = params.profile
             val initErr = params.initError
             if (!params.isOnline) {
-                flowOf(UiState.Error("Internet aloqasi uzilgan. Ilova faqat onlayn (Neon bulut) rejimida ishlaydi."))
+                flowOf(UiState.Error("Internet aloqasi uzilgan. Ilova faqat onlayn (Neon bulut) rejimida işlaydi."))
             } else if (!initErr.isNullOrBlank()) {
                 flowOf(UiState.Error(initErr))
             } else if (centerId.isNullOrBlank() || profile == null) {
@@ -403,7 +403,7 @@ class MainViewModel(
                     }
                     if (!isAdmin && myTeacherRecord != null && !myTeacherRecord.active) {
                         return@combine UiState.Error(
-                            "Sizning o'qituvchi hisobingiz administrator tomonidan vaqtincha bloklangan. Iltimos, markaz administratoriga murojaat qiling."
+                            "Sizning öqituvçi hisobingiz administrator tomonidan vaqtinça bloklangan. Iltimos, markaz administratoriga murojaat qiling."
                         )
                     }
                     val visibleGroups = if (isAdmin) base.groups else base.groups.filter {
@@ -536,7 +536,7 @@ class MainViewModel(
                     .catch { error ->
                         if (error is CancellationException) throw error
                         Log.w(TAG, "Ma'lumotlarni yuklashda xatolik yuz berdi", error)
-                        emit(UiState.Error(error.message ?: "Ma'lumotlarni yuklashda xatolik yuz berdi"))
+                        emit(UiState.Error(error.message ?: "Malumotlarni yuklaşda xatolik yuz berdi"))
                     }
             }
         }
@@ -634,18 +634,18 @@ class MainViewModel(
     ) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin && data.myTeacherRecord?.canManageStudents == false) {
-            _snackbarMessage.value = "Guruh yaratish/tahrirlash huquqi administrator tomonidan cheklangan."
+            _snackbarMessage.value = "Guruh yaratiş/tahrirlaş huquqi administrator tomonidan çeklangan."
             return
         }
         if (!data.isAdmin && existing != null &&
             existing.teacherUid != currentUserId &&
             existing.assignedTeacherId != data.myTeacherRecord?.id
         ) {
-            _snackbarMessage.value = "Siz faqat o'zingizga biriktirilgan guruhni tahrirlay olasiz."
+            _snackbarMessage.value = "Siz faqat özingizga biriktirilgan guruhni tahrirlay olasiz."
             return
         }
         if (name.isBlank() || subject.isBlank()) {
-            _snackbarMessage.value = "Guruh nomi va fan kiritilishi shart."
+            _snackbarMessage.value = "Guruh nomi va fan kiritilişi şart."
             return
         }
         viewModelScope.launch {
@@ -660,9 +660,9 @@ class MainViewModel(
                 assignedTeacher = if (data.isAdmin) assignedTeacher else data.myTeacherRecord,
                 actingTeacherUid = if (!data.isAdmin) currentUserId else ""
             ).onSuccess {
-                _snackbarMessage.value = if (existing == null) "Guruh qo'shildi." else "Guruh yangilandi."
+                _snackbarMessage.value = if (existing == null) "Guruh qöşildi." else "Guruh yangilandi."
             }.onFailure {
-                _snackbarMessage.value = it.localizedMessage ?: "Guruhni saqlashda xatolik"
+                _snackbarMessage.value = it.localizedMessage ?: "Guruhni saqlaşda xatolik"
             }
         }
     }
@@ -670,34 +670,34 @@ class MainViewModel(
     fun deleteGroup(groupId: String) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin) {
-            _snackbarMessage.value = "Faqat administrator guruhni o'chira oladi."
+            _snackbarMessage.value = "Faqat administrator guruhni öçira oladi."
             return
         }
         viewModelScope.launch {
             repository.deleteGroup(data.center, groupId)
-                .onSuccess { _snackbarMessage.value = "Guruh o'chirildi (o'quvchilar guruhsiz holatga o'tkazildi)." }
-                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Guruhni o'chirishda xatolik." }
+                .onSuccess { _snackbarMessage.value = "Guruh öçirildi (öquvçilar guruhsiz holatga ötkazildi)." }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Guruhni öçirişda xatolik." }
         }
     }
 
     fun transferStudentToGroup(student: StudentRecord, targetGroup: StudyGroup) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin) {
-            _snackbarMessage.value = "Faqat administrator o'quvchini boshqa guruhga ko'chira oladi."
+            _snackbarMessage.value = "Faqat administrator öquvçini boşqa guruhga köçira oladi."
             return
         }
         if (student.groupId == targetGroup.id) {
-            _snackbarMessage.value = "O'quvchi allaqachon ushbu guruhda."
+            _snackbarMessage.value = "Öquvçi allaqaçon uşbu guruhda."
             return
         }
         viewModelScope.launch {
             repository.transferStudentToGroup(data.center, student, targetGroup)
                 .onSuccess { moved ->
                     syncStudentPortalSnapshot(data, moved)
-                    _snackbarMessage.value = "${moved.fullName} -> ${targetGroup.name} guruhiga ko'chirildi."
+                    _snackbarMessage.value = "${moved.fullName} -> ${targetGroup.name} guruhiga köçirildi."
                 }
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Guruhga ko'chirishda xatolik."
+                    _snackbarMessage.value = it.localizedMessage ?: "Guruhga köçirişda xatolik."
                 }
         }
     }
@@ -717,11 +717,11 @@ class MainViewModel(
     ) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin && data.myTeacherRecord?.canManageStudents == false) {
-            _snackbarMessage.value = "O'quvchi qo'shish/tahrirlash huquqi administrator tomonidan cheklangan."
+            _snackbarMessage.value = "Öquvçi qöşiş/tahrirlaş huquqi administrator tomonidan çeklangan."
             return
         }
         if (fullName.isBlank()) {
-            _snackbarMessage.value = "O'quvchi ism-familiyasini kiriting."
+            _snackbarMessage.value = "Öquvçi ism-familiyasini kiriting."
             return
         }
         viewModelScope.launch {
@@ -742,12 +742,12 @@ class MainViewModel(
             ).onSuccess { savedStudent ->
                 syncStudentPortalSnapshot(data, savedStudent)
                 _snackbarMessage.value = if (existing == null) {
-                    "O'quvchi qo'shildi. Kabinet kodi: ${savedStudent.portalCode}"
+                    "Öquvçi qöşildi. Kabinet kodi: ${savedStudent.portalCode}"
                 } else {
-                    "O'quvchi ma'lumotlari yangilandi."
+                    "Öquvçi malumotlari yangilandi."
                 }
             }.onFailure {
-                _snackbarMessage.value = it.localizedMessage ?: "O'quvchini saqlashda xatolik"
+                _snackbarMessage.value = it.localizedMessage ?: "Öquvçini saqlaşda xatolik"
             }
         }
     }
@@ -755,7 +755,7 @@ class MainViewModel(
     fun regenerateStudentPortalCredentials(student: StudentRecord) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin && data.myTeacherRecord?.canManageStudents == false) {
-            _snackbarMessage.value = "O'quvchi kabinet kodini yangilash huquqi cheklangan."
+            _snackbarMessage.value = "Öquvçi kabinet kodini yangilaş huquqi çeklangan."
             return
         }
         val fresh = PortalCredentialsGenerator.generateForStudent(student.fullName)
@@ -776,9 +776,9 @@ class MainViewModel(
                 portalCode = fresh.code
             ).onSuccess { savedStudent ->
                 syncStudentPortalSnapshot(data, savedStudent)
-                _snackbarMessage.value = "Yangi kirish kodi yaratildi: ${savedStudent.portalCode}"
+                _snackbarMessage.value = "Yangi kiriş kodi yaratildi: ${savedStudent.portalCode}"
             }.onFailure {
-                _snackbarMessage.value = it.localizedMessage ?: "Kodni yangilashda xatolik"
+                _snackbarMessage.value = it.localizedMessage ?: "Kodni yangilaşda xatolik"
             }
         }
     }
@@ -818,21 +818,21 @@ class MainViewModel(
             }
         }
         if (!silent) {
-            _snackbarMessage.value = "$syncedCount ta o'quvchi kabineti sinxronlandi."
+            _snackbarMessage.value = "$syncedCount ta öquvçi kabineti sinxronlandi."
         }
     }
 
     fun deleteStudent(studentId: String) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin && data.myTeacherRecord?.canManageStudents == false) {
-            _snackbarMessage.value = "O'quvchini o'chirish huquqi administrator tomonidan cheklangan."
+            _snackbarMessage.value = "Öquvçini öçiriş huquqi administrator tomonidan çeklangan."
             return
         }
         val existingKey = data.students.firstOrNull { it.id == studentId }?.portalKey.orEmpty()
         viewModelScope.launch {
             repository.deleteStudent(data.center, studentId, existingKey)
-                .onSuccess { _snackbarMessage.value = "O'quvchi o'chirildi." }
-                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "O'chirishda xatolik" }
+                .onSuccess { _snackbarMessage.value = "Öquvçi öçirildi." }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Öçirişda xatolik" }
         }
     }
 
@@ -889,7 +889,7 @@ class MainViewModel(
                     _snackbarMessage.value = "${student.fullName}: ${status.labelUz} saqlandi."
                 }
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Davomatni saqlashda xatolik"
+                    _snackbarMessage.value = it.localizedMessage ?: "Davomatni saqlaşda xatolik"
                 }
         }
     }
@@ -963,7 +963,7 @@ class MainViewModel(
                     _snackbarMessage.value = "Uy vazifasi baholandi."
                 }
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Vazifani saqlashda xatolik"
+                    _snackbarMessage.value = it.localizedMessage ?: "Vazifani saqlaşda xatolik"
                 }
         }
     }
@@ -992,32 +992,32 @@ class MainViewModel(
     fun setJournalDateUnlocked(date: String, unlock: Boolean, reason: String = "") {
         val data = (sessionState.value as? UiState.Success)?.data ?: return
         if (!data.isAdmin) {
-            _snackbarMessage.value = "Baho jadvalini faqat markaz admini ochishi mumkin."
+            _snackbarMessage.value = "Baho jadvalini faqat markaz admini oçişi mumkin."
             return
         }
         viewModelScope.launch {
             JournalLockRepository.setUnlocked(staffChatIdentity(data), date, unlock, reason)
                 .onSuccess {
-                    _snackbarMessage.value = if (unlock) "$date kuni 24 soatga ochildi." else "$date kuni qayta muzlatildi."
+                    _snackbarMessage.value = if (unlock) "$date kuni 24 soatga oçildi." else "$date kuni qayta muzlatildi."
                     refreshJournalLocks()
                 }
-                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Jadvalni o'zgartirishda xatolik." }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Jadvalni özgartirişda xatolik." }
         }
     }
 
     fun requestJournalUnlock(date: String, reason: String) {
         val data = (sessionState.value as? UiState.Success)?.data ?: return
         if (data.isAdmin) {
-            _snackbarMessage.value = "Admin o'zi bevosita ochishi mumkin."
+            _snackbarMessage.value = "Admin özi bevosita oçişi mumkin."
             return
         }
         viewModelScope.launch {
             JournalLockRepository.requestUnlock(staffChatIdentity(data), date, reason)
                 .onSuccess {
-                    _snackbarMessage.value = "$date kuni ochish so'rovi adminga yuborildi."
+                    _snackbarMessage.value = "$date kuni oçiş sörovi adminga yuborildi."
                     refreshJournalLocks()
                 }
-                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "So'rov yuborishda xatolik." }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Sörov yuborişda xatolik." }
         }
     }
 
@@ -1027,16 +1027,16 @@ class MainViewModel(
         viewModelScope.launch {
             JournalLockRepository.decideRequest(staffChatIdentity(data), requestId, approve)
                 .onSuccess {
-                    _snackbarMessage.value = if (approve) "So'rov tasdiqlandi, kun 24 soatga ochildi." else "So'rov rad etildi."
+                    _snackbarMessage.value = if (approve) "Sörov tasdiqlandi, kun 24 soatga oçildi." else "Sörov rad etildi."
                     refreshJournalLocks()
                 }
-                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Qarorni saqlashda xatolik." }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Qarorni saqlaşda xatolik." }
         }
     }
 
     suspend fun fetchTestPdfForStaff(testId: String): Result<TestPdfRepository.StoredPdf> {
         val data = (sessionState.value as? UiState.Success)?.data
-            ?: return Result.failure(IllegalStateException("Ma'lumot yuklanmagan. Internetni tekshiring."))
+            ?: return Result.failure(IllegalStateException("Malumot yuklanmagan. Internetni tekşiring."))
         return TestPdfRepository.fetchForStaff(staffChatIdentity(data), testId)
     }
 
@@ -1062,7 +1062,7 @@ class MainViewModel(
                 existingRecord = existingAttendance
             )
             if (attRes.isFailure) {
-                _snackbarMessage.value = attRes.exceptionOrNull()?.localizedMessage ?: "Jurnal davomatini saqlashda xatolik"
+                _snackbarMessage.value = attRes.exceptionOrNull()?.localizedMessage ?: "Jurnal davomatini saqlaşda xatolik"
                 return@launch
             }
 
@@ -1102,7 +1102,7 @@ class MainViewModel(
                     upsertByStudentDate = true
                 )
                 if (hwRes.isFailure) {
-                    _snackbarMessage.value = hwRes.exceptionOrNull()?.localizedMessage ?: "Jurnal bahosini saqlashda xatolik"
+                    _snackbarMessage.value = hwRes.exceptionOrNull()?.localizedMessage ?: "Jurnal bahosini saqlaşda xatolik"
                     return@launch
                 }
                 val hwId = existingHomework?.id?.takeIf { it.isNotBlank() }
@@ -1194,7 +1194,7 @@ class MainViewModel(
     ) {
         val data = requireOnlineAndData() ?: return
         if (groupStudents.isEmpty()) {
-            _snackbarMessage.value = "Belgilash uchun o'quvchilar topilmadi."
+            _snackbarMessage.value = "Belgilaş uçun öquvçilar topilmadi."
             return
         }
         viewModelScope.launch {
@@ -1224,9 +1224,9 @@ class MainViewModel(
                     syncStudentPortalSnapshot(data, stu, attendanceOverride = updatedAtt)
                 }
                 emitSuccessSound()
-                _snackbarMessage.value = "$count nafar o'quvchi '$date' uchun Keldi deb belgilandi."
+                _snackbarMessage.value = "$count nafar öquvçi '$date' uçun Keldi deb belgilandi."
             }.onFailure { err ->
-                _snackbarMessage.value = err.localizedMessage ?: "Ommaviy davomatni saqlashda xatolik."
+                _snackbarMessage.value = err.localizedMessage ?: "Ommaviy davomatni saqlaşda xatolik."
             }
         }
     }
@@ -1240,7 +1240,7 @@ class MainViewModel(
     ) {
         val data = requireOnlineAndData() ?: return
         if (groupStudents.isEmpty()) return
-        val safeTitle = title.trim().ifBlank { "Guruh mashg'uloti ($date)" }
+        val safeTitle = title.trim().ifBlank { "Guruh maşğuloti ($date)" }
         val safeScore = score.coerceIn(0, 100)
         val status = when {
             safeScore >= 70 -> HomeworkStatus.BAJARILDI
@@ -1277,9 +1277,9 @@ class MainViewModel(
                     syncStudentPortalSnapshot(data, stu, homeworkOverride = updatedHw)
                 }
                 emitSuccessSound()
-                _snackbarMessage.value = "$count nafar o'quvchiga $safeScore ball qo'yildi."
+                _snackbarMessage.value = "$count nafar öquvçiga $safeScore ball qöyildi."
             }.onFailure { err ->
-                _snackbarMessage.value = err.localizedMessage ?: "Ommaviy baholashda xatolik."
+                _snackbarMessage.value = err.localizedMessage ?: "Ommaviy baholaşda xatolik."
             }
         }
     }
@@ -1287,7 +1287,7 @@ class MainViewModel(
     fun duplicateTest(test: AssessmentTest) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin && data.myTeacherRecord?.canManageTests == false) {
-            _snackbarMessage.value = "Test yaratish huquqi administrator tomonidan cheklangan."
+            _snackbarMessage.value = "Test yaratiş huquqi administrator tomonidan çeklangan."
             return
         }
         viewModelScope.launch {
@@ -1305,7 +1305,7 @@ class MainViewModel(
             ).onSuccess {
                 _snackbarMessage.value = "\"${test.title}\" nusxasi yaratildi."
             }.onFailure { err ->
-                _snackbarMessage.value = err.localizedMessage ?: "Testni nusxalashda xatolik."
+                _snackbarMessage.value = err.localizedMessage ?: "Testni nusxalaşda xatolik."
             }
         }
     }
@@ -1323,7 +1323,7 @@ class MainViewModel(
     ) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin && data.myTeacherRecord?.canManageTests == false) {
-            _snackbarMessage.value = "Test yaratish huquqi administrator tomonidan cheklangan."
+            _snackbarMessage.value = "Test yaratiş huquqi administrator tomonidan çeklangan."
             return
         }
         if (title.isBlank() || questions.isEmpty()) {
@@ -1333,7 +1333,7 @@ class MainViewModel(
         if (availabilityMode == TestAvailabilityMode.CHEGARALANGAN.name &&
             (windowStartEpoch <= 0L || windowEndEpoch <= windowStartEpoch)
         ) {
-            _snackbarMessage.value = "Chegaralangan test uchun boshlanish va tugash vaqtini to'g'ri belgilang."
+            _snackbarMessage.value = "Çegaralangan test uçun boşlaniş va tugaş vaqtini töğri belgilang."
             return
         }
         viewModelScope.launch {
@@ -1357,7 +1357,7 @@ class MainViewModel(
                             .onFailure { _snackbarMessage.value = "Test saqlandi, lekin PDF yuklanmadi: ${it.localizedMessage ?: "xatolik"}" }
                     }
                 }
-                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Testni saqlashda xatolik" }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Testni saqlaşda xatolik" }
         }
     }
 
@@ -1365,20 +1365,20 @@ class MainViewModel(
     fun attachTestPdf(test: AssessmentTest, fileName: String, dataBase64: String) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin && data.myTeacherRecord?.canManageTests == false) {
-            _snackbarMessage.value = "Testga fayl biriktirish huquqi cheklangan."
+            _snackbarMessage.value = "Testga fayl biriktiriş huquqi çeklangan."
             return
         }
         viewModelScope.launch {
             TestPdfRepository.upload(staffChatIdentity(data), test.id, fileName, dataBase64)
                 .onSuccess { _snackbarMessage.value = "PDF testga biriktirildi: $fileName" }
-                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "PDF yuklashda xatolik" }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "PDF yuklaşda xatolik" }
         }
     }
 
     fun assignTestGroup(test: AssessmentTest, groupId: String) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin && data.myTeacherRecord?.canManageTests == false) {
-            _snackbarMessage.value = "Testni sinfga biriktirish huquqi cheklangan."
+            _snackbarMessage.value = "Testni sinfga biriktiriş huquqi çeklangan."
             return
         }
         viewModelScope.launch {
@@ -1387,36 +1387,36 @@ class MainViewModel(
                     val name = data.groups.firstOrNull { it.id == groupId }?.name ?: "Barcha guruhlar"
                     _snackbarMessage.value = "\"${test.title}\" testi \"$name\" sinfiga biriktirildi."
                 }
-                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Sinfga biriktirishda xatolik." }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Sinfga biriktirişda xatolik." }
         }
     }
 
     fun assignTestStudents(test: AssessmentTest, studentIds: List<String>) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin && data.myTeacherRecord?.canManageTests == false) {
-            _snackbarMessage.value = "Testni biriktirish huquqi cheklangan."
+            _snackbarMessage.value = "Testni biriktiriş huquqi çeklangan."
             return
         }
         viewModelScope.launch {
             TestGroupRepository.assignStudents(staffChatIdentity(data), test.id, studentIds)
                 .onSuccess {
                     _snackbarMessage.value = if (studentIds.isEmpty()) "\"${test.title}\" uchun alohida tayinlash olib tashlandi."
-                    else "\"${test.title}\" testi ${studentIds.size} ta o'quvchiga tayinlandi."
+                    else "\"${test.title}\" testi ${studentIds.size} ta öquvçiga tayinlandi."
                 }
-                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Tayinlashda xatolik." }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Tayinlaşda xatolik." }
         }
     }
 
     fun deleteTest(testId: String) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin && data.myTeacherRecord?.canManageTests == false) {
-            _snackbarMessage.value = "Testni o'chirish huquqi cheklangan."
+            _snackbarMessage.value = "Testni öçiriş huquqi çeklangan."
             return
         }
         viewModelScope.launch {
             repository.deleteTest(data.center, testId)
-                .onSuccess { _snackbarMessage.value = "Test o'chirildi." }
-                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Testni o'chirishda xatolik." }
+                .onSuccess { _snackbarMessage.value = "Test öçirildi." }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Testni öçirişda xatolik." }
         }
     }
 
@@ -1434,7 +1434,7 @@ class MainViewModel(
                     onLoaded(result)
                     val closedCount = result.questions.count { it.typeEnum() == QuestionType.YOPIQ }
                     val openCount = result.questions.count { it.typeEnum() == QuestionType.OCHIQ }
-                    val mixInfo = if (openCount > 0) " ($closedCount yopiq, $openCount ochiq)" else ""
+                    val mixInfo = if (openCount > 0) " ($closedCount yopiq, $openCount oçiq)" else ""
                     val warnNote = result.warnings.firstOrNull()?.let { " $it" }.orEmpty()
                     _snackbarMessage.value = "${result.detectedFormatUz}: ${result.questions.size} ta savol import qilindi$mixInfo.$warnNote"
                 }
@@ -1476,8 +1476,8 @@ class MainViewModel(
                 val levelUz = when {
                     attempt.raschTheta >= 1.5 -> "Oliy daraja"
                     attempt.raschTheta >= 0.4 -> "Yuqori"
-                    attempt.raschTheta >= -0.4 -> "O'rta"
-                    else -> "Tayanch"
+                    attempt.raschTheta >= -0.4 -> "Örta"
+                    else -> "Tayanç"
                 }
                 val (nTitle, nMsg) = NotificationFormatter.formatTestResult(
                     studentName = student.fullName,
@@ -1509,14 +1509,14 @@ class MainViewModel(
                 emitSuccessSound()
                 _snackbarMessage.value = "Test natijasi saqlandi!"
             }.onFailure {
-                _snackbarMessage.value = it.localizedMessage ?: "Natijani saqlashda xatolik"
+                _snackbarMessage.value = it.localizedMessage ?: "Natijani saqlaşda xatolik"
             }
         }
     }
 
     private var lastOmrScanArgs: Triple<Int, Int, Boolean>? = null
 
-    /** Teacher qo'lda belgilagan burchaklar bilan oxirgi suratni qayta o'qiydi. corners: TL,TR,BL,BR (8 qiymat, 0..1). */
+    /** Teacher qölda belgilagan burçaklar bilan oxirgi suratni qayta öqiydi. corners: TL,TR,BL,BR (8 qiymat, 0..1). */
     fun rescanOmrWithCorners(corners: FloatArray) {
         val bitmap = _omrScannedBitmap.value ?: return
         val args = lastOmrScanArgs ?: return
@@ -1569,7 +1569,7 @@ class MainViewModel(
     ) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin && data.myTeacherRecord?.canManageTests == false) {
-            _snackbarMessage.value = "Test yaratish huquqi administrator tomonidan cheklangan."
+            _snackbarMessage.value = "Test yaratiş huquqi administrator tomonidan çeklangan."
             return
         }
         if (title.isBlank() || questions.isEmpty()) {
@@ -1587,7 +1587,7 @@ class MainViewModel(
                 actingTeacherUid = if (!data.isAdmin) currentUserId else ""
             )
             val savedTest = savedTestRes.getOrElse { err ->
-                _snackbarMessage.value = err.localizedMessage ?: "Tezkor OMR testni saqlashda xatolik"
+                _snackbarMessage.value = err.localizedMessage ?: "Tezkor OMR testni saqlaşda xatolik"
                 return@launch
             }
             submitTestAttempt(
@@ -1604,14 +1604,14 @@ class MainViewModel(
     fun assignStudentsToTeacher(studentIds: List<String>, teacherUid: String) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin) {
-            _snackbarMessage.value = "O'quvchini ustozga faqat markaz admini biriktiradi."
+            _snackbarMessage.value = "Öquvçini ustozga faqat markaz admini biriktiradi."
             return
         }
         if (studentIds.isEmpty() || teacherUid.isBlank()) return
         viewModelScope.launch {
             repository.assignStudentsToTeacher(data.center, teacherUid, studentIds)
-                .onSuccess { count -> _snackbarMessage.value = "$count ta o'quvchi ustozga biriktirildi." }
-                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Biriktirishda xatolik." }
+                .onSuccess { count -> _snackbarMessage.value = "$count ta öquvçi ustozga biriktirildi." }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Biriktirişda xatolik." }
         }
     }
 
@@ -1624,11 +1624,11 @@ class MainViewModel(
     ) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin && data.myTeacherRecord?.canManagePayments == false) {
-            _snackbarMessage.value = "To'lov qabul qilish huquqi administrator tomonidan cheklangan."
+            _snackbarMessage.value = "Tölov qabul qiliş huquqi administrator tomonidan çeklangan."
             return
         }
         if (paidAmount <= 0.0) {
-            _snackbarMessage.value = "To'lov summasi 0 dan katta bo'lishi kerak."
+            _snackbarMessage.value = "Tölov summasi 0 dan katta bölişi kerak."
             return
         }
         viewModelScope.launch {
@@ -1682,9 +1682,9 @@ class MainViewModel(
                 )
                 syncStudentPortalSnapshot(data, studentAnalytics.student, paymentsOverride = updatedPayments, notificationsOverride = updatedNotifs)
                 emitSuccessSound()
-                _snackbarMessage.value = "To'lov qayd etildi."
+                _snackbarMessage.value = "Tölov qayd etildi."
             }.onFailure {
-                _snackbarMessage.value = it.localizedMessage ?: "To'lovni saqlashda xatolik"
+                _snackbarMessage.value = it.localizedMessage ?: "Tölovni saqlaşda xatolik"
             }
         }
     }
@@ -1692,12 +1692,12 @@ class MainViewModel(
     fun triggerDebtReminders() {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin && data.myTeacherRecord?.canManagePayments == false) {
-            _snackbarMessage.value = "To'lov eslatmalari faqat administrator yoki moliya huquqiga ega ustozlar uchun."
+            _snackbarMessage.value = "Tölov eslatmalari faqat administrator yoki moliya huquqiga ega ustozlar uçun."
             return
         }
         val debtors = data.studentAnalytics.filter { it.currentMonthDebt > 0.0 }
         if (debtors.isEmpty()) {
-            _snackbarMessage.value = "Hozircha qarzdor o'quvchilar yo'q."
+            _snackbarMessage.value = "Hozirça qarzdor öquvçilar yöq."
             return
         }
         viewModelScope.launch {
@@ -1719,7 +1719,7 @@ class MainViewModel(
                 )
             }
             emitSuccessSound()
-            _snackbarMessage.value = "${debtors.size} ta qarzdor o'quvchi uchun eslatma yaratildi."
+            _snackbarMessage.value = "${debtors.size} ta qarzdor öquvçi uçun eslatma yaratildi."
         }
     }
 
@@ -1787,7 +1787,7 @@ class MainViewModel(
                     _snackbarMessage.value = "Telegram orqali yuborildi."
                 }
                 .onFailure {
-                    _snackbarMessage.value = it.localizedMessage ?: "Telegram sozlamalarini tekshiring."
+                    _snackbarMessage.value = it.localizedMessage ?: "Telegram sozlamalarini tekşiring."
                 }
             repository.markNotificationRead(data.center, notification)
         }
@@ -1800,13 +1800,13 @@ class MainViewModel(
         }
     }
 
-    /** Jurnal katakchasidan qo'lda test balini saqlash. */
+    /** Jurnal katakçasidan qölda test balini saqlaş. */
     fun saveManualTestScore(student: StudentRecord, date: String, title: String, percentage: Int) {
         val data = requireOnlineAndData() ?: return
         viewModelScope.launch {
             val res = repository.saveManualTestScore(data.center, student.id, date, title, percentage)
             if (res.isFailure) {
-                _snackbarMessage.value = res.exceptionOrNull()?.localizedMessage ?: "Test balini saqlashda xatolik"
+                _snackbarMessage.value = res.exceptionOrNull()?.localizedMessage ?: "Test balini saqlaşda xatolik"
             }
         }
     }
@@ -1817,7 +1817,7 @@ class MainViewModel(
         if (unread.isEmpty()) return
         viewModelScope.launch {
             unread.forEach { repository.markNotificationRead(data.center, it) }
-            _snackbarMessage.value = "Barcha xabarlar o'qilgan deb belgilandi."
+            _snackbarMessage.value = "Barça xabarlar öqilgan deb belgilandi."
         }
     }
 
@@ -1830,11 +1830,11 @@ class MainViewModel(
     ) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin) {
-            _snackbarMessage.value = "Faqat administrator markaz sozlamalarini o'zgartira oladi."
+            _snackbarMessage.value = "Faqat administrator markaz sozlamalarini özgartira oladi."
             return
         }
         if (testW + attW + hwW != 100) {
-            _snackbarMessage.value = "Foizlar yig'indisi 100% bo'lishi shart (hozir: ${testW + attW + hwW}%)."
+            _snackbarMessage.value = "Foizlar yiğindisi 100% bölişi şart (hozir: ${testW + attW + hwW}%)."
             return
         }
         viewModelScope.launch {
@@ -1850,9 +1850,9 @@ class MainViewModel(
                     data.students.forEach { stu ->
                         syncStudentPortalSnapshot(data.copy(center = updatedCenter), stu)
                     }
-                    _snackbarMessage.value = "Baholash tizimi va kabinet sozlamalari saqlandi."
+                    _snackbarMessage.value = "Baholaş tizimi va kabinet sozlamalari saqlandi."
                 }
-                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Faqat administrator o'zgartira oladi." }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Faqat administrator özgartira oladi." }
         }
     }
 
@@ -1890,7 +1890,7 @@ class MainViewModel(
 
         if (repoToCheck.isBlank()) {
             if (manual) {
-                _snackbarMessage.value = "Sizda eng so'nggi versiya (v${BuildConfig.VERSION_NAME}) o'rnatilgan."
+                _snackbarMessage.value = "Sizda eng sönggi versiya (v${BuildConfig.VERSION_NAME}) örnatilgan."
             }
             return
         }
@@ -1911,12 +1911,12 @@ class MainViewModel(
                 }
             } else if (manual) {
                 _snackbarMessage.value = info.releaseNotes.ifBlank {
-                    "Sizda eng so'nggi versiya (v${BuildConfig.VERSION_NAME}) o'rnatilgan."
+                    "Sizda eng sönggi versiya (v${BuildConfig.VERSION_NAME}) örnatilgan."
                 }
             }
         }.onFailure { err ->
             if (manual) {
-                _snackbarMessage.value = err.localizedMessage ?: "Yangilanishni tekshirib bo'lmadi."
+                _snackbarMessage.value = err.localizedMessage ?: "Yangilanişni tekşirib bölmadi."
             }
         }
     }
@@ -1930,7 +1930,7 @@ class MainViewModel(
     ) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin) {
-            _snackbarMessage.value = "Faqat administrator yangilanish sozlamalarini o'zgartira oladi."
+            _snackbarMessage.value = "Faqat administrator yangilaniş sozlamalarini özgartira oladi."
             return
         }
         viewModelScope.launch {
@@ -1942,10 +1942,10 @@ class MainViewModel(
                 updateNotes = updateNotes,
                 githubRepo = githubRepo
             ).onSuccess {
-                _snackbarMessage.value = "Avto-yangilanish sozlamalari saqlandi."
+                _snackbarMessage.value = "Avto-yangilaniş sozlamalari saqlandi."
                 checkForUpdates(manual = false, overrideGithubRepo = githubRepo)
             }.onFailure { err ->
-                _snackbarMessage.value = err.localizedMessage ?: "Sozlamani saqlashda xatolik."
+                _snackbarMessage.value = err.localizedMessage ?: "Sozlamani saqlaşda xatolik."
             }
         }
     }
@@ -2028,14 +2028,14 @@ class MainViewModel(
 
     fun buildParentInviteText(student: StudentRecord, centerName: String): String {
         return buildString {
-            appendLine("TA'LIM NAZORATI — Ota-ona va o'quvchi kabineti")
+            appendLine("TALIM NAZORATI — Ota-ona va öquvçi kabineti")
             appendLine("Markaz: $centerName")
-            appendLine("O'quvchi: ${student.fullName}")
+            appendLine("Öquvçi: ${student.fullName}")
             appendLine("Guruh: ${student.groupName} (${student.subject})")
             appendLine()
-            appendLine("Kabinetga kirish ma'lumotlari:")
+            appendLine("Kabinetga kiriş malumotlari:")
             appendLine("Login: ${student.portalLogin}")
-            appendLine("Kirish kodi: ${student.portalCode}")
+            appendLine("Kiriş kodi: ${student.portalCode}")
             appendLine()
             append("Ilovaning kirish sahifasida \"Ota-ona kabineti\" tugmasini tanlab ushbu login va kirish kodi bilan natijalarni kuzatishingiz mumkin.")
         }
@@ -2044,17 +2044,17 @@ class MainViewModel(
     fun addTeacher(fullName: String, email: String, phone: String, subject: String, teacherUid: String) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin) {
-            _snackbarMessage.value = "Faqat administrator o'qituvchi qo'sha oladi."
+            _snackbarMessage.value = "Faqat administrator öqituvçi qöşa oladi."
             return
         }
         if (fullName.isBlank()) {
-            _snackbarMessage.value = "O'qituvchi ismi kiritilishi shart."
+            _snackbarMessage.value = "Öqituvçi ismi kiritilişi şart."
             return
         }
         viewModelScope.launch {
             repository.addTeacher(data.center, fullName, email, phone, subject.ifBlank { "Umumiy" }, teacherUid)
-                .onSuccess { _snackbarMessage.value = "O'qituvchi qo'shildi." }
-                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "O'qituvchi qo'shishda xatolik." }
+                .onSuccess { _snackbarMessage.value = "Öqituvçi qöşildi." }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Öqituvçi qöşişda xatolik." }
         }
     }
 
@@ -2073,11 +2073,11 @@ class MainViewModel(
     ) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin) {
-            _snackbarMessage.value = "Faqat administrator o'qituvchilarni boshqara oladi."
+            _snackbarMessage.value = "Faqat administrator öqituvçilarni boşqara oladi."
             return
         }
         if (fullName.isBlank()) {
-            _snackbarMessage.value = "O'qituvchi ism-familiyasini kiriting."
+            _snackbarMessage.value = "Öqituvçi ism-familiyasini kiriting."
             return
         }
         viewModelScope.launch {
@@ -2098,12 +2098,12 @@ class MainViewModel(
                 customCode = customCode
             ).onSuccess { saved ->
                 _snackbarMessage.value = if (existing == null) {
-                    "${saved.fullName} qo'shildi. Login: ${saved.portalLogin} • Kod: ${saved.portalCode}"
+                    "${saved.fullName} qöşildi. Login: ${saved.portalLogin} • Kod: ${saved.portalCode}"
                 } else {
-                    "${saved.fullName} ma'lumotlari saqlandi."
+                    "${saved.fullName} malumotlari saqlandi."
                 }
             }.onFailure { err ->
-                _snackbarMessage.value = err.localizedMessage ?: "O'qituvchini saqlashda xatolik."
+                _snackbarMessage.value = err.localizedMessage ?: "Öqituvçini saqlaşda xatolik."
             }
         }
     }
@@ -2129,7 +2129,7 @@ class MainViewModel(
             ).onSuccess { updated ->
                 _snackbarMessage.value = "Yangi kod yaratildi: ${updated.portalCode}"
             }.onFailure { err ->
-                _snackbarMessage.value = err.localizedMessage ?: "Kodni yangilashda xatolik."
+                _snackbarMessage.value = err.localizedMessage ?: "Kodni yangilaşda xatolik."
             }
         }
     }
@@ -2146,12 +2146,12 @@ class MainViewModel(
                 allStudents = data.students
             ).onSuccess {
                 _snackbarMessage.value = if (active) {
-                    "${teacher.fullName} faollashtirildi."
+                    "${teacher.fullName} faollaştirildi."
                 } else {
-                    "${teacher.fullName} kirishi bloklandi."
+                    "${teacher.fullName} kirişi bloklandi."
                 }
             }.onFailure { err ->
-                _snackbarMessage.value = err.localizedMessage ?: "Holatni o'zgartirishda xatolik."
+                _snackbarMessage.value = err.localizedMessage ?: "Holatni özgartirişda xatolik."
             }
         }
     }
@@ -2161,8 +2161,8 @@ class MainViewModel(
         if (!data.isAdmin) return
         viewModelScope.launch {
             repository.deleteTeacherAndRevokeInvite(data.center, teacher)
-                .onSuccess { _snackbarMessage.value = "${teacher.fullName} o'chirildi va kodi bekor qilindi." }
-                .onFailure { err -> _snackbarMessage.value = err.localizedMessage ?: "O'chirishda xatolik." }
+                .onSuccess { _snackbarMessage.value = "${teacher.fullName} öçirildi va kodi bekor qilindi." }
+                .onFailure { err -> _snackbarMessage.value = err.localizedMessage ?: "Öçirişda xatolik." }
         }
     }
 
@@ -2170,12 +2170,12 @@ class MainViewModel(
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin) return
         if (title.isBlank() || message.isBlank()) {
-            _snackbarMessage.value = "E'lon sarlavhasi va matnini kiriting."
+            _snackbarMessage.value = "Elon sarlavhasi va matnini kiriting."
             return
         }
         val formattedTitle = NotificationFormatter.decorateTitle(
             type = NotificationType.DAVOMAT,
-            rawTitle = "📢 E'lon: ${title.trim()}",
+            rawTitle = "📢 Elon: ${title.trim()}",
             rawMessage = message.trim()
         )
         viewModelScope.launch {
@@ -2188,7 +2188,7 @@ class MainViewModel(
                 message = "📣 ${message.trim()}"
             )
             emitSuccessSound()
-            _snackbarMessage.value = "Markaz bo'ylab e'lon yuborildi."
+            _snackbarMessage.value = "Markaz böylab elon yuborildi."
         }
     }
 
@@ -2214,39 +2214,39 @@ class MainViewModel(
                 message = body
             )
             emitSuccessSound()
-            _snackbarMessage.value = "${kpi.teacher.fullName} uchun oylik bildirishnomasi yuborildi!"
+            _snackbarMessage.value = "${kpi.teacher.fullName} uçun oylik bildirişnomasi yuborildi!"
         }
     }
 
     fun updateAdminCode(newCode: String) {
         val data = requireOnlineAndData() ?: return
         if (!data.isAdmin) {
-            _snackbarMessage.value = "Faqat administrator kirish kodini o'zgartira oladi."
+            _snackbarMessage.value = "Faqat administrator kiriş kodini özgartira oladi."
             return
         }
         viewModelScope.launch {
             repository.updateAdminAccessCode(data.center, newCode)
                 .onSuccess { newHash ->
                     preferencesStore.saveAdminSession(data.center.id, newHash)
-                    _snackbarMessage.value = "Admin kirish kodi yangilandi!"
+                    _snackbarMessage.value = "Admin kiriş kodi yangilandi!"
                 }
                 .onFailure { err ->
-                    _snackbarMessage.value = err.localizedMessage ?: "Admin kodini yangilashda xatolik."
+                    _snackbarMessage.value = err.localizedMessage ?: "Admin kodini yangilaşda xatolik."
                 }
         }
     }
 
     fun buildTeacherInviteText(teacher: TeacherRecord, centerName: String): String {
         return buildString {
-            appendLine("TA'LIM NAZORATI — O'qituvchi paneli kirishi")
+            appendLine("TALIM NAZORATI — Öqituvçi paneli kirişi")
             appendLine("Markaz: $centerName")
-            appendLine("O'qituvchi: ${teacher.fullName} (${teacher.subject})")
+            appendLine("Öqituvçi: ${teacher.fullName} (${teacher.subject})")
             appendLine()
-            appendLine("Tizimga kirish ma'lumotlari:")
+            appendLine("Tizimga kiriş malumotlari:")
             appendLine("Login: ${teacher.portalLogin}")
-            appendLine("Kirish kodi: ${teacher.portalCode}")
+            appendLine("Kiriş kodi: ${teacher.portalCode}")
             appendLine()
-            append("Ilovaning kirish sahifasida \"O'qituvchi\" bo'limini tanlab ushbu login va kirish kodini kiriting — guruhlaringiz darhol ochiladi.")
+            append("Ilovaning kiriş sahifasida \"Öqituvçi\" bölimini tanlab uşbu login va kiriş kodini kiriting — guruhlaringiz darhol oçiladi.")
         }
     }
 
@@ -2290,7 +2290,7 @@ class MainViewModel(
         withContext(Dispatchers.IO) {
             runCatching {
                 val data = currentData()
-                    ?: throw IllegalStateException("Hisobot uchun ma'lumotlar hali yuklanmagan.")
+                    ?: throw IllegalStateException("Hisobot uçun malumotlar hali yuklanmagan.")
                 val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
                 // Davr tanlangan bo'lsa, xom yozuvlar shu oraliq bo'yicha filtrlanadi
                 fun inRange(day: String): Boolean =
@@ -2327,9 +2327,9 @@ class MainViewModel(
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             val data = currentData()
-                ?: throw IllegalStateException("Ma'lumotlar hali yuklanmagan.")
+                ?: throw IllegalStateException("Malumotlar hali yuklanmagan.")
             val student = data.students.firstOrNull { it.id == studentId }
-                ?: throw IllegalStateException("O'quvchi topilmadi.")
+                ?: throw IllegalStateException("Öquvçi topilmadi.")
             val table = DocumentImportExportEngine.buildStudentReport(
                 student = student,
                 attendance = data.attendance,
@@ -2358,7 +2358,7 @@ class MainViewModel(
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             val data = currentData()
-                ?: throw IllegalStateException("Jurnal ma'lumotlari hali yuklanmagan.")
+                ?: throw IllegalStateException("Jurnal malumotlari hali yuklanmagan.")
             // Davr berilmagan bo'lsa: markaz ochilgan kundan bugungacha (hammasi)
             val (from, to) = if (fromDate != null && toDate != null) fromDate to toDate else journalPeriod(data)
             val table = DocumentImportExportEngine.buildJournalReportData(
@@ -2448,12 +2448,12 @@ class MainViewModel(
             centerName: String,
             payment: PaymentRecord
         ): String = buildString {
-            appendLine("TA'LIM NAZORATI — To'lov kvitansiyasi")
+            appendLine("TALIM NAZORATI — Tölov kvitansiyasi")
             appendLine("Markaz: $centerName")
-            appendLine("O'quvchi: ${payment.studentName}")
+            appendLine("Öquvçi: ${payment.studentName}")
             appendLine("Oy: ${payment.monthKey} | Sana: ${payment.paymentDate}")
-            appendLine("To'langan summa: ${payment.paidAmount.toLong()} so'm (${payment.typeEnum().labelUz})")
-            appendLine("Qolgan qarzdorlik: ${payment.debtAmount.toLong()} so'm")
+            appendLine("Tölangan summa: ${payment.paidAmount.toLong()} söm (${payment.typeEnum().labelUz})")
+            appendLine("Qolgan qarzdorlik: ${payment.debtAmount.toLong()} söm")
             if (payment.note.isNotBlank()) appendLine("Izoh: ${payment.note}")
         }
 
@@ -2461,11 +2461,11 @@ class MainViewModel(
             analytics: StudentAnalytics,
             centerName: String
         ): String = buildString {
-            appendLine("TA'LIM NAZORATI — O'quvchi natijalar kartasi")
+            appendLine("TALIM NAZORATI — Öquvçi natijalar kartasi")
             appendLine("Markaz: $centerName")
-            appendLine("O'quvchi: ${analytics.student.fullName} (${analytics.student.groupName})")
+            appendLine("Öquvçi: ${analytics.student.fullName} (${analytics.student.groupName})")
             appendLine("Umumiy reyting: ${String.format(Locale.US, "%.1f", analytics.overallRatingScore)} / 100")
-            appendLine("Test o'rtacha: ${String.format(Locale.US, "%.1f%%", analytics.averageTestPercent)} | Daraja: ${analytics.raschLevelUz}")
+            appendLine("Test örtaça: ${String.format(Locale.US, "%.1f%%", analytics.averageTestPercent)} | Daraja: ${analytics.raschLevelUz}")
             appendLine("Davomat: ${String.format(Locale.US, "%.0f%%", analytics.attendancePercent)} | Vazifa: ${String.format(Locale.US, "%.0f%%", analytics.homeworkCompletionPercent)}")
         }
 
@@ -2564,14 +2564,14 @@ class MainViewModel(
             monthKey: String,
             kpi: TeacherKpiSummary
         ): String = buildString {
-            appendLine("TA'LIM NAZORATI — Ustoz oylik hisoboti ($monthKey)")
+            appendLine("TALIM NAZORATI — Ustoz oylik hisoboti ($monthKey)")
             appendLine("Markaz: $centerName")
             appendLine("Ustoz: ${kpi.teacher.fullName} (${kpi.teacher.subject})")
-            appendLine("Guruhlar: ${kpi.groupCount} ta • O'quvchilar: ${kpi.studentCount} ta")
-            appendLine("Yig'ilgan tushum: ${kpi.collectedRevenue.toLong()} so'm")
-            appendLine("Ulush foizi: ${kpi.teacher.salaryPercent.toInt()}%")
-            appendLine("Hisoblangan oylik: ${kpi.calculatedSalary.toLong()} so'm")
-            appendLine("O'rtacha test: ${String.format(Locale.US, "%.1f%%", kpi.averageTestPercent)} • Davomat: ${String.format(Locale.US, "%.0f%%", kpi.attendancePercent)}")
+            appendLine("Guruhlar: ${kpi.groupCount} ta • Öquvçilar: ${kpi.studentCount} ta")
+            appendLine("Yiğilgan tuşum: ${kpi.collectedRevenue.toLong()} söm")
+            appendLine("Uluş foizi: ${kpi.teacher.salaryPercent.toInt()}%")
+            appendLine("Hisoblangan oylik: ${kpi.calculatedSalary.toLong()} söm")
+            appendLine("Örtaça test: ${String.format(Locale.US, "%.1f%%", kpi.averageTestPercent)} • Davomat: ${String.format(Locale.US, "%.0f%%", kpi.attendancePercent)}")
         }
 
         fun computeGroupComparisonStats(
@@ -2598,9 +2598,9 @@ class MainViewModel(
             groupName: String,
             students: List<StudentRecord>
         ): String = buildString {
-            appendLine("TA'LIM NAZORATI — Ota-ona kabineti kodlari")
+            appendLine("TALIM NAZORATI — Ota-ona kabineti kodlari")
             appendLine("Markaz: $centerName")
-            appendLine("Guruh: $groupName (${students.size} nafar o'quvchi)")
+            appendLine("Guruh: $groupName (${students.size} nafar öquvçi)")
             appendLine()
             students.sortedBy { it.fullName }.forEachIndexed { idx, st ->
                 appendLine("${idx + 1}. ${st.fullName} | Login: ${st.portalLogin} | Kod: ${st.portalCode}")
@@ -2636,19 +2636,19 @@ class MainViewModel(
             studentName: String,
             date: String
         ): String =
-            "Assalomu alaykum! $centerName: $studentName $date sanasidagi darsga kelmadi. Iltimos, sababini ma'lum qiling."
+            "Assalomu alaykum! $centerName: $studentName $date sanasidagi darsga kelmadi. Iltimos, sababini malum qiling."
 
         fun buildParentAlertMessage(
             centerName: String,
             analytics: StudentAnalytics
         ): String = buildString {
-            append("Assalomu alaykum! $centerName markazidan xabar: ${analytics.student.fullName}ning o'zlashtirishi ")
+            append("Assalomu alaykum! $centerName markazidan xabar: ${analytics.student.fullName}ning özlaştirişi ")
             append("${String.format(Locale.US, "%.1f", analytics.overallRatingScore)} ball, ")
             append("davomat ${String.format(Locale.US, "%.0f%%", analytics.attendancePercent)}. ")
             if (analytics.currentMonthDebt > 0.0) {
-                append("Joriy oylik qarzdorlik: ${analytics.currentMonthDebt.toLong()} so'm. ")
+                append("Joriy oylik qarzdorlik: ${analytics.currentMonthDebt.toLong()} söm. ")
             }
-            append("Birgalikda nazoratni kuchaytiraylik.")
+            append("Birgalikda nazoratni kuçaytiraylik.")
         }
 
         fun registerNetworkMonitor(context: Context, onChanged: (Boolean) -> Unit): () -> Unit {

@@ -30,7 +30,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
 import kotlinx.coroutines.delay
 
-/** Reklama kamida shuncha soniya majburan ko'rsatiladi; shundan keyin o'tkazib yuborish mumkin. */
+/** Reklama kamida şunça soniya majburan körsatiladi; şundan keyin ötkazib yuboriş mumkin. */
 private const val INTRO_AD_MIN_SECONDS = 3
 
 /**
