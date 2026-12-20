@@ -505,17 +505,37 @@ object AppNotificationHelper {
         )
     }
 
-    /** Yangi versiya chiqqanda bir marta ogohlantiradi; bosilganda ilova ochiladi va yangilanish ekrani chiqadi. */
+    /**
+     * Yangi versiya chiqqanda ogohlantiradi. To'liq ekran (full-screen intent) orqali
+     * ekranga darhol chiqadi; ruxsat bo'lmasa, tizim uni oddiy ustuvor (heads-up) bildirishnoma qilib ko'rsatadi.
+     */
     fun showUpdateAvailable(context: Context, versionName: String) {
-        showCustomNotification(
-            context = context,
-            notificationId = 7310,
-            channelId = CHANNEL_UPDATE,
-            title = "Yangi versiya chiqdi: v$versionName",
-            body = "Yangilanish uchun ilovani oching. Yuklash avtomatik boshlanadi.",
-            categoryLabel = "🆕 Yangilanish",
-            postSummary = false
+        if (!hasNotificationPermission(context)) return
+        ensureChannels(context)
+        val launch = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_OPEN_TAB, TAB_MESSAGES)
+        }
+        val pending = PendingIntent.getActivity(
+            context,
+            7310,
+            launch,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val notification = NotificationCompat.Builder(context, CHANNEL_UPDATE)
+            .setSmallIcon(R.drawable.ic_stat_talim)
+            .setColor(COLOR_DEFAULT)
+            .setContentTitle("Yangi versiya chiqdi: v$versionName")
+            .setContentText("Yangilanish uchun bosing. Yuklash avtomatik boshlanadi.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("Yangilanish uchun bosing. Yuklash avtomatik boshlanadi."))
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setDefaults(Notification.DEFAULT_VIBRATE)
+            .setContentIntent(pending)
+            .setFullScreenIntent(pending, true)
+            .setAutoCancel(true)
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(7310, notification) }
     }
 
     fun showCustomNotification(
