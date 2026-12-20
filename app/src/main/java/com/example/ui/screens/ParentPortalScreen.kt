@@ -1283,9 +1283,9 @@ fun ParentPortalContent(
                             val combined = "${alert.type} ${alert.title} ${alert.message}".lowercase(Locale.ROOT)
                             when {
                                 "qarz" in combined -> NotificationType.QARZDORLIK
-                                "tölov" in combined || "tolov" in combined || "oylik" in combined -> NotificationType.TOLOV_MUDDAT
+                                "tölov" in combined || "to'lov" in combined || "tolov" in combined || "oylik" in combined -> NotificationType.TOLOV_MUDDAT
                                 "vazifa" in combined || "baho" in combined || "ball" in combined -> NotificationType.VAZIFA
-                                "davomat" in combined || "kelmadi" in combined || "kechik" in combined -> NotificationType.DAVOMAT
+                                "davomat" in combined || "kelmadi" in combined || "kechik" in combined || "keçik" in combined -> NotificationType.DAVOMAT
                                 else -> NotificationType.TEST
                             }
                         }
