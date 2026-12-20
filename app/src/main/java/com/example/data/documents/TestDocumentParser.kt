@@ -55,7 +55,11 @@ object TestDocumentParser {
         }
 
         if (isZipMagic) {
-            val zipEntries = readZipEntries(rawBytes)
+            val zipEntries = try {
+                readZipEntries(rawBytes)
+            } catch (e: IllegalArgumentException) {
+                return ParsedTestImportResult(emptyList(), "ZIP arxiv", listOf(e.message ?: "ZIP arxivni o'qib bo'lmadi."))
+            }
             val hasDocx = zipEntries.keys.any { it.equals("word/document.xml", ignoreCase = true) }
             val hasXlsx = zipEntries.keys.any {
                 it.startsWith("xl/", ignoreCase = true) && it.endsWith(".xml", ignoreCase = true)
@@ -356,18 +360,42 @@ object TestDocumentParser {
 
     private fun newXmlParser(bytes: ByteArray): SimpleXmlPullReader = SimpleXmlPullReader(bytes)
 
+    // Zip bomb himoyasi: fayllar soni, bitta fayl va umumiy hajm chegaralangan
+    private const val ZIP_MAX_ENTRIES = 2000
+    private const val ZIP_MAX_ENTRY_BYTES = 10L * 1024 * 1024
+    private const val ZIP_MAX_TOTAL_BYTES = 50L * 1024 * 1024
+
     private fun readZipEntries(bytes: ByteArray): Map<String, ByteArray> {
         val entries = linkedMapOf<String, ByteArray>()
+        var total = 0L
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             var entry = zip.nextEntry
             while (entry != null) {
+                if (entries.size >= ZIP_MAX_ENTRIES) throw IllegalArgumentException("ZIP ichida fayllar juda ko'p.")
                 if (!entry.isDirectory) {
-                    entries[entry.name] = zip.readBytes()
+                    val data = readBoundedBytes(zip, ZIP_MAX_ENTRY_BYTES)
+                    total += data.size
+                    if (total > ZIP_MAX_TOTAL_BYTES) throw IllegalArgumentException("ZIP arxivning ochilgan hajmi juda katta.")
+                    entries[entry.name] = data
                 }
                 entry = zip.nextEntry
             }
         }
         return entries
+    }
+
+    private fun readBoundedBytes(input: java.io.InputStream, max: Long): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var read = 0L
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            read += n
+            if (read > max) throw IllegalArgumentException("ZIP ichidagi fayl juda katta.")
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
     }
 
     // ==================== EXCEL (.xlsx) PARSER ====================

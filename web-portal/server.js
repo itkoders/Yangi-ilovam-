@@ -4500,6 +4500,7 @@ app.post('/api/parent/login', async (req, res) => {
 // HTML test natijasi: sahifa o'quvchi KPD (x-portal-key) bilan natijani yuboradi.
 // Eslatma: javoblar sahifada tekshiriladi, shuning uchun ball mijoz tomonidan hisoblangan.
 app.post('/api/public/html-test-result', async (req, res) => {
+  if (!hitLimit('htmlres:' + req.ip, 60, LOGIN_WINDOW_MS)) return res.status(429).json({ error: TOO_MANY });
   try {
     await ensureSchema();
     const pk = String(req.get('x-portal-key') || '').trim();
