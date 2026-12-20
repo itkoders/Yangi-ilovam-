@@ -49,18 +49,8 @@ class BackgroundSyncService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            serviceScope.launch {
-                runCatching {
-                    val current = preferencesStore.notificationSettings.first()
-                    preferencesStore.saveNotificationSettings(current.copy(backgroundSyncEnabled = false))
-                }
-            }
-            stopForegroundCompat()
-            stopSelf()
-            return START_NOT_STICKY
-        }
-
+        // Tugmasiz: xizmat faqat ilova sozlamasidagi "orqa fon" kaliti o'chirilganda to'xtaydi.
+        // Tizim to'xtatib qo'ysa ham START_STICKY tufayli qayta ishga tushadi.
         if (!startForegroundCompat()) {
             stopSelf()
             return START_NOT_STICKY
@@ -86,26 +76,15 @@ class BackgroundSyncService : Service() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val stopIntent = Intent(this, BackgroundSyncService::class.java).apply {
-                action = ACTION_STOP
-            }
-            val stopPending = PendingIntent.getService(
-                this,
-                8102,
-                stopIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-
             val notification = NotificationCompat.Builder(this, AppNotificationHelper.CHANNEL_BACKGROUND_SERVICE)
                 .setSmallIcon(R.drawable.ic_stat_talim)
-                .setContentTitle("TA'LIM NAZORATI • Orqa fon sinxronizatsiyasi")
-                .setContentText("Yangi ball, test va to'lov xabarlari kuzatilmoqda")
+                .setContentTitle("TALIM NAZORATI • Orqa fon sinxronizatsiyasi")
+                .setContentText("Yangi ball, test va tölov xabarlari kuzatilmoqda")
                 .setOngoing(true)
                 .setSilent(true)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setContentIntent(openPending)
-                .addAction(0, "To'xtatish", stopPending)
                 .build()
 
             val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -215,7 +194,6 @@ class BackgroundSyncService : Service() {
 
     companion object {
         private const val TAG = "BackgroundSyncService"
-        private const val ACTION_STOP = "com.example.sync.ACTION_STOP"
         private const val SERVICE_NOTIF_ID = 900901
         private const val POLL_INTERVAL_MS = 25_000L
 
