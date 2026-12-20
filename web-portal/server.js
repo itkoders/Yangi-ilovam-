@@ -4134,7 +4134,7 @@ app.get('/api/center/dashboard', requireRole('ADMIN', 'TEACHER'), async (req, re
       tests: testsRes.rows.filter((t) => isAdmin || !t.group_id || groupSet.has(t.group_id) || t.teacher_uid === teacherUid),
       attempts: attemptsRes.rows.filter((a) => isAdmin || studentSet.has(a.student_id)),
       payments: payRes.rows.filter((p) => (isAdmin || myTeacher?.can_manage_payments) && (isAdmin || studentSet.has(p.student_id))),
-      notifications: notifRes.rows,
+      notifications: notifRes.rows.filter((n) => isAdmin || n.teacher_uid === teacherUid || studentSet.has(n.student_id)),
       globalAnnouncements: annRes.rows
     });
   } catch (err) {
@@ -4500,6 +4500,7 @@ app.post('/api/parent/login', async (req, res) => {
 // HTML test natijasi: sahifa o'quvchi KPD (x-portal-key) bilan natijani yuboradi.
 // Eslatma: javoblar sahifada tekshiriladi, shuning uchun ball mijoz tomonidan hisoblangan.
 app.post('/api/public/html-test-result', async (req, res) => {
+  if (!hitLimit('htmlres:' + req.ip, 60, LOGIN_WINDOW_MS)) return res.status(429).json({ error: TOO_MANY });
   try {
     await ensureSchema();
     const pk = String(req.get('x-portal-key') || '').trim();
