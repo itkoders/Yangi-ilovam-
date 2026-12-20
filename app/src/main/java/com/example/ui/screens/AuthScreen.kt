@@ -108,11 +108,11 @@ private enum class AuthEntryMode(
 ) {
     ADMIN_CENTER(
         titleUz = "Admin",
-        subtitleUz = "Boshqaruv",
+        subtitleUz = "Boşqaruv",
         imageRes = R.drawable.img_auth_hero
     ),
     TEACHER_CODE(
-        titleUz = "O‘qituvchi",
+        titleUz = "Öqituvçi",
         subtitleUz = "Login va kod",
         imageRes = R.drawable.img_auth_teacher
     ),
@@ -123,7 +123,7 @@ private enum class AuthEntryMode(
     ),
     SUPER_ADMIN(
         titleUz = "Super Admin",
-        subtitleUz = "Boshqaruv",
+        subtitleUz = "Boşqaruv",
         imageRes = R.drawable.img_auth_hero
     )
 }
@@ -190,7 +190,7 @@ fun AuthScreen(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ill_owl_scene),
-                    contentDescription = "Ta'lim Nazorati markaziy tasviri",
+                    contentDescription = "Talim Nazorati markaziy tasviri",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -235,7 +235,7 @@ fun AuthScreen(
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "TA'LIM NAZORATI",
+                            text = "TALIM NAZORATI",
                             style = MaterialTheme.typography.headlineMedium,
                             color = Color.White,
                             fontWeight = FontWeight.Bold
@@ -368,7 +368,7 @@ fun AuthScreen(
                                         )
                                         Spacer(Modifier.height(2.dp))
                                         Text(
-                                            text = "Faqat maxsus Admin kodingiz bilan kiring. Kodni keyin kabinetdan o‘zgartira olasiz.",
+                                            text = "Faqat maxsus Admin kodingiz bilan kiring. Kodni keyin kabinetdan özgartira olasiz.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -448,7 +448,7 @@ fun AuthScreen(
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             text = if (isNewCenterMode) {
-                                                "Markazingiz nomini va o‘zingiz xohlagan maxfiy Admin kodini kiriting. Keyin ustoz va ota-onalarga login-kod berasiz."
+                                                "Markazingiz nomini va özingiz xohlagan maxfiy Admin kodini kiriting. Keyin ustoz va ota-onalarga login-kod berasiz."
                                             } else {
                                                 "Özingiz belgilagan Admin kiriş kodini kiriting — markazingiz bulutdan darhol yuklanadi."
                                             },
@@ -464,7 +464,7 @@ fun AuthScreen(
                                         value = newCenterName,
                                         onValueChange = { newCenterName = it },
                                         label = { Text("Öquv markazi nomi") },
-                                        placeholder = { Text("Masalan: Ziyo Ta'lim Markazi") },
+                                        placeholder = { Text("Masalan: Ziyo Talim Markazi") },
                                         leadingIcon = { Icon(Icons.Default.School, contentDescription = null) },
                                         singleLine = true,
                                         shape = RoundedCornerShape(14.dp),
@@ -544,7 +544,7 @@ fun AuthScreen(
                                                 val rawMsg = err.localizedMessage.orEmpty()
                                                 if (!isNewCenterMode && rawMsg.contains("Bunday Admin kodi topilmadi", ignoreCase = true)) {
                                                     isNewCenterMode = true
-                                                    errorMessage = "Bu kodli markaz topilmadi. Agar birinchi marta ochayotgan bo‘lsangiz, markaz nomini yozib 'Markaz va kod yaratish' tugmasini bosing."
+                                                    errorMessage = "Bu kodli markaz topilmadi. Agar birinçi marta oçayotgan bölsangiz, markaz nomini yozib 'Markaz va kod yaratiş' tugmasini bosing."
                                                 } else {
                                                     errorMessage = rawMsg.ifBlank { "Admin kiriş kodi notöğri." }
                                                 }
@@ -607,7 +607,7 @@ fun AuthScreen(
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         Text(
-                                            text = "Administrator yaratgan login (masalan: ustoz.karim.482) va kirish kodini (masalan: UK-7394) kiriting — guruh va o‘quvchilaringiz darhol ochiladi.",
+                                            text = "Administrator yaratgan login (masalan: ustoz.karim.482) va kiriş kodini (masalan: UK-7394) kiriting — guruh va öquvçilaringiz darhol oçiladi.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
@@ -752,7 +752,7 @@ fun AuthScreen(
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         Text(
-                                            text = "Ustozingiz bergan login (masalan: azizbek.rahimov.482) va kirish kodini (masalan: AR-7394) yozing — barcha natijalar uydan turib ko‘rinadi.",
+                                            text = "Ustozingiz bergan login (masalan: azizbek.rahimov.482) va kiriş kodini (masalan: AR-7394) yozing — barça natijalar uydan turib körinadi.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )

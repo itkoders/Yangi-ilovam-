@@ -12,28 +12,28 @@ import androidx.compose.ui.graphics.asImageBitmap
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-/** Sovg'a va stikerlar. code serverga yuboriladi, emoji va label ekranda ko'rsatiladi. */
+/** Sovğa va stikerlar. code serverga yuboriladi, emoji va label ekranda körsatiladi. */
 data class ChatSticker(val code: String, val emoji: String, val label: String, val isGift: Boolean)
 
 val CHAT_STICKERS: List<ChatSticker> = listOf(
-    ChatSticker("gift_red", "🎁", "Sovg'a", true),
+    ChatSticker("gift_red", "🎁", "Sovğa", true),
     ChatSticker("gift_gold", "🎀", "Oltin lenta", true),
     ChatSticker("tree", "🎄", "Bayram daraxti", false),
     ChatSticker("santa", "🎅", "Qorbobo", false),
     ChatSticker("snow", "❄️", "Qor", false),
     ChatSticker("star", "⭐", "Yulduz", false),
-    ChatSticker("bell", "🔔", "Qo'ng'iroq", false),
+    ChatSticker("bell", "🔔", "Qönğiroq", false),
     ChatSticker("cookie", "🍪", "Pechenye", false),
     ChatSticker("candle", "🕯️", "Sham", false),
-    ChatSticker("deer", "🦌", "Bug'u", false),
-    ChatSticker("owl", "🦉", "Boyqush", false),
+    ChatSticker("deer", "🦌", "Buğu", false),
+    ChatSticker("owl", "🦉", "Boyquş", false),
     ChatSticker("trophy", "🏆", "Kubok", false)
 )
 
 fun stickerFor(code: String): ChatSticker =
     CHAT_STICKERS.firstOrNull { it.code == code } ?: CHAT_STICKERS.first()
 
-/** Rasmni 192x192 kvadrat JPEG qilib base64 ga aylantiradi. Xato bo'lsa null. */
+/** Rasmni 192x192 kvadrat JPEG qilib base64 ga aylantiradi. Xato bölsa null. */
 fun encodeAvatar(context: Context, uri: Uri): String? {
     return try {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
@@ -73,7 +73,7 @@ class VoiceRecorder private constructor(
     private val file: File,
     private val startedAt: Long
 ) {
-    /** Yozuvni to'xtatadi va yuborishga tayyor qiladi. Juda qisqa bo'lsa null. */
+    /** Yozuvni töxtatadi va yuborişga tayyor qiladi. Juda qisqa bölsa null. */
     fun finish(): VoiceClip? {
         return try {
             recorder.stop()
@@ -152,7 +152,7 @@ class VoicePlayer {
 /** Chatda yuboriladigan rasm hajmi chegarasi (base64 belgilarda). Serverdagi qiymat bilan bir xil. */
 const val CHAT_MAX_IMAGE_B64 = 900_000
 
-/** Galereyadan tanlangan rasmni kichraytirib, JPEG base64 ko'rinishida qaytaradi. */
+/** Galereyadan tanlangan rasmni kiçraytirib, JPEG base64 körinişida qaytaradi. */
 fun encodeChatImage(context: Context, uri: Uri): String? {
     return try {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null

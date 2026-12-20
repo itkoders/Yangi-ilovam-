@@ -51,7 +51,7 @@ object AppUpdateInstaller {
     private val _progress = MutableStateFlow<UpdateProgress>(UpdateProgress.Idle)
     val progress: StateFlow<UpdateProgress> = _progress.asStateFlow()
 
-    /** Foydalanuvchi "Yangilash" tugmasini bosganda. Ruxsat kutilayotgan bo'lsa, davom ettiradi. */
+    /** Foydalanuvchi "Yangilaş" tugmasini bosganda. Ruxsat kutilayotgan bo'lsa, davom ettiradi. */
     fun onUserTap(context: Context, url: String, sha256: String = "") {
         val appContext = context.applicationContext
         if (_progress.value == UpdateProgress.NeedsPermission) {
@@ -89,7 +89,7 @@ object AppUpdateInstaller {
     /** Xizmat yuklashni tugatgach (muvaffaqiyat yoki xato). */
     internal fun reportFinished(error: String?) {
         _progress.value = if (error == null) UpdateProgress.Installing
-        else UpdateProgress.Failed("Yuklab bo'lmadi: $error. Qayta urinib ko'ring.")
+        else UpdateProgress.Failed("Yuklab bölmadi: $error. Qayta urinib köring.")
     }
 
     /** Baytlarni o'qish uchun qulay matn: 12.3 MB */
@@ -112,7 +112,7 @@ object AppUpdateInstaller {
         }
         _progress.value = UpdateProgress.Installing
         installApk(context, apk).onFailure {
-            _progress.value = UpdateProgress.Failed("O'rnatishni boshlab bo'lmadi. Qayta bosing.")
+            _progress.value = UpdateProgress.Failed("Örnatişni boşlab bölmadi. Qayta bosing.")
         }
     }
 
@@ -132,7 +132,7 @@ object AppUpdateInstaller {
         onBytes: (done: Long, total: Long) -> Unit = { _, _ -> }
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
-            require(AppUpdateChecker.isSafeHttpsUrl(url)) { "Yangilanish havolasi xavfsiz emas." }
+            require(AppUpdateChecker.isSafeHttpsUrl(url)) { "Yangilaniş havolasi xavfsiz emas." }
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
             val target = File(dir, "talim-nazorati-update.apk")
             val partial = File(dir, "talim-nazorati-update.part")
@@ -160,7 +160,7 @@ object AppUpdateInstaller {
                     throw IOException("Yuklash qayta boshlanadi. Yana bosing.")
                 }
                 if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                val body = response.body ?: throw IOException("Bo'sh javob keldi.")
+                val body = response.body ?: throw IOException("Böş javob keldi.")
                 val resumed = response.code == 206 && offset > 0
                 val base = if (resumed) offset else 0L
                 if (!resumed) partial.delete()
@@ -197,7 +197,7 @@ object AppUpdateInstaller {
                 }
             }
             if (target.exists()) target.delete()
-            check(partial.renameTo(target)) { "Faylni saqlab bo'lmadi." }
+            check(partial.renameTo(target)) { "Faylni saqlab bölmadi." }
             target
         }
     }

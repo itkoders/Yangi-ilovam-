@@ -142,12 +142,12 @@ fun RaschAnalysisScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         StatusPill(
-                            text = if (analysis.isReliable) "Statistik işonçli" else "Ma'lumot yetarli emas",
+                            text = if (analysis.isReliable) "Statistik işonçli" else "Malumot yetarli emas",
                             containerColor = if (analysis.isReliable) SuccessContainer else WarningContainer,
                             contentColor = if (analysis.isReliable) SuccessGreen else WarningAmber
                         )
                         StatusPill(
-                            text = if (analysis.isCalibratedOnCommonScale) "Umumiy şkala (Ançor)" else "Kalibrlanmagan",
+                            text = if (analysis.isCalibratedOnCommonScale) "Umumiy şkala (Anchor)" else "Kalibrlanmagan",
                             containerColor = if (analysis.isCalibratedOnCommonScale) PrimaryContainerBlue else ErrorContainer,
                             contentColor = if (analysis.isCalibratedOnCommonScale) PrimaryBlue else ErrorRed
                         )
@@ -253,7 +253,7 @@ fun RaschAnalysisScreen(
                             Text(
                                 text = String.format(
                                     Locale.US,
-                                    "To'g'ri yechganlar: %.0f%%  •  SE: %.2f%s",
+                                    "Töğri yeçganlar: %.0f%%  •  SE: %.2f%s",
                                     itemMetric.correctRatio * 100.0,
                                     itemMetric.standardError,
                                     if (itemMetric.isAnchored) "  •  Anchor: ${itemMetric.anchorId}" else ""
@@ -395,7 +395,7 @@ private fun medalBrush(place: Int): Brush = when (place) {
     else -> BronzeBrush
 }
 
-/** O'quvchi rasmi; rasm bo'lmasa ism bosh harflari ko'rsatiladi. */
+/** Öquvçi rasmi; rasm bölmasa ism boş harflari körsatiladi. */
 @Composable
 private fun StudentAvatarImage(student: StudentRecord, size: Dp, fallback: @Composable () -> Unit) {
     val bmp = remember(student.avatar) { base64ToImage(student.avatar) }
@@ -440,7 +440,7 @@ private fun RankingHero(weightsText: String, studentCount: Int, topScore: Double
             )
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                HeroStat("O'quvchilar", "$studentCount")
+                HeroStat("Öquvçilar", "$studentCount")
                 HeroStat("Eng yuqori", String.format(Locale.US, "%.1f", topScore))
             }
         }

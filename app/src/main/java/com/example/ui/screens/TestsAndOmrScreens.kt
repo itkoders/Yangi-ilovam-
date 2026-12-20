@@ -232,7 +232,7 @@ fun TestsScreen(
                         if (lastAttempt.percentage >= 80.0) {
                             Image(
                                 painter = painterResource(id = R.drawable.ill_trophy_scene),
-                                contentDescription = "A'lo natija",
+                                contentDescription = "Alo natija",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -246,11 +246,11 @@ fun TestsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("Oxirgi topşirilgan test natijasi", style = MaterialTheme.typography.titleMedium, color = adaptiveSuccessColor())
-                            TextButton(onClick = onClearLastAttempt) { Text("Yopish") }
+                            TextButton(onClick = onClearLastAttempt) { Text("Yopiş") }
                         }
                         Text("${lastAttempt.testTitle} (${lastAttempt.modeEnum().labelUz})", style = MaterialTheme.typography.labelLarge)
                         Text(
-                            text = "To'g'ri: ${lastAttempt.correctCount} | Xato: ${lastAttempt.wrongCount} | Foiz: ${String.format(Locale.US, "%.1f%%", lastAttempt.percentage)}",
+                            text = "Töğri: ${lastAttempt.correctCount} | Xato: ${lastAttempt.wrongCount} | Foiz: ${String.format(Locale.US, "%.1f%%", lastAttempt.percentage)}",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
@@ -326,13 +326,13 @@ fun TestsScreen(
                 item {
                     EmptyStateCard(
                         title = "Testlar hali yaratilmagan",
-                        subtitle = "Qo'lda yarating yoki PDF (.pdf), Excel (.xlsx/.xls/.csv), Word (.docx/.doc) faylidan yuklang."
+                        subtitle = "Qölda yarating yoki PDF (.pdf), Excel (.xlsx/.xls/.csv), Word (.docx/.doc) faylidan yuklang."
                     )
                 }
             } else {
                 items(filteredTests, key = { it.id }) { test ->
                     val attemptsCount = data.attempts.count { it.testId == test.id }
-                    val groupLabel = data.groups.firstOrNull { it.id == test.groupId }?.name ?: "Barcha guruhlar"
+                    val groupLabel = data.groups.firstOrNull { it.id == test.groupId }?.name ?: "Barça guruhlar"
                     CleanCard(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -344,14 +344,14 @@ fun TestsScreen(
                                 val closedCnt = test.closedQuestions().size
                                 val openCnt = test.openQuestions().size
                                 Text(
-                                    text = "${test.subject} • $groupLabel • $closedCnt yopiq / $openCnt ochiq • ${test.durationMinutes} daq",
+                                    text = "${test.subject} • $groupLabel • $closedCnt yopiq / $openCnt oçiq • ${test.durationMinutes} daq",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 StatusPill(
-                                    text = "$attemptsCount topshiriq",
+                                    text = "$attemptsCount topşiriq",
                                     containerColor = PrimaryContainerBlue,
                                     contentColor = PrimaryBlue
                                 )
@@ -377,21 +377,21 @@ fun TestsScreen(
                         ) {
                             if (test.isTimeLimited()) {
                                 val (bg, fg, label) = when (windowStatus) {
-                                    TestWindowStatus.OPEN -> Triple(SuccessContainer, SuccessGreen, "Vaqtli • ${test.formatWindowRangeUz()} • Ochiq")
+                                    TestWindowStatus.OPEN -> Triple(SuccessContainer, SuccessGreen, "Vaqtli • ${test.formatWindowRangeUz()} • Oçiq")
                                     TestWindowStatus.UPCOMING -> Triple(WarningContainer, WarningAmber, "Vaqtli • ${test.formatWindowRangeUz()} • Kutilmoqda")
                                     TestWindowStatus.EXPIRED -> Triple(ErrorContainer, ErrorRed, "Vaqtli • ${test.formatWindowRangeUz()} • Tugagan")
                                 }
                                 StatusPill(text = label, containerColor = bg, contentColor = fg)
                             } else {
                                 StatusPill(
-                                    text = "Doimiy ochiq • ${test.durationMinutes} daq",
+                                    text = "Doimiy oçiq • ${test.durationMinutes} daq",
                                     containerColor = PrimaryContainerBlue,
                                     contentColor = PrimaryBlue
                                 )
                             }
                             if (test.anchorCalibrated) {
                                 StatusPill(
-                                    text = "Anchor kalibrlangan (umumiy Rasch shkalasi)",
+                                    text = "Anchor kalibrlangan (umumiy Rasch şkalasi)",
                                     containerColor = SuccessContainer,
                                     contentColor = SuccessGreen
                                 )
@@ -409,7 +409,7 @@ fun TestsScreen(
                                 tone = ToolbarButtonTone.PRIMARY,
                                 onClick = {
                                     if (test.isTimeLimited() && !test.isAvailableAt(nowEpochSec)) {
-                                        onShowMessage("Eslatma: ${test.formatScheduleSummaryUz(nowEpochSec)} — o'quvchi kabineti faqat belgilangan oynada ochiladi.")
+                                        onShowMessage("Eslatma: ${test.formatScheduleSummaryUz(nowEpochSec)} — öquvçi kabineti faqat belgilangan oynada oçiladi.")
                                     }
                                     selectStudentTest = test
                                 },
@@ -429,7 +429,7 @@ fun TestsScreen(
                                         res.onSuccess { pdf ->
                                             val shared = shareFileWithProvider(context, pdf, "application/pdf")
                                             if (!shared) {
-                                                onShowMessage("OMR varaqasi yaratildi (${pdf.name}), ulashish ilovasi topilmadi.")
+                                                onShowMessage("OMR varaqasi yaratildi (${pdf.name}), ulaşiş ilovasi topilmadi.")
                                             }
                                         }.onFailure { err ->
                                             onShowMessage(err.localizedMessage ?: "PDF yaratişda xatolik.")
@@ -481,7 +481,7 @@ fun TestsScreen(
                                     onClick = { groupTargetTest = test }
                                 )
                                 ModernToolbarButton(
-                                    text = "O'quvchilar",
+                                    text = "Öquvçilar",
                                     icon = Icons.Default.Group,
                                     tone = ToolbarButtonTone.OUTLINED,
                                     onClick = { studentTargetTest = test }
@@ -553,7 +553,7 @@ fun TestsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { groupTargetTest = null }) { Text("Yopish") }
+                TextButton(onClick = { groupTargetTest = null }) { Text("Yopiş") }
             }
         )
     }
@@ -566,7 +566,7 @@ fun TestsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        "\"${targetTest.title}\" testi faqat tanlangan o'quvchilar kabinetida ko'rinadi. Hech kim tanlanmasa, sinf (guruh) qoidasi amal qiladi.",
+                        "\"${targetTest.title}\" testi faqat tanlangan öquvçilar kabinetida körinadi. Heç kim tanlanmasa, sinf (guruh) qoidasi amal qiladi.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     data.students.forEach { st ->
@@ -585,7 +585,7 @@ fun TestsScreen(
                     val chosen = picked.toList()
                     studentTargetTest = null
                     onAssignTestStudents(targetTest, chosen)
-                }) { Text("Saqlash") }
+                }) { Text("Saqlaş") }
             },
             dismissButton = {
                 TextButton(onClick = { studentTargetTest = null }) { Text("Bekor qiliş") }
@@ -619,7 +619,7 @@ fun TestsScreen(
                     },
                     modifier = Modifier.testTag("confirm_delete_test_button")
                 ) {
-                    Text("O'chirish", color = ErrorRed)
+                    Text("Öçiriş", color = ErrorRed)
                 }
             },
             dismissButton = {
@@ -662,7 +662,7 @@ fun TestsScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "${stat.questionIndex}-savol (To'g'ri: ${stat.correctOption})",
+                                            text = "${stat.questionIndex}-savol (Töğri: ${stat.correctOption})",
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold
                                         )
@@ -688,12 +688,12 @@ fun TestsScreen(
                         Text("Topşiriqlar hali yöq.")
                     } else {
                         Text(
-                            text = "Topshirgan o'quvchilar (${testAttempts.size})",
+                            text = "Topşirgan öquvçilar (${testAttempts.size})",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
                         testAttempts.forEach { att ->
-                            val stName = data.students.firstOrNull { it.id == att.studentId }?.fullName ?: "O'quvchi"
+                            val stName = data.students.firstOrNull { it.id == att.studentId }?.fullName ?: "Öquvçi"
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -729,7 +729,7 @@ fun TestsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { attemptsDialogTest = null }) { Text("Yopish") }
+                TextButton(onClick = { attemptsDialogTest = null }) { Text("Yopiş") }
             }
         )
     }
@@ -748,7 +748,7 @@ fun TestsScreen(
                 onDismissRequest = { selectStudentTest = null },
                 title = { Text("Öquvçi kerak") },
                 text = { Text("Test topşiriş uçun avval Öquvçilar bölimidan öquvçi qöşing.") },
-                confirmButton = { TextButton(onClick = { selectStudentTest = null }) { Text("Yopish") } }
+                confirmButton = { TextButton(onClick = { selectStudentTest = null }) { Text("Yopiş") } }
             )
         } else {
             StudentPickerForTestDialog(
@@ -802,7 +802,7 @@ private fun StudentPickerForTestDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onStart(selected) }) { Text("Boshlash") }
+            TextButton(onClick = { onStart(selected) }) { Text("Boşlaş") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Bekor qiliş") } }
     )
@@ -1050,14 +1050,14 @@ private fun CreateTestDialog(
                     }
                 } else {
                     Text(
-                        text = "Doimiy rejim: o'quvchi testni istalgan vaqt ochib, har biriga ${durationStr.toIntOrNull()?.coerceIn(1, 360) ?: 30} daq vaqt ajratiladi.",
+                        text = "Doimiy rejim: öquvçi testni istalgan vaqt oçib, har biriga ${durationStr.toIntOrNull()?.coerceIn(1, 360) ?: 30} daq vaqt ajratiladi.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
                 if (data.groups.isNotEmpty()) {
-                    val selectedGrpLabel = data.groups.firstOrNull { it.id == selectedGroupId }?.name ?: "Barcha guruhlar (Markaz bo'ylab)"
+                    val selectedGrpLabel = data.groups.firstOrNull { it.id == selectedGroupId }?.name ?: "Barça guruhlar (Markaz böylab)"
                     ExposedDropdownMenuBox(expanded = groupMenuOpen, onExpandedChange = { groupMenuOpen = !groupMenuOpen }) {
                         OutlinedTextField(
                             value = selectedGrpLabel,
@@ -1139,7 +1139,7 @@ private fun CreateTestDialog(
                     )
 
                     ModernSecondaryButton(
-                        text = pickedPdf?.let { "Savollar PDF: ${it.fileName} (almashtirish)" } ?: "Savollar PDF biriktirish",
+                        text = pickedPdf?.let { "Savollar PDF: ${it.fileName} (almaştiriş)" } ?: "Savollar PDF biriktiriş",
                         icon = Icons.Default.Description,
                         tonal = pickedPdf == null,
                         onClick = { createPdfPicker.launch("application/pdf") },
@@ -1168,7 +1168,7 @@ private fun CreateTestDialog(
 
                     if (questions.isNotEmpty()) {
                         Text(
-                            "Qo'shilgan savollar (${questions.size} ta — yopiq: ${questions.count { it.typeEnum() == QuestionType.YOPIQ }}, ochiq: ${questions.count { it.typeEnum() == QuestionType.OCHIQ }}):",
+                            "Qöşilgan savollar (${questions.size} ta — yopiq: ${questions.count { it.typeEnum() == QuestionType.YOPIQ }}, oçiq: ${questions.count { it.typeEnum() == QuestionType.OCHIQ }}):",
                             style = MaterialTheme.typography.labelLarge,
                             color = PrimaryBlue
                         )
@@ -1189,7 +1189,7 @@ private fun CreateTestDialog(
                                             .mapIndexed { i, item -> item.copy(index = (i + 1).toLong()) }
                                     }
                                 ) {
-                                    Icon(Icons.Default.Delete, contentDescription = "O'chirish", modifier = Modifier.size(16.dp), tint = ErrorRed)
+                                    Icon(Icons.Default.Delete, contentDescription = "Öçiriş", modifier = Modifier.size(16.dp), tint = ErrorRed)
                                 }
                             }
                         }
@@ -1197,7 +1197,7 @@ private fun CreateTestDialog(
 
                     HorizontalDivider()
                     Text(
-                        "Savol qo'shish (Jami: ${questions.size} ta)",
+                        "Savol qöşiş (Jami: ${questions.size} ta)",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -1276,7 +1276,7 @@ private fun CreateTestDialog(
                     OutlinedTextField(
                         value = anchorId,
                         onValueChange = { anchorId = it },
-                        label = { Text("Anchor ID (ixtiyoriy, Rasch kalibrlash)") },
+                        label = { Text("Anchor ID (ixtiyoriy, Rasch kalibrlaş)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1323,7 +1323,7 @@ private fun CreateTestDialog(
                 } else {
                     // EvalBee Fast Key Builder
                     Text(
-                        text = "Matnsiz tezkor OMR kaliti: Yopiq (${fastClosedCount} ta) + Ochiq (${fastOpenCount} ta)",
+                        text = "Matnsiz tezkor OMR kaliti: Yopiq (${fastClosedCount} ta) + Oçiq (${fastOpenCount} ta)",
                         style = MaterialTheme.typography.labelLarge,
                         color = PrimaryBlue
                     )
@@ -1369,14 +1369,14 @@ private fun CreateTestDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Ochiq savollar: $fastOpenCount ta", style = MaterialTheme.typography.labelLarge)
+                        Text("Oçiq savollar: $fastOpenCount ta", style = MaterialTheme.typography.labelLarge)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { if (fastOpenCount > 0) fastOpenCount-- }) {
-                                Icon(Icons.Default.Remove, contentDescription = "Kamaytirish")
+                                Icon(Icons.Default.Remove, contentDescription = "Kamaytiriş")
                             }
                             Text("$fastOpenCount", fontWeight = FontWeight.Bold)
                             IconButton(onClick = { if (fastOpenCount < 15) fastOpenCount++ }) {
-                                Icon(Icons.Default.Add, contentDescription = "Qo'shish")
+                                Icon(Icons.Default.Add, contentDescription = "Qöşiş")
                             }
                         }
                     }
@@ -1394,7 +1394,7 @@ private fun CreateTestDialog(
                         OutlinedTextField(
                             value = fastOpenKeys[openIdx].orEmpty(),
                             onValueChange = { fastOpenKeys[openIdx] = it },
-                            label = { Text("$qNum-savol (Ochiq) javobi") },
+                            label = { Text("$qNum-savol (Oçiq) javobi") },
                             placeholder = { Text("Masalan: 42 yoki TÖĞRI") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -1441,8 +1441,8 @@ private fun CreateTestDialog(
                             val ex = existingOpen.getOrNull(oIdx - 1)
                             TestQuestion(
                                 index = qNum.toLong(),
-                                text = ex?.text?.takeIf { it.isNotBlank() } ?: "$qNum-savol (Ochiq yozma)",
-                                correctOption = fastOpenKeys[oIdx]?.trim().orEmpty().ifBlank { "TO'G'RI" },
+                                text = ex?.text?.takeIf { it.isNotBlank() } ?: "$qNum-savol (Oçiq yozma)",
+                                correctOption = fastOpenKeys[oIdx]?.trim().orEmpty().ifBlank { "TÖĞRI" },
                                 type = QuestionType.OCHIQ.name
                             )
                         }
@@ -1453,7 +1453,7 @@ private fun CreateTestDialog(
                             TestQuestion(
                                 index = nextIdx,
                                 text = qText.trim(),
-                                correctOption = openExpectedAnswer.trim().ifBlank { "TO'G'RI" },
+                                correctOption = openExpectedAnswer.trim().ifBlank { "TÖĞRI" },
                                 anchorId = anchorId.trim(),
                                 type = QuestionType.OCHIQ.name
                             )
@@ -1581,7 +1581,7 @@ fun OnlineTestRunnerScreen(
         AlertDialog(
             onDismissRequest = { pdfNotice = null },
             text = { Text(notice) },
-            confirmButton = { TextButton(onClick = { pdfNotice = null }) { Text("Tushunarli") } }
+            confirmButton = { TextButton(onClick = { pdfNotice = null }) { Text("Tuşunarli") } }
         )
     }
 
@@ -1616,7 +1616,7 @@ fun OnlineTestRunnerScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(test.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("O'quvchi: ${student.fullName} • Avto-saqlash faol", style = MaterialTheme.typography.bodySmall)
+                    Text("Öquvçi: ${student.fullName} • Avto-saqlaş faol", style = MaterialTheme.typography.bodySmall)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Timer, contentDescription = null, tint = PrimaryBlue)

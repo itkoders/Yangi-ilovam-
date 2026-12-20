@@ -141,7 +141,7 @@ object AppUpdateChecker {
                 )
             }
         } catch (e: Exception) {
-            Result.failure(IllegalStateException(e.localizedMessage ?: "Yangilanishni tekshirishda xatolik."))
+            Result.failure(IllegalStateException(e.localizedMessage ?: "Yangilanişni tekşirişda xatolik."))
         }
     }
 
@@ -153,7 +153,7 @@ object AppUpdateChecker {
         val slug = normalizeGithubRepo(repoInput)
         if (slug.isBlank()) {
             return@withContext Result.failure(
-                IllegalArgumentException("GitHub ombori formati noto'g'ri (masalan: username/talim-nazorati).")
+                IllegalArgumentException("GitHub ombori formati notöğri (masalan: username/talim-nazorati).")
             )
         }
         try {
@@ -238,7 +238,7 @@ object AppUpdateChecker {
                 )
             }
         } catch (e: Exception) {
-            Result.failure(IllegalStateException(e.localizedMessage ?: "Yangilanishni tekshirishda xatolik."))
+            Result.failure(IllegalStateException(e.localizedMessage ?: "Yangilanişni tekşirişda xatolik."))
         }
     }
 

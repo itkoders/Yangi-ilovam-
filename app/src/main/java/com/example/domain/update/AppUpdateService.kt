@@ -88,7 +88,7 @@ class AppUpdateService : Service() {
                 }
                 notifyQuietly(readyNotification(apk))
             }.onFailure { e ->
-                val msg = e.localizedMessage ?: "internetni tekshiring"
+                val msg = e.localizedMessage ?: "internetni tekşiring"
                 AppUpdateInstaller.reportFinished(msg)
                 notifyQuietly(failedNotification(msg))
             }

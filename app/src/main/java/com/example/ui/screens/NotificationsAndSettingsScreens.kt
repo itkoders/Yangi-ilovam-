@@ -115,7 +115,7 @@ fun NotificationsScreen(
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     var selectedFilterIndex by remember { mutableIntStateOf(0) }
-    val filterLabels = listOf("Barchasi", "💳 Tölovlar", "📚 Ball & Vazifa", "📅 Davomat", "📝 Testlar")
+    val filterLabels = listOf("Barçasi", "💳 Tölovlar", "📚 Ball & Vazifa", "📅 Davomat", "📝 Testlar")
 
     val filteredNotifications = remember(data.notifications, selectedFilterIndex) {
         when (selectedFilterIndex) {
@@ -200,7 +200,7 @@ fun NotificationsScreen(
                     }
                     Spacer(Modifier.width(8.dp))
                     StatusPill(
-                        text = if (unreadCount > 0) "$unreadCount yangi" else "Hammasi o'qilgan",
+                        text = if (unreadCount > 0) "$unreadCount yangi" else "Hammasi öqilgan",
                         containerColor = if (unreadCount > 0) WarningContainer else SuccessContainer,
                         contentColor = if (unreadCount > 0) WarningAmber else SuccessGreen
                     )
@@ -211,7 +211,7 @@ fun NotificationsScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     StatusPill("📝 Test: $testCount", PrimaryContainerBlue, PrimaryBlue)
-                    StatusPill("💳 To'lov/Oylik: $payCount", WarningContainer, WarningAmber)
+                    StatusPill("💳 Tölov/Oylik: $payCount", WarningContainer, WarningAmber)
                     StatusPill("📚 Ball/Vazifa: $gradeCount", SuccessContainer, SuccessGreen)
                     StatusPill("📅 Davomat: $attCount", ErrorContainer, ErrorRed)
                 }
@@ -342,14 +342,14 @@ fun NotificationsScreen(
                     ) {
                         if (!notif.read) {
                             ModernToolbarButton(
-                                text = "O'qildi",
+                                text = "Öqildi",
                                 icon = Icons.Default.MarkEmailRead,
                                 tone = ToolbarButtonTone.TONAL,
                                 onClick = { onMarkRead(notif) }
                             )
                         }
                         ModernToolbarButton(
-                            text = "Ulashish",
+                            text = "Ulaşiş",
                             icon = Icons.Default.Share,
                             tone = ToolbarButtonTone.OUTLINED,
                             onClick = {
@@ -433,7 +433,7 @@ fun SettingsScreen(
                     text = if (pinEnabled) {
                         "Yoqilgan: ilova oçilganda va fondan qaytganda 4 xonali PIN söraladi."
                     } else {
-                        "O'chiq. 4 xonali PIN o'rnatsangiz, ilova har ochilganda qulflanadi."
+                        "Öçiq. 4 xonali PIN örnatsangiz, ilova har oçilganda qulflanadi."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -491,7 +491,7 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = data.profile.displayName.ifBlank { if (isAdmin) "Administrator" else "O'qituvchi" },
+                            text = data.profile.displayName.ifBlank { if (isAdmin) "Administrator" else "Öqituvçi" },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -502,7 +502,7 @@ fun SettingsScreen(
                         )
                     }
                     StatusPill(
-                        text = if (isAdmin) "Administrator" else "O'qituvchi",
+                        text = if (isAdmin) "Administrator" else "Öqituvçi",
                         containerColor = if (isAdmin) PrimaryContainerBlue else SuccessContainer,
                         contentColor = if (isAdmin) PrimaryBlue else SuccessGreen
                     )
@@ -519,7 +519,7 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "Siz markaz administratorisiz. O'qituvchilar, guruhlar, baholash foizlari, moliya va avto-yangilanish sozlamalari Admin panelida joylashgan.",
+                        text = "Siz markaz administratorisiz. Öqituvçilar, guruhlar, baholaş foizlari, moliya va avto-yangilaniş sozlamalari Admin panelida joylaşgan.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -542,23 +542,23 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         StatusPill(
-                            text = if (myTeacher?.canManageStudents != false) "O'quvchilar: Ruxsat" else "O'quvchilar: Cheklangan",
+                            text = if (myTeacher?.canManageStudents != false) "Öquvçilar: Ruxsat" else "Öquvçilar: Çeklangan",
                             containerColor = if (myTeacher?.canManageStudents != false) SuccessContainer else WarningContainer,
                             contentColor = if (myTeacher?.canManageStudents != false) SuccessGreen else WarningAmber
                         )
                         StatusPill(
-                            text = if (myTeacher?.canManageTests != false) "Testlar & OMR: Ruxsat" else "Testlar: Cheklangan",
+                            text = if (myTeacher?.canManageTests != false) "Testlar & OMR: Ruxsat" else "Testlar: Çeklangan",
                             containerColor = if (myTeacher?.canManageTests != false) SuccessContainer else WarningContainer,
                             contentColor = if (myTeacher?.canManageTests != false) SuccessGreen else WarningAmber
                         )
                         StatusPill(
-                            text = if (myTeacher?.canManagePayments == true) "To'lovlar: Ruxsat" else "To'lovlar: Faqat Admin",
+                            text = if (myTeacher?.canManagePayments == true) "Tölovlar: Ruxsat" else "Tölovlar: Faqat Admin",
                             containerColor = if (myTeacher?.canManagePayments == true) SuccessContainer else PrimaryContainerBlue,
                             contentColor = if (myTeacher?.canManagePayments == true) SuccessGreen else PrimaryBlue
                         )
                         if (myTeacher != null) {
                             StatusPill(
-                                text = "Ulush: ${myTeacher.salaryPercent.toInt()}%",
+                                text = "Uluş: ${myTeacher.salaryPercent.toInt()}%",
                                 containerColor = PrimaryContainerBlue,
                                 contentColor = PrimaryBlue
                             )
@@ -587,7 +587,7 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Tugma bosish ovozlarini xohlasangiz o'chirishingiz mumkin. Muhim bildirishnomalar (ball, test, oylik) ovozi esa doim yoniq qoladi.",
+                    text = "Tugma bosiş ovozlarini xohlasangiz öçirişingiz mumkin. Muhim bildirişnomalar (ball, test, oylik) ovozi esa doim yoniq qoladi.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -634,7 +634,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Lock, contentDescription = "O'chirilmaydi", tint = SuccessGreen, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Lock, contentDescription = "Öçirilmaydi", tint = SuccessGreen, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Column {
                             Text("Bildirişnoma ovozi", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
@@ -688,7 +688,7 @@ fun SettingsScreen(
                         text = when {
                             !hasSystemPermission -> "Ruxsat kerak"
                             notificationSettings.enabled -> "Faol"
-                            else -> "O'chirilgan"
+                            else -> "Öçirilgan"
                         },
                         containerColor = if (hasSystemPermission && notificationSettings.enabled) SuccessContainer else WarningContainer,
                         contentColor = if (hasSystemPermission && notificationSettings.enabled) SuccessGreen else WarningAmber
@@ -846,7 +846,7 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Ma'lumotlar Neon PostgreSQL bulut bazasi bilan real vaqtda sinxronlanadi. Kompyuter brauzeri orqali ham Render veb portalidan foydalanishingiz mumkin.",
+                    text = "Malumotlar Neon PostgreSQL bulut bazasi bilan real vaqtda sinxronlanadi. Kompyuter brauzeri orqali ham Render veb portalidan foydalanişingiz mumkin.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -869,7 +869,7 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 ModernPrimaryButton(
-                    text = "Kompyuter / Render veb portalini ochish",
+                    text = "Kompyuter / Render veb portalini oçiş",
                     icon = Icons.Default.Share,
                     onClick = {
                         if (AppUpdateChecker.isSafeHttpsUrl(renderPortalUrl)) {
@@ -908,7 +908,7 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Joriy versiya: v${BuildConfig.VERSION_NAME} (kod: ${BuildConfig.VERSION_CODE}). Yuqori paneldagi quyosh/oy belgisi orqali istalgan payt mavzuni o'zgartirishingiz mumkin.",
+                    text = "Joriy versiya: v${BuildConfig.VERSION_NAME} (kod: ${BuildConfig.VERSION_CODE}). Yuqori paneldagi quyoş/oy belgisi orqali istalgan payt mavzuni özgartirişingiz mumkin.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -942,7 +942,7 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(8.dp))
                 ModernSecondaryButton(
-                    text = if (isCheckingUpdate) "Tekshirilmoqda..." else "Yangilanişni tekşiriş",
+                    text = if (isCheckingUpdate) "Tekşirilmoqda..." else "Yangilanişni tekşiriş",
                     icon = Icons.Default.Refresh,
                     enabled = !isCheckingUpdate,
                     isLoading = isCheckingUpdate,
@@ -955,10 +955,10 @@ fun SettingsScreen(
         // 6. Collapsible Accordion Help Guide
         item {
             val guideTopics = listOf(
-                "1. Admin va O'qituvchi rollari" to "Administrator barcha o'qituvchilar, guruhlar, moliya, baholash foizlari va markaz xavfsizligini boshqaradi. O'qituvchi esa faqat o'ziga biriktirilgan guruhlar, dars jadvali, jurnal, test va vazifalar bilan ishlaydi.",
-                "2. Excel kabi elektron jurnal" to "Jurnal bo'limida guruh va oyni tanlab har bir kun uchun davomat (K/X/CH/S) hamda bahoni (0–100) bitta katakchada kiriting. Bir bosishda barchani Keldi qilish va PDF/Excel ga yuklash mavjud.",
-                "3. Testlar, OMR skaner va Rasch" to "Testni qo'lda yoki Excel/Word fayldan yuklang. Qog'oz test uchun OMR varaqasini PDF chiqaring, kamera orqali skanerlang va Rasch tahlilida o'quvchi darajasini ko'ring.",
-                "4. Ota-ona va o'quvchi kabineti" to "O'quvchi qo'shilganda login va kirish kodi avtomatik yaratiladi. Ota-ona kabinetidan reyting, davomat, qarzdorlik va onlayn testlarni real vaqtda kuzatish mumkin."
+                "1. Admin va Öqituvçi rollari" to "Administrator barça öqituvçilar, guruhlar, moliya, baholaş foizlari va markaz xavfsizligini boşqaradi. Öqituvçi esa faqat öziga biriktirilgan guruhlar, dars jadvali, jurnal, test va vazifalar bilan işlaydi.",
+                "2. Excel kabi elektron jurnal" to "Jurnal bölimida guruh va oyni tanlab har bir kun uçun davomat (K/X/CH/S) hamda bahoni (0–100) bitta katakçada kiriting. Bir bosişda barçani Keldi qiliş va PDF/Excel ga yuklaş mavjud.",
+                "3. Testlar, OMR skaner va Rasch" to "Testni qölda yoki Excel/Word fayldan yuklang. Qoğoz test uçun OMR varaqasini PDF çiqaring, kamera orqali skanerlang va Rasch tahlilida öquvçi darajasini köring.",
+                "4. Ota-ona va öquvçi kabineti" to "Öquvçi qöşilganda login va kiriş kodi avtomatik yaratiladi. Ota-ona kabinetidan reyting, davomat, qarzdorlik va onlayn testlarni real vaqtda kuzatiş mumkin."
             )
             CleanCard(modifier = Modifier.fillMaxWidth()) {
                 Text("Foydalaniş yöriqnomasi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -984,7 +984,7 @@ fun SettingsScreen(
                         )
                         Icon(
                             imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = if (expanded) "Yopish" else "Ochish"
+                            contentDescription = if (expanded) "Yopiş" else "Oçiş"
                         )
                     }
                     AnimatedVisibility(visible = expanded) {

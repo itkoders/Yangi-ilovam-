@@ -33,7 +33,7 @@ object GoogleSignInHelper {
     } catch (e: CancellationException) {
         throw e
     } catch (e: GetCredentialCancellationException) {
-        Result.failure(IllegalStateException("Google bilan kirish bekor qilindi."))
+        Result.failure(IllegalStateException("Google bilan kiriş bekor qilindi."))
     } catch (e: Exception) {
         Result.failure(IllegalStateException("Google bilan kirishda xato: ${e.localizedMessage ?: "noma'lum"}"))
     }

@@ -119,7 +119,7 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
         // 1) Rasm butun ekranni to'ldiradi. Telefon ekranda qolishi uchun markaz siljitilgan.
         Image(
             painter = painterResource(R.drawable.update_hero),
-            contentDescription = "Yangilanish",
+            contentDescription = "Yangilaniş",
             contentScale = ContentScale.Crop,
             alignment = BiasAlignment(0.43f, -0.2f),
             modifier = Modifier
@@ -206,7 +206,7 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "Joriy versiya: v${info.currentVersionName}. Davom etish uchun yangilang.",
+                text = "Joriy versiya: v${info.currentVersionName}. Davom etiş uçun yangilang.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.75f),
                 textAlign = TextAlign.Center
@@ -250,7 +250,7 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
                         "Yuklanmoqda: ${AppUpdateInstaller.formatMb(p.doneBytes)}"
                     }
                 UpdateProgress.NeedsPermission -> "Ruxsat berib, qayta bosing"
-                UpdateProgress.Installing -> "O'rnatilmoqda..."
+                UpdateProgress.Installing -> "Örnatilmoqda..."
                 is UpdateProgress.Failed -> "Qayta uriniş"
             }
             Button(
@@ -292,7 +292,7 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
                 UpdateProgress.NeedsPermission -> {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "Ilovalarni o'rnatish ruxsatini yoqing. Qaytgach, yangilanish avtomatik davom etadi.",
+                        text = "Ilovalarni örnatiş ruxsatini yoqing. Qaytgaç, yangilaniş avtomatik davom etadi.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFF9ED3FF),
                         textAlign = TextAlign.Center

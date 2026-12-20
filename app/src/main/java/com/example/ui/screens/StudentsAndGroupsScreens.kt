@@ -181,7 +181,7 @@ fun StudentsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${filtered.size} nafar o'quvchi",
+                        text = "${filtered.size} nafar öquvçi",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -264,7 +264,7 @@ fun StudentsScreen(
                                     if (canManageStudents) {
                                         ModernIconSquircleButton(
                                             icon = Icons.Default.Edit,
-                                            contentDescription = "Tahrirlash",
+                                            contentDescription = "Tahrirlaş",
                                             onClick = {
                                                 editingStudent = st
                                                 showDialog = true
@@ -287,7 +287,7 @@ fun StudentsScreen(
                                     style = MaterialTheme.typography.labelMedium.merge(TabularNumberStyle)
                                 )
                                 Text(
-                                    text = if (item.currentMonthDebt > 0) "Qarz: ${formatSoum(item.currentMonthDebt)}" else "To'langan",
+                                    text = if (item.currentMonthDebt > 0) "Qarz: ${formatSoum(item.currentMonthDebt)}" else "Tölangan",
                                     style = MaterialTheme.typography.labelMedium.merge(TabularNumberStyle),
                                     color = if (item.currentMonthDebt > 0) MaterialTheme.colorScheme.error else adaptiveSuccessColor()
                                 )
@@ -347,7 +347,7 @@ private fun StudentEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Yangi o'quvchi" else "O'quvchini tahrirlash") },
+        title = { Text(if (existing == null) "Yangi öquvçi" else "Öquvçini tahrirlaş") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -532,7 +532,7 @@ private fun StudentEditorDialog(
                     .heightIn(min = 48.dp)
                     .testTag("student_save_button")
             ) {
-                Text("Saqlash")
+                Text("Saqlaş")
             }
         },
         dismissButton = {
@@ -587,7 +587,7 @@ fun StudentDetailScreen(
                     if (canManageStudents) {
                         ModernIconSquircleButton(
                             icon = Icons.Default.Delete,
-                            contentDescription = "O'chirish",
+                            contentDescription = "Öçiriş",
                             tint = ErrorRed,
                             onClick = { onDelete(st.id) }
                         )
@@ -650,7 +650,7 @@ fun StudentDetailScreen(
                         Text("Ota-ona kabineti kirişi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     StatusPill(
-                        text = if (data.center.parentPortalEnabled) "Faol" else "O'chirilgan",
+                        text = if (data.center.parentPortalEnabled) "Faol" else "Öçirilgan",
                         containerColor = if (data.center.parentPortalEnabled) SuccessContainer else WarningContainer,
                         contentColor = if (data.center.parentPortalEnabled) SuccessGreen else WarningAmber
                     )
@@ -673,7 +673,7 @@ fun StudentDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     ModernToolbarButton(
-                        text = "Nusxalash",
+                        text = "Nusxalaş",
                         icon = Icons.Default.ContentCopy,
                         tone = ToolbarButtonTone.OUTLINED,
                         onClick = {
@@ -729,7 +729,7 @@ fun StudentDetailScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Yagona baholash va Rasch", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Yagona baholaş va Rasch", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(6.dp))
                         StatusPill(
                             text = "Daraja: ${analytics.raschLevelUz}",
@@ -803,8 +803,8 @@ fun StudentDetailScreen(
             CleanCard(modifier = Modifier.fillMaxWidth()) {
                 Text("Oylik tölovlar va qarzdorlik", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(6.dp))
-                Text("Belgilangan oylik to'lov: ${formatSoum(analytics.currentMonthDue)}", style = MaterialTheme.typography.bodyMedium)
-                Text("To'langan summa: ${formatSoum(analytics.currentMonthPaid)}", style = MaterialTheme.typography.bodyMedium, color = adaptiveSuccessColor())
+                Text("Belgilangan oylik tölov: ${formatSoum(analytics.currentMonthDue)}", style = MaterialTheme.typography.bodyMedium)
+                Text("Tölangan summa: ${formatSoum(analytics.currentMonthPaid)}", style = MaterialTheme.typography.bodyMedium, color = adaptiveSuccessColor())
                 Text(
                     text = "Qolgan qarzdorlik: ${formatSoum(analytics.currentMonthDebt)}",
                     style = MaterialTheme.typography.titleSmall,
@@ -851,7 +851,7 @@ fun StudentDetailScreen(
                 Text("Davomat va uy vazifalari tarixi", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Keldi: ${analytics.presentCount} | Kechikdi: ${analytics.lateCount} | Kelmadi: ${analytics.absentCount} | Sababli: ${analytics.excusedCount}",
+                    text = "Keldi: ${analytics.presentCount} | Keçikdi: ${analytics.lateCount} | Kelmadi: ${analytics.absentCount} | Sababli: ${analytics.excusedCount}",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(6.dp))
@@ -877,7 +877,7 @@ fun StudentDetailScreen(
         var pickedGroup by remember(candidateGroups) { mutableStateOf(candidateGroups.firstOrNull()) }
         AlertDialog(
             onDismissRequest = { showTransferDialog = false },
-            title = { Text("${st.fullName} — guruhga ko'chirish") },
+            title = { Text("${st.fullName} — guruhga köçiriş") },
             text = {
                 if (candidateGroups.isEmpty()) {
                     Text("Köçiriş uçun boşqa guruh mavjud emas.")
@@ -925,7 +925,7 @@ fun StudentDetailScreen(
                         .heightIn(min = 48.dp)
                         .testTag("confirm_detail_transfer_button")
                 ) {
-                    Text("Ko'chirish")
+                    Text("Köçiriş")
                 }
             },
             dismissButton = {
@@ -965,7 +965,7 @@ fun GroupsScreen(
     val todayCalendarDay = remember { Calendar.getInstance().get(Calendar.DAY_OF_WEEK) }
     val dayChips = remember {
         listOf(
-            null to "Barchasi",
+            null to "Barçasi",
             -1 to "Bugun",
             Calendar.MONDAY to "Du",
             Calendar.TUESDAY to "Se",
@@ -1058,7 +1058,7 @@ fun GroupsScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(group.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                    Text("Fan: ${group.subject} • O'qituvchi: ${group.teacherName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                    Text("Fan: ${group.subject} • Öqituvçi: ${group.teacherName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                                 }
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1067,7 +1067,7 @@ fun GroupsScreen(
                                     if (canManageStudents) {
                                         ModernIconSquircleButton(
                                             icon = Icons.Default.Edit,
-                                            contentDescription = "Tahrirlash",
+                                            contentDescription = "Tahrirlaş",
                                             onClick = {
                                                 editingGroup = group
                                                 showDialog = true
@@ -1098,7 +1098,7 @@ fun GroupsScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 StatusPill(
-                                    text = "O'quvchilar: ${groupAnalytics.size} ta",
+                                    text = "Öquvçilar: ${groupAnalytics.size} ta",
                                     containerColor = PrimaryContainerBlue,
                                     contentColor = PrimaryBlue
                                 )
@@ -1116,7 +1116,7 @@ fun GroupsScreen(
                             if (groupAnalytics.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = "O'quvchilar: ${groupAnalytics.joinToString(", ") { it.student.fullName }}",
+                                    text = "Öquvçilar: ${groupAnalytics.joinToString(", ") { it.student.fullName }}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1157,7 +1157,7 @@ fun GroupsScreen(
             onDismissRequest = { deleteConfirmGroup = null },
             title = { Text("Guruhni öçiriş") },
             text = {
-                Text("\"${grp.name}\" guruhi o'chirilsinmi? Guruhdagi o'quvchilar ma'lumotlari saqlanib qoladi.")
+                Text("\"${grp.name}\" guruhi öçirilsinmi? Guruhdagi öquvçilar malumotlari saqlanib qoladi.")
             },
             confirmButton = {
                 TextButton(
@@ -1169,7 +1169,7 @@ fun GroupsScreen(
                         .heightIn(min = 48.dp)
                         .testTag("confirm_delete_group_button")
                 ) {
-                    Text("O'chirish", color = ErrorRed)
+                    Text("Öçiriş", color = ErrorRed)
                 }
             },
             dismissButton = {
@@ -1217,7 +1217,7 @@ private fun GroupEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Yangi guruh" else "Guruhni tahrirlash") },
+        title = { Text(if (existing == null) "Yangi guruh" else "Guruhni tahrirlaş") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = name, onValueChange = { name = it; validationError = null }, label = { Text("Guruh nomi *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -1242,7 +1242,7 @@ private fun GroupEditorDialog(
                             onDismissRequest = { teacherMenuOpen = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Boshqaruvchi (Admin / Qo'lda)") },
+                                text = { Text("Boşqaruvçi (Admin / Qölda)") },
                                 onClick = {
                                     selectedTeacher = null
                                     teacherMenuOpen = false
@@ -1285,7 +1285,7 @@ private fun GroupEditorDialog(
                 },
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Saqlash")
+                Text("Saqlaş")
             }
         },
         dismissButton = {

@@ -87,7 +87,7 @@ object PinSecurity {
     private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 }
 
-/** Klaviaturali PIN ekrani. onComplete: to'g'ri bo'lsa null, xato bo'lsa xabar qaytaradi. */
+/** Klaviaturali PIN ekrani. onComplete: töğri bölsa null, xato bölsa xabar qaytaradi. */
 @Composable
 fun PinLockScreen(
     title: String,
@@ -368,7 +368,7 @@ fun biometricAvailable(context: android.content.Context): Boolean =
     BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
         BiometricManager.BIOMETRIC_SUCCESS
 
-/** Barmoq izi so'rovi. Muvaffaqiyatli bo'lsa onSuccess chaqiriladi; PIN ga o'tish tugmasi bor. */
+/** Barmoq izi sörovi. Muvaffaqiyatli bölsa onSuccess çaqiriladi; PIN ga ötiş tugmasi bor. */
 fun showBiometricPrompt(activity: FragmentActivity, onSuccess: () -> Unit) {
     val callback = object : BiometricPrompt.AuthenticationCallback() {
         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -385,7 +385,7 @@ fun showBiometricPrompt(activity: FragmentActivity, onSuccess: () -> Unit) {
     prompt.authenticate(info)
 }
 
-/** Majburiy PIN o'rnatish: bekor qilib bo'lmaydi, ikki marta kiritiladi. */
+/** Majburiy PIN örnatiş: bekor qilib bölmaydi, ikki marta kiritiladi. */
 @Composable
 fun PinSetupScreen(onSave: (String) -> Unit) {
     var step by remember { mutableIntStateOf(1) }

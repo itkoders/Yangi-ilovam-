@@ -43,7 +43,7 @@ import com.example.domain.model.StudentRecord
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-/** Admin ball jadvali: katakchalarni qo'shish, nomlash, o'chirish va har bir o'quvchiga baho qo'yish. */
+/** Admin ball jadvali: katakçalarni qöşiş, nomlaş, öçiriş va har bir öquvçiga baho qöyiş. */
 @Composable
 fun GradeTableDialog(
     centerId: String,
@@ -77,7 +77,7 @@ fun GradeTableDialog(
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Ball jadvali", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text("Yopish") }
+                    TextButton(onClick = onDismiss) { Text("Yopiş") }
                 }
                 Spacer(Modifier.height(8.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -101,13 +101,13 @@ fun GradeTableDialog(
                 Spacer(Modifier.height(8.dp))
                 if (selected == null) {
                     Text(
-                        "Hali katakcha yo'q. \"+ Katakcha\" tugmasi bilan qöşing.",
+                        "Hali katakça yöq. \"+ Katakça\" tugmasi bilan qöşing.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
                     Text(
-                        "Katakcha: ${selected.name}. Baho 0–100 oralig'ida. Bo'sh qoldirilsa, katakcha hisobga olinmaydi.",
+                        "Katakça: ${selected.name}. Baho 0–100 oraliğida. Böş qoldirilsa, katakça hisobga olinmaydi.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -166,7 +166,7 @@ fun GradeTableDialog(
         var name by remember(target?.id, creatingColumn) { mutableStateOf(target?.name.orEmpty()) }
         AlertDialog(
             onDismissRequest = { creatingColumn = false; editingColumn = null },
-            title = { Text(if (target == null) "Yangi katakcha" else "Katakchani tahrirlash") },
+            title = { Text(if (target == null) "Yangi katakça" else "Katakçani tahrirlaş") },
             text = {
                 OutlinedTextField(
                     value = name,
@@ -197,7 +197,7 @@ fun GradeTableDialog(
                             }
                             .onFailure { onMessage(it.message ?: "Saqlaşda xatolik") }
                     }
-                }) { Text("Saqlash") }
+                }) { Text("Saqlaş") }
             },
             dismissButton = {
                 Row {
@@ -208,7 +208,7 @@ fun GradeTableDialog(
                                     .onSuccess { editingColumn = null; reloadTick++ }
                                     .onFailure { onMessage(it.message ?: "Öçirişda xatolik") }
                             }
-                        }) { Text("O'chirish") }
+                        }) { Text("Öçiriş") }
                         Spacer(Modifier.width(8.dp))
                     }
                     TextButton(onClick = { creatingColumn = false; editingColumn = null }) { Text("Bekor") }

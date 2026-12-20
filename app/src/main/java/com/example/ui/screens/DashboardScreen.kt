@@ -126,14 +126,14 @@ enum class MenuDestination(
 ) {
     ADMIN_PANEL("admin_panel", "Admin paneli", "Ustozlar va kodlar", Icons.Default.AdminPanelSettings, PrimaryBlueDark),
     JOURNAL("journal", "Elektron jurnal", "Excel uslubida baho", Icons.Default.TableView, PrimaryBlue),
-    STUDENTS("students", "O'quvchilar", "Röyxat va profillar", Icons.Default.People, PrimaryBlue),
+    STUDENTS("students", "Öquvçilar", "Röyxat va profillar", Icons.Default.People, PrimaryBlue),
     GROUPS("groups", "Guruhlar", "Jadval va fanlar", Icons.Default.Groups, SecondarySky),
     ATTENDANCE("attendance", "Davomat", "Kunlik nazorat", Icons.AutoMirrored.Filled.FactCheck, SuccessGreen),
     HOMEWORK("homework", "Vazifalar", "Tayyorgarlik 0-100", Icons.AutoMirrored.Filled.Assignment, WarningAmber),
     TESTS("tests", "Testlar", "Yaratiş va onlayn", Icons.Default.Quiz, TertiaryIndigo),
     OMR("omr", "OMR tekşiriş", "Kamera skaneri", Icons.Default.DocumentScanner, PrimaryBlueDark),
     RASCH("rasch", "Rasch tahlili", "1PL IRT statistika", Icons.Default.Analytics, SecondarySky),
-    PAYMENTS("payments", "To'lovlar", "Oylik va qarzdorlik", Icons.Default.Payments, SuccessGreen),
+    PAYMENTS("payments", "Tölovlar", "Oylik va qarzdorlik", Icons.Default.Payments, SuccessGreen),
     REPORTS("reports", "Hisobotlar", "Excel va PDF eksport", Icons.Default.Assessment, PrimaryBlue),
     SETTINGS("settings", "Sozlamalar", "Foizlar va tizim", Icons.Default.Settings, TertiaryIndigo)
 }
@@ -195,17 +195,17 @@ fun DashboardScreen(
             title = { Text("Xuş kelibsiz! 🎁", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Markazingiz hozir BEPUL tarifda. Kengaytirish uchun tariflar:")
+                    Text("Markazingiz hozir BEPUL tarifda. Kengaytiriş uçun tariflar:")
                     list.forEach { t ->
                         Text(
-                            text = if (t.isFree) "• ${t.name}: ${t.maxStudents} tagacha o'quvchi" else
-                                "• ${t.name}: ${formatSoum(t.priceUzs.toDouble())} • ${t.maxStudents} o'quvchi • ${t.durationDays} kun",
+                            text = if (t.isFree) "• ${t.name}: ${t.maxStudents} tagaça öquvçi" else
+                                "• ${t.name}: ${formatSoum(t.priceUzs.toDouble())} • ${t.maxStudents} öquvçi • ${t.durationDays} kun",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { planPromo = null }) { Text("Tushunarli") } }
+            confirmButton = { TextButton(onClick = { planPromo = null }) { Text("Tuşunarli") } }
         )
     }
 
@@ -412,7 +412,7 @@ fun DashboardScreen(
                     trailingIcon = {
                         if (quickSearch.isNotBlank()) {
                             IconButton(onClick = { quickSearch = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Tozalash")
+                                Icon(Icons.Default.Close, contentDescription = "Tozalaş")
                             }
                         }
                     },
@@ -501,7 +501,7 @@ fun DashboardScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Admin Paneli • O'qituvchilar (${data.teachers.size})",
+                                text = "Admin Paneli • Öqituvçilar (${data.teachers.size})",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -512,7 +512,7 @@ fun DashboardScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        StatusPill(text = "Ochish", containerColor = PrimaryBlue, contentColor = Color.White)
+                        StatusPill(text = "Oçiş", containerColor = PrimaryBlue, contentColor = Color.White)
                     }
                 }
             } else {
@@ -538,12 +538,12 @@ fun DashboardScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Mening natijalarim va ulushim • ${tRec?.subject ?: data.profile.subject}",
+                                text = "Mening natijalarim va uluşim • ${tRec?.subject ?: data.profile.subject}",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Biriktirilgan: ${data.groups.size} ta guruh • ${data.students.size} nafar o'quvchi",
+                                text = "Biriktirilgan: ${data.groups.size} ta guruh • ${data.students.size} nafar öquvçi",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -561,7 +561,7 @@ fun DashboardScreen(
                         }
                         if (tRec != null && tRec.salaryPercent > 0.0) {
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("Mening ulushim (${tRec.salaryPercent.toInt()}%)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Mening uluşim (${tRec.salaryPercent.toInt()}%)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(formatSoum(estimatedSalary), style = MaterialTheme.typography.titleSmall.merge(TabularNumberStyle), fontWeight = FontWeight.Bold, color = SuccessGreen)
                             }
                         }
@@ -619,7 +619,7 @@ fun DashboardScreen(
             item {
                 CleanCard(modifier = Modifier.fillMaxWidth(), accentGlow = WarningAmber) {
                     Text(
-                        text = if (daysLeftNow <= 0L) "Tarif muddati tugadi. Markaz bepul tarifga o'tkaziladi."
+                        text = if (daysLeftNow <= 0L) "Tarif muddati tugadi. Markaz bepul tarifga ötkaziladi."
                         else "Tarif muddati $daysLeftNow kundan keyin tugaydi.",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold
@@ -645,7 +645,7 @@ fun DashboardScreen(
                             Icon(Icons.Default.Warning, contentDescription = null, tint = WarningAmber, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                "$unassignedCount ta o'quvchi hali ustozga biriktirilmagan",
+                                "$unassignedCount ta öquvçi hali ustozga biriktirilmagan",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f)
@@ -653,7 +653,7 @@ fun DashboardScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         ModernPrimaryButton(
-                            text = "Biriktirish",
+                            text = "Biriktiriş",
                             onClick = { onNavigateMenu(MenuDestination.ADMIN_PANEL) },
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -675,7 +675,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     SoftQuickActionTile(
-                        label = if (data.isAdmin) "Admin paneli" else "To'lovlar",
+                        label = if (data.isAdmin) "Admin paneli" else "Tölovlar",
                         subtitle = if (data.isAdmin) "Ustozlar va ruxsatlar" else "Oylik va qarzdorlik",
                         icon = if (data.isAdmin) Icons.Default.AdminPanelSettings else Icons.Default.Payments,
                         accentColor = if (data.isAdmin) PrimaryBlueDark else SecondarySky,
@@ -713,7 +713,7 @@ fun DashboardScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Warning, contentDescription = null, tint = WarningAmber, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Diqqat talab o'quvchilar (${atRiskStudents.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Diqqat talab öquvçilar (${atRiskStudents.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(6.dp))
                     atRiskStudents.forEachIndexed { idx, item ->

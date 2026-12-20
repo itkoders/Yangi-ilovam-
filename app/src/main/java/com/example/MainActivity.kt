@@ -3,6 +3,7 @@ package com.example
 import com.example.domain.update.AppUpdateInfo
 import com.example.ui.components.IntroAdGate
 import com.example.ui.components.BatteryAccessGate
+import com.example.ui.components.WhatsNewGate
 import com.example.ui.screens.ForcedUpdateScreen
 import kotlinx.coroutines.cancel
 import androidx.compose.foundation.background
@@ -511,7 +512,7 @@ fun AppContent(
                     } else {
                         repository.observeParentPortal(portalSession.portalKey)
                             .catch { err ->
-                                portalError = err.localizedMessage ?: "Kabinet ma'lumotlarini öqişda xatolik"
+                                portalError = err.localizedMessage ?: "Kabinet malumotlarini öqişda xatolik"
                                 emit(null)
                             }
                     }
@@ -644,7 +645,7 @@ fun AppContent(
                         activeBanner = InAppNotificationData(
                             type = NotificationType.TEST,
                             title = "🔔 Bildirişnoma ovozi va körinişi faol!",
-                            message = "🌟 Ball: 95/100 • 📝 Test: 92% • 💳 Oylik to'lov: qabul qilindi."
+                            message = "🌟 Ball: 95/100 • 📝 Test: 92% • 💳 Oylik tölov: qabul qilindi."
                         )
                         if (!hasNotifPermission) {
                             requestNotificationPermission()
@@ -706,7 +707,7 @@ fun AppContent(
                     offlineRetryFeedback = if (onlineNow) {
                         null
                     } else {
-                        "Internet aloqasi hali ham yo'q. Wi-Fi yoki mobil internetni yoqing."
+                        "Internet aloqasi hali ham yöq. Wi-Fi yoki mobil internetni yoqing."
                     }
                     isRecheckingNetwork = false
                 }
@@ -749,6 +750,8 @@ private fun AuthenticatedAppShell(
     LaunchedEffect(isOnline) {
         viewModel.updateNetworkStatus(isOnline)
     }
+
+    WhatsNewGate()
 
     val uiState by viewModel.sessionState.collectAsStateWithLifecycle()
     val vmIsOnline by viewModel.isOnline.collectAsStateWithLifecycle()
@@ -893,16 +896,16 @@ private fun AuthenticatedAppShell(
 
         val screenTitle = when {
             activeOnlineTest != null -> "Onlayn test: ${activeOnlineTest!!.first.title}"
-            activePortalPreview != null -> "Ota-ona kabineti (ko'rib chiqish)"
-            !useRail && activeStudentDetailId != null -> "O'quvchi shaxsiy profili"
-            currentRoute == BottomTab.HOME.route -> "TA'LIM NAZORATI"
+            activePortalPreview != null -> "Ota-ona kabineti (körib çiqiş)"
+            !useRail && activeStudentDetailId != null -> "Öquvçi şaxsiy profili"
+            currentRoute == BottomTab.HOME.route -> "TALIM NAZORATI"
             currentRoute == CENTER_PROFILE_ROUTE -> "Markaz profili"
-            currentRoute == BottomTab.PROFILE.route -> "O'quvchilar va Profillar"
+            currentRoute == BottomTab.PROFILE.route -> "Öquvçilar va Profillar"
             currentRoute == BottomTab.RANKING.route -> "Umumiy Reyting"
             currentRoute == BottomTab.MESSAGES.route -> "Xabarlar"
             currentRoute == BottomTab.CHAT.route -> "Chat"
             currentRoute == BottomTab.REPORT.route -> "Hisobotlar"
-            else -> MenuDestination.entries.firstOrNull { it.route == currentRoute }?.titleUz ?: "TA'LIM NAZORATI"
+            else -> MenuDestination.entries.firstOrNull { it.route == currentRoute }?.titleUz ?: "TALIM NAZORATI"
         }
 
         val unreadCount = sessionSuccessData?.dashboard?.unreadNotifications ?: 0
@@ -1073,7 +1076,7 @@ private fun AuthenticatedAppShell(
                                         ) {
                                             CircularProgressIndicator(strokeWidth = 3.dp)
                                             Text(
-                                                "Ma'lumotlar bulutdan yuklanmoqda...",
+                                                "Malumotlar bulutdan yuklanmoqda...",
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.SemiBold,
                                                 textAlign = TextAlign.Center
@@ -1352,12 +1355,12 @@ private fun AuthenticatedAppShell(
                                                                 InAppNotificationData(
                                                                     type = NotificationType.TEST,
                                                                     title = "🔔 Bildirişnoma ovozi va körinişi faol!",
-                                                                    message = "🌟 Ball: 95/100 • 📝 Test: 92% • 💳 Oylik to'lov: qabul qilindi."
+                                                                    message = "🌟 Ball: 95/100 • 📝 Test: 92% • 💳 Oylik tölov: qabul qilindi."
                                                                 )
                                                             )
                                                             if (!hasNotificationPermission) {
                                                                 onRequestNotificationPermission()
-                                                                viewModel.showMessage("Bildirishnoma ovozi chalindi. Tizim paneli uchun ruxsat bering.")
+                                                                viewModel.showMessage("Bildirişnoma ovozi çalindi. Tizim paneli uçun ruxsat bering.")
                                                             } else {
                                                                 AppNotificationHelper.showTestNotification(context)
                                                                 viewModel.showMessage("🔔 Sinov bildirişnomasi yuborildi!")
@@ -1557,12 +1560,12 @@ private fun AuthenticatedAppShell(
                                                                 InAppNotificationData(
                                                                     type = NotificationType.TEST,
                                                                     title = "🔔 Bildirişnoma ovozi va körinişi faol!",
-                                                                    message = "🌟 Ball: 95/100 • 📝 Test: 92% • 💳 Oylik to'lov: qabul qilindi."
+                                                                    message = "🌟 Ball: 95/100 • 📝 Test: 92% • 💳 Oylik tölov: qabul qilindi."
                                                                 )
                                                             )
                                                             if (!hasNotificationPermission) {
                                                                 onRequestNotificationPermission()
-                                                                viewModel.showMessage("Bildirishnoma ovozi chalindi. Tizim paneli uchun ruxsat bering.")
+                                                                viewModel.showMessage("Bildirişnoma ovozi çalindi. Tizim paneli uçun ruxsat bering.")
                                                             } else {
                                                                 AppNotificationHelper.showTestNotification(context)
                                                                 viewModel.showMessage("🔔 Sinov bildirişnomasi yuborildi!")
@@ -1611,7 +1614,7 @@ private fun AuthenticatedAppShell(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Joriy versiya: v${pendingUpdate.currentVersionName}. Yangi APK versiyasi chiqdi.",
+                        text = "Joriy versiya: v${pendingUpdate.currentVersionName}. Yangi APK versiyasi çiqdi.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     if (pendingUpdate.releaseNotes.isNotBlank()) {
@@ -1632,7 +1635,7 @@ private fun AuthenticatedAppShell(
                         .heightIn(min = 48.dp)
                         .testTag("update_dialog_confirm_button")
                 ) {
-                    Text("Yangilash", fontWeight = FontWeight.Bold)
+                    Text("Yangilaş", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {

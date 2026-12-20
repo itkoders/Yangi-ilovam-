@@ -105,7 +105,7 @@ fun TalimNazoratiTheme(
     )
 }
 
-/** Ilova foni: yorug' rejimda muzli ko'k gradient, tungi rejimda navy gradient (mockup uslubi). */
+/** Ilova foni: yoruğ rejimda muzli kök gradient, tungi rejimda navy gradient (mockup uslubi). */
 @Composable
 fun AppBackground(content: @Composable () -> Unit) {
     val brush = if (isAppDarkTheme()) {
