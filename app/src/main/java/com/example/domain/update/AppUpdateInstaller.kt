@@ -136,21 +136,35 @@ object AppUpdateInstaller {
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
             val target = File(dir, "talim-nazorati-update.apk")
             val partial = File(dir, "talim-nazorati-update.part")
-            val offset = if (partial.exists()) partial.length() else 0L
+            val meta = File(dir, "talim-nazorati-update.meta")
+            // Qisman fayl faqat o'sha havola va o'sha ETag bo'lsa davom ettiriladi (aks holda boshidan).
+            val savedMeta = if (meta.exists()) meta.readLines() else emptyList()
+            val canResume = partial.exists() && savedMeta.size >= 2 &&
+                savedMeta[0] == url && savedMeta[1].isNotBlank()
+            if (!canResume) {
+                partial.delete()
+                meta.delete()
+            }
+            val offset = if (canResume) partial.length() else 0L
             val builder = Request.Builder()
                 .url(url)
                 .header("User-Agent", "TalimNazorati-Android")
-            if (offset > 0) builder.header("Range", "bytes=$offset-")
+            if (offset > 0) {
+                builder.header("Range", "bytes=$offset-")
+                builder.header("If-Range", savedMeta[1])
+            }
             client.newCall(builder.build()).execute().use { response ->
                 if (response.code == 416) {
-                    // Qisman fayl to'liq emas yoki buzilgan: tozalab, keyingi urinishda boshidan olinadi.
                     partial.delete()
+                    meta.delete()
                     throw IOException("Yuklash qayta boshlanadi. Yana bosing.")
                 }
                 if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
                 val body = response.body ?: throw IOException("Bo'sh javob keldi.")
                 val resumed = response.code == 206 && offset > 0
                 val base = if (resumed) offset else 0L
+                if (!resumed) partial.delete()
+                meta.writeText("$url\n${response.header("ETag").orEmpty()}")
                 val total = if (body.contentLength() > 0) body.contentLength() + base else -1L
                 onProgress(if (total > 0) (base * 100 / total).toInt() else -1)
                 body.byteStream().use { input ->
