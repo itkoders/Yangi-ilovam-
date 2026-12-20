@@ -1767,18 +1767,18 @@ class MainViewModel(
         studentId: String,
         studentName: String,
         type: NotificationType,
-        rawTitle: String,
-        rawMessage: String
+        title: String,
+        message: String
     ) {
-        val title = UzLatin.toNew(rawTitle)
-        val message = UzLatin.toNew(rawMessage)
+        val tgTitle = UzLatin.toNew(title)
+        val tgMessage = UzLatin.toNew(message)
         val tg = telegramConfig.value
         var sentTg = false
         if (tg.botToken.isNotBlank() && tg.chatId.isNotBlank()) {
-            val tgRes = TelegramService.sendMessage(tg.botToken, tg.chatId, title, message)
+            val tgRes = TelegramService.sendMessage(tg.botToken, tg.chatId, tgTitle, tgMessage)
             sentTg = tgRes.isSuccess
         }
-        repository.createNotification(center, studentId, studentName, type, title, message, sentTg)
+        repository.createNotification(center, studentId, studentName, type, tgTitle, tgMessage, sentTg)
     }
 
     fun sendManualTelegramAlert(notification: NotificationRecord) {
