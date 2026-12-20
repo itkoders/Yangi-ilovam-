@@ -933,7 +933,7 @@ fun SettingsScreen(
                             if (!AppUpdateChecker.isSafeHttpsUrl(availableUpdate.downloadUrl)) {
                                 onShowMessage("Yangilaniş havolasi notöğri.")
                             } else {
-                                AppUpdateInstaller.startAppUpdate(context, availableUpdate.downloadUrl)
+                                AppUpdateInstaller.startAppUpdate(context, availableUpdate.downloadUrl, availableUpdate.apkSha256)
                             }
                         },
                         modifier = Modifier.testTag("settings_download_update_btn")
