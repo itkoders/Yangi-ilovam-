@@ -26,6 +26,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -147,12 +149,27 @@ jobs:
           TAG: ${{ steps.app_version.outputs.tag }}
           RELEASE_NOTES: ${{ github.event.inputs.release_notes }}
         run: |
-          NOTES="$RELEASE_NOTES"
-          if [ -z "$NOTES" ]; then NOTES="Ta'lim Nazorati $TAG yangilanishi."; fi
+          # Reliz yozuvi: yangilanish sababi, oxirgi relizdan beri o'zgarishlar va yaratuvchi.
+          REASON="$RELEASE_NOTES"
+          if [ -z "$REASON" ]; then REASON="Xatolar tuzatildi va ilova yaxshilandi."; fi
+          PREV=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // empty')
+          if [ -n "$PREV" ] && git rev-parse -q --verify "refs/tags/$PREV" >/dev/null; then
+            CHANGES=$(git log --no-merges --pretty=format:'- %s' "$PREV"..HEAD | head -n 30)
+          else
+            CHANGES=$(git log --no-merges --pretty=format:'- %s' -n 15)
+          fi
+          {
+            echo "Yangilanish sababi: $REASON"
+            echo ""
+            echo "O'zgarishlar:"
+            echo "$CHANGES"
+            echo ""
+            echo "Yaratuvchi: Berdiqulov Quvonchbek"
+          } > release-notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" talim-nazorati.apk --clobber
           else
             gh release create "$TAG" talim-nazorati.apk \
               --title "Ta'lim Nazorati $TAG" \
-              --notes "$NOTES"
+              --notes-file release-notes.md
           fi
