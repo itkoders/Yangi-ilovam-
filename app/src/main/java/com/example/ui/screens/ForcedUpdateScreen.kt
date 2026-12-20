@@ -26,7 +26,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -66,6 +71,8 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
     BackHandler(enabled = true) { }
 
     var entered by remember { mutableStateOf(false) }
+    var showNotes by remember { mutableStateOf(false) }
+    val parsed = remember(info.releaseNotes) { parseReleaseNotes(info.releaseNotes) }
     LaunchedEffect(Unit) { entered = true }
 
     val heroAlpha by animateFloatAsState(
@@ -212,11 +219,19 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
                 textAlign = TextAlign.Center
             )
 
-            // "Nimalar yangi": har bir qator alohida kartochka
-            val notes = info.releaseNotes.lines().map { it.trim().trimStart('-', '*', '•').trim() }.filter { it.isNotBlank() }
-            if (notes.isNotEmpty()) {
+            // Yangilanish sababi va o'zgarishlar (qisqa ko'rinish)
+            if (parsed.reason.isNotBlank()) {
                 Spacer(Modifier.height(6.dp))
-                notes.take(4).forEach { line ->
+                Text(
+                    text = "Yangilaniş sababi: ${parsed.reason}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.9f),
+                    textAlign = TextAlign.Center
+                )
+            }
+            if (parsed.changes.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                parsed.changes.take(4).forEach { line ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -233,6 +248,13 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
                         )
                     }
                 }
+            }
+
+            OutlinedButton(
+                onClick = { showNotes = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(text = "Nimalar yangilandi", color = Color.White, fontWeight = FontWeight.SemiBold)
             }
 
             Spacer(Modifier.height(12.dp))
@@ -308,6 +330,58 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
                 color = Color.White.copy(alpha = 0.55f),
                 textAlign = TextAlign.Center
             )
+            Text(
+                text = "Yaratuvchi: $APP_CREATOR",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.55f),
+                textAlign = TextAlign.Center
+            )
         }
     }
+
+    if (showNotes) {
+        AlertDialog(
+            onDismissRequest = { showNotes = false },
+            title = { Text("Nimalar yangilandi (v${info.latestVersionName})") },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    Text("Yangilaniş sababi", fontWeight = FontWeight.Bold)
+                    Text(parsed.reason.ifBlank { "Ma'lumot kiritilmagan." })
+                    Spacer(Modifier.height(12.dp))
+                    Text("O‘zgarişlar", fontWeight = FontWeight.Bold)
+                    if (parsed.changes.isEmpty()) {
+                        Text("Batafsil ma'lumot yo‘q.")
+                    } else {
+                        parsed.changes.forEach { line ->
+                            Text("• $line")
+                            Spacer(Modifier.height(4.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text("Yaratuvchi: $APP_CREATOR", style = MaterialTheme.typography.labelMedium)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showNotes = false }) { Text("Yopiş") }
+            }
+        )
+    }
+}
+
+/** Ilova yaratuvchisi (ekranda ko'rsatiladi). */
+const val APP_CREATOR = "Berdiqulov Quvonchbek"
+
+/** Reliz yozuvidan sabab va o'zgarishlar ro'yxatini ajratadi. Eski formatdagi matn sabab sifatida ko'rsatiladi. */
+private data class ParsedNotes(val reason: String, val changes: List<String>)
+
+private fun parseReleaseNotes(raw: String): ParsedNotes {
+    val lines = raw.lines().map { it.trim() }
+    val reason = lines.firstOrNull { it.startsWith("Yangilanish sababi:") }
+        ?.removePrefix("Yangilanish sababi:")?.trim().orEmpty()
+    val changes = lines
+        .filter { it.startsWith("-") || it.startsWith("*") || it.startsWith("•") }
+        .map { it.trimStart('-', '*', '•', ' ').trim() }
+        .filter { it.isNotBlank() }
+    val fallback = if (reason.isBlank() && changes.isEmpty()) raw.trim() else ""
+    return ParsedNotes(reason.ifBlank { fallback }, changes)
 }

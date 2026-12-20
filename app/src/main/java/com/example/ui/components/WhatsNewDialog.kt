@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -77,6 +78,8 @@ fun WhatsNewGate() {
                         Text("• $note")
                         if (index != WHATS_NEW_NOTES.lastIndex) Spacer(Modifier.height(8.dp))
                     }
+                    Spacer(Modifier.height(12.dp))
+                    Text("Yaratuvchi: Berdiqulov Quvonchbek", style = MaterialTheme.typography.labelMedium)
                 }
             },
             confirmButton = {
