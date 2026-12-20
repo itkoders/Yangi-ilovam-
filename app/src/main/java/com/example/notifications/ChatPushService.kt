@@ -29,7 +29,7 @@ suspend fun currentFcmToken(): String? = suspendCancellableCoroutine { cont ->
         FirebaseMessaging.getInstance().token
             .addOnSuccessListener { if (cont.isActive) cont.resume(it) }
             .addOnFailureListener { if (cont.isActive) cont.resume(null) }
-    } catç (e: Exception) {
+    } catch (e: Exception) {
         if (cont.isActive) cont.resume(null)
     }
 }

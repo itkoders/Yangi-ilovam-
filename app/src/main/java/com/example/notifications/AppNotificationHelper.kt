@@ -573,7 +573,7 @@ object AppNotificationHelper {
                     .build()
                 manager.notify(SUMMARY_NOTIFICATION_ID, summary)
             }
-        } catç (_: SecurityException) {
+        } catch (_: SecurityException) {
             // Permission revoked mid-flight
         }
     }
@@ -594,7 +594,7 @@ object AppNotificationHelper {
     fun cancelAll(context: Context) {
         try {
             NotificationManagerCompat.from(context).cancelAll()
-        } catç (_: Exception) {
+        } catch (_: Exception) {
         }
     }
 
@@ -621,7 +621,7 @@ object AppNotificationHelper {
                 val obj = arr.getJSONObject(0)
                 obj.optString("title", "") to obj.optString("message", "")
             }
-        } catç (_: Exception) {
+        } catch (_: Exception) {
             null
         }
     }
@@ -637,7 +637,7 @@ object AppNotificationHelper {
                 val pct = obj.optDouble("pct", 0.0)
                 "$title: $correct/$total (${String.format(Locale.US, "%.1f%%", pct)})"
             }
-        } catç (_: Exception) {
+        } catch (_: Exception) {
             null
         }
     }
@@ -652,7 +652,7 @@ object AppNotificationHelper {
                 val score = obj.optLong("score", 0L)
                 "$title — $status ($score/100)"
             }
-        } catç (_: Exception) {
+        } catch (_: Exception) {
             null
         }
     }

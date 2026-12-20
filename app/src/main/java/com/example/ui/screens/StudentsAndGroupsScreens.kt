@@ -969,7 +969,7 @@ fun GroupsScreen(
             -1 to "Bugun",
             Calendar.MONDAY to "Du",
             Calendar.TUESDAY to "Se",
-            Calendar.WEDNESDAY to "Çor",
+            Calendar.WEDNESDAY to "Chor",
             Calendar.THURSDAY to "Pay",
             Calendar.FRIDAY to "Ju",
             Calendar.SATURDAY to "Sha",
@@ -1211,7 +1211,7 @@ private fun GroupEditorDialog(
     }
     var teacherName by remember { mutableStateOf(existing?.teacherName ?: selectedTeacher?.fullName ?: defaultTeacher) }
     var teacherMenuOpen by remember { mutableStateOf(false) }
-    var scheduleDays by remember { mutableStateOf(existing?.scheduleDays ?: "Du-Çor-Ju") }
+    var scheduleDays by remember { mutableStateOf(existing?.scheduleDays ?: "Du-Chor-Ju") }
     var lessonTime by remember { mutableStateOf(existing?.lessonTime ?: "15:00") }
     var validationError by remember { mutableStateOf<String?>(null) }
 

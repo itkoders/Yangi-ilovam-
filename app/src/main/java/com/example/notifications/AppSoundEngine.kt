@@ -54,7 +54,7 @@ class AppSoundEngine(context: Context) {
         .build()
 
     private val tapSoundId: Int = uiPool.load(appContext, R.raw.ui_tap_crystal, 1)
-    private val successSoundId: Int = uiPool.load(appContext, R.raw.ui_success_çord, 1)
+    private val successSoundId: Int = uiPool.load(appContext, R.raw.ui_success_chord, 1)
     private val softAlertSoundId: Int = uiPool.load(appContext, R.raw.ui_alert_soft, 1)
 
     private val notifRichSoundId: Int = notificationPool.load(appContext, R.raw.notif_bell_rich, 1)

@@ -655,7 +655,7 @@ class MainViewModel(
                 name = name,
                 subject = subject,
                 teacherName = teacherName.ifBlank { data.profile.displayName },
-                scheduleDays = scheduleDays.ifBlank { "Du-Çor-Ju" },
+                scheduleDays = scheduleDays.ifBlank { "Du-Chor-Ju" },
                 lessonTime = lessonTime.ifBlank { "15:00" },
                 assignedTeacher = if (data.isAdmin) assignedTeacher else data.myTeacherRecord,
                 actingTeacherUid = if (!data.isAdmin) currentUserId else ""
@@ -2429,7 +2429,7 @@ class MainViewModel(
             val clean = scheduleDays.lowercase().trim()
             if (clean.isBlank() || clean.contains("har kuni") || clean.contains("daily")) return true
             val tokens = when (calendarDayOfWeek) {
-                Calendar.MONDAY -> listOf("du", "duş", "mon")
+                Calendar.MONDAY -> listOf("du", "dush", "mon")
                 Calendar.TUESDAY -> listOf("se", "sesh", "tue")
                 Calendar.WEDNESDAY -> listOf("chor", "ch", "wed")
                 Calendar.THURSDAY -> listOf("pay", "pa", "thu")
