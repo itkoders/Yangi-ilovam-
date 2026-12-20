@@ -394,8 +394,8 @@ fun AppContent(
         hasRoleSession,
         hasPortalSession
     ) {
-        val shouldRun = (hasRoleSession || hasPortalSession) &&
-            notificationSettings.enabled &&
+        // Kirish shart emas: yangi versiya haqidagi tekshiruv ham ishlashi kerak
+        val shouldRun = notificationSettings.enabled &&
             notificationSettings.backgroundSyncEnabled &&
             hasNotifPermission
         if (shouldRun) {
