@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.domain.update.AppUpdateInfo
+import com.example.domain.update.AppUpdateInstaller
 import com.example.domain.update.UpdateProgress
 import java.util.Calendar
 
@@ -241,7 +242,13 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
             val label = when (val p = progress) {
                 UpdateProgress.Idle -> "Hozir yangilaş"
                 is UpdateProgress.Downloading ->
-                    if (p.percent >= 0) "Yuklanmoqda... ${p.percent}%" else "Yuklanmoqda..."
+                    if (p.totalBytes > 0) {
+                        "Yuklanmoqda: ${AppUpdateInstaller.formatMb(p.doneBytes)} / ${AppUpdateInstaller.formatMb(p.totalBytes)}"
+                    } else if (p.percent >= 0) {
+                        "Yuklanmoqda... ${p.percent}%"
+                    } else {
+                        "Yuklanmoqda: ${AppUpdateInstaller.formatMb(p.doneBytes)}"
+                    }
                 UpdateProgress.NeedsPermission -> "Ruxsat berib, qayta bosing"
                 UpdateProgress.Installing -> "O'rnatilmoqda..."
                 is UpdateProgress.Failed -> "Qayta uriniş"

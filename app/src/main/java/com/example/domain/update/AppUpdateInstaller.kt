@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit
 sealed interface UpdateProgress {
     data object Idle : UpdateProgress
     /** percent = -1 bo'lsa hajm noma'lum (aniq foiz ko'rsatilmaydi). */
-    data class Downloading(val percent: Int) : UpdateProgress
+    data class Downloading(val percent: Int, val doneBytes: Long = 0L, val totalBytes: Long = -1L) : UpdateProgress
     data object NeedsPermission : UpdateProgress
     data object Installing : UpdateProgress
     data class Failed(val message: String) : UpdateProgress
@@ -69,23 +69,31 @@ object AppUpdateInstaller {
         startAppUpdate(appContext, url)
     }
 
-    /** Yuklashni boshlaydi. Yuklanayotgan bo'lsa qayta boshlamaydi. */
+    /**
+     * Yuklashni foreground xizmatga topshiradi: ilova yopiq bo'lsa ham yuklash davom etadi,
+     * tepadagi bildirishnomada MB holati ko'rinadi. Yuklanayotgan bo'lsa qayta boshlamaydi.
+     */
     fun startAppUpdate(context: Context, url: String) {
-        if (job?.isActive == true) return
         val appContext = context.applicationContext
-        job = scope.launch {
-            _progress.value = UpdateProgress.Downloading(0)
-            val result = downloadApk(appContext, url) { pct ->
-                _progress.value = UpdateProgress.Downloading(pct)
-            }
-            result.onSuccess { apk -> finishInstall(appContext, apk) }
-                .onFailure { e ->
-                    _progress.value = UpdateProgress.Failed(
-                        "Yuklab bo'lmadi: ${e.localizedMessage ?: "internetni tekshiring"}. Qayta urinib ko'ring."
-                    )
-                }
-        }
+        if (_progress.value is UpdateProgress.Downloading) return
+        _progress.value = UpdateProgress.Downloading(0)
+        AppUpdateService.start(appContext, url)
     }
+
+    /** Xizmat yuklash baytlarini shu yerga uzatadi (ekran uchun). */
+    internal fun reportBytes(done: Long, total: Long) {
+        val pct = if (total > 0) (done * 100 / total).toInt().coerceIn(0, 100) else -1
+        _progress.value = UpdateProgress.Downloading(pct, done, total)
+    }
+
+    /** Xizmat yuklashni tugatgach (muvaffaqiyat yoki xato). */
+    internal fun reportFinished(error: String?) {
+        _progress.value = if (error == null) UpdateProgress.Installing
+        else UpdateProgress.Failed("Yuklab bo'lmadi: $error. Qayta urinib ko'ring.")
+    }
+
+    /** Baytlarni o'qish uchun qulay matn: 12.3 MB */
+    fun formatMb(bytes: Long): String = String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0)
 
     /** Ruxsat berilgach (ilovaga qaytganda) yuklangan APK o'rnatiladi. */
     fun resumePendingInstall(context: Context) {
@@ -117,7 +125,8 @@ object AppUpdateInstaller {
     suspend fun downloadApk(
         context: Context,
         url: String,
-        onProgress: (Int) -> Unit = {}
+        onProgress: (Int) -> Unit = {},
+        onBytes: (done: Long, total: Long) -> Unit = { _, _ -> }
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             require(AppUpdateChecker.isSafeHttpsUrl(url)) { "Yangilanish havolasi xavfsiz emas." }
@@ -143,6 +152,7 @@ object AppUpdateInstaller {
                             if (read < 0) break
                             output.write(buffer, 0, read)
                             done += read
+                            onBytes(done, total)
                             if (total > 0) {
                                 val pct = (done * 100 / total).toInt().coerceIn(0, 100)
                                 if (pct != lastPct) {
