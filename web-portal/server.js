@@ -503,6 +503,12 @@ const GRADE_SCHEMA_STATEMENTS = [
     PRIMARY KEY (column_id, student_id)
   )`,
   `CREATE INDEX IF NOT EXISTS grade_scores_center_idx ON grade_scores (center_id)`,
+  // HTML testlar javoblar kaliti (0-based indekslar, -1 = noto'g'ri/yo'q). Mijozga yuborilmaydi.
+  `CREATE TABLE IF NOT EXISTS html_test_keys (
+    test_title TEXT PRIMARY KEY,
+    answers_json JSONB NOT NULL,
+    updated_at_epoch BIGINT NOT NULL DEFAULT 0
+  )`,
 ];
 
 async function ensureSchema() {
@@ -4497,8 +4503,8 @@ app.post('/api/parent/login', async (req, res) => {
   }
 });
 
-// HTML test natijasi: sahifa o'quvchi KPD (x-portal-key) bilan natijani yuboradi.
-// Eslatma: javoblar sahifada tekshiriladi, shuning uchun ball mijoz tomonidan hisoblangan.
+// HTML test natijasi: sahifa o'quvchi KPD (x-portal-key) va javoblar ro'yxatini (answers, 0-based, -1 = javobsiz) yuboradi.
+// Ball serverda html_test_keys jadvalidagi kalit bo'yicha hisoblanadi; mijoz yuborgan ball qabul qilinmaydi.
 app.post('/api/public/html-test-result', async (req, res) => {
   if (!hitLimit('htmlres:' + req.ip, 60, LOGIN_WINDOW_MS)) return res.status(429).json({ error: TOO_MANY });
   try {
@@ -4510,11 +4516,26 @@ app.post('/api/public/html-test-result', async (req, res) => {
     const centerId = stu.center_id;
 
     const testTitle = sanitizeShort(req.body?.testTitle, 160);
-    const total = Math.floor(Number(req.body?.total));
-    const correct = Math.floor(Number(req.body?.correct));
     if (!testTitle) return res.status(400).json({ error: "Test nomi kiritilmagan." });
-    if (!Number.isFinite(total) || total < 1 || total > 500) return res.status(400).json({ error: "Savollar soni noto'g'ri." });
-    if (!Number.isFinite(correct) || correct < 0 || correct > total) return res.status(400).json({ error: "To'g'ri javoblar soni noto'g'ri." });
+    const answers = req.body?.answers;
+    if (!Array.isArray(answers) || answers.length < 1 || answers.length > 500) {
+      return res.status(400).json({ error: "Javoblar ro'yxati noto'g'ri." });
+    }
+    if (!answers.every((a) => Number.isInteger(a) && a >= -1 && a <= 20)) {
+      return res.status(400).json({ error: "Javob qiymatlari noto'g'ri." });
+    }
+
+    const keyRow = (await pool.query('SELECT answers_json FROM html_test_keys WHERE test_title = $1', [testTitle])).rows[0];
+    if (!keyRow) return res.status(404).json({ error: "Bu test uchun javoblar kaliti serverda topilmadi." });
+    const keyArr = typeof keyRow.answers_json === 'string' ? JSON.parse(keyRow.answers_json) : keyRow.answers_json;
+    if (!Array.isArray(keyArr) || answers.length !== keyArr.length) {
+      return res.status(400).json({ error: "Savollar soni kalit bilan mos kelmadi." });
+    }
+    const total = keyArr.length;
+    let correct = 0;
+    for (let i = 0; i < total; i += 1) {
+      if (answers[i] === Number(keyArr[i])) correct += 1;
+    }
 
     // Bir testni bir marta topshirish (test nomi bo'yicha)
     const prev = (await pool.query(
