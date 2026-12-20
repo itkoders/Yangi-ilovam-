@@ -135,7 +135,7 @@ private fun PinLockContent(
                 failures = 0
                 lockedUntilMs = System.currentTimeMillis() + 30_000L
                 now = System.currentTimeMillis()
-                error = "Juda ko'p urinish. 30 soniya kutib qayta urinib ko'ring."
+                error = "Juda köp uriniş. 30 soniya kutib qayta urinib köring."
             } else {
                 error = result
             }
@@ -298,7 +298,7 @@ private fun PinLockContent(
                         )
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Barmoq izi orqali kirish", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text("Barmoq izi orqali kiriş", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                             Text("Tez va xavfsiz", color = Color(0xFFD6E4FF), fontSize = 15.sp)
                         }
                         Box(
@@ -319,7 +319,7 @@ private fun PinLockContent(
                 if (onCancel != null) {
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "Bekor qilish",
+                        text = "Bekor qiliş",
                         color = Color(0xFF9CC3FF),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -378,7 +378,7 @@ fun showBiometricPrompt(activity: FragmentActivity, onSuccess: () -> Unit) {
     val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback)
     val info = BiometricPrompt.PromptInfo.Builder()
         .setTitle("ITKODERS")
-        .setSubtitle("Barmoq izi bilan kirish")
+        .setSubtitle("Barmoq izi bilan kiriş")
         .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
         .setNegativeButtonText("PIN kiriting")
         .build()
@@ -392,8 +392,8 @@ fun PinSetupScreen(onSave: (String) -> Unit) {
     var first by remember { mutableStateOf("") }
     PinLockScreen(
         key = step,
-        title = if (step == 1) "Xavfsizlik uchun PIN-kod o'rnating" else "PIN-kodni qayta kiriting",
-        subtitle = if (step == 1) "Ilovaga kirish uchun 4 xonali PIN kerak" else "Tasdiqlash uchun shu PIN ni yana kiriting",
+        title = if (step == 1) "Xavfsizlik uçun PIN-kod örnating" else "PIN-kodni qayta kiriting",
+        subtitle = if (step == 1) "Ilovaga kiriş uçun 4 xonali PIN kerak" else "Tasdiqlaş uçun şu PIN ni yana kiriting",
         onComplete = { pin ->
             if (step == 1) {
                 first = pin
@@ -466,8 +466,8 @@ fun AppPinGate(content: @Composable () -> Unit) {
                 if (bioOk && activity != null) showBiometricPrompt(activity) { unlocked = true }
             }
             PinLockScreen(
-                title = "Ilovani qulfdan chiqaring",
-                subtitle = "Davom etish uchun PIN-kodni kiriting",
+                title = "Ilovani qulfdan çiqaring",
+                subtitle = "Davom etiş uçun PIN-kodni kiriting",
                 onBiometric = if (bioOk && activity != null) {
                     { showBiometricPrompt(activity) { unlocked = true } }
                 } else null,
@@ -476,7 +476,7 @@ fun AppPinGate(content: @Composable () -> Unit) {
                         unlocked = true
                         null
                     } else {
-                        "Noto'g'ri PIN-kod"
+                        "Notöğri PIN-kod"
                     }
                 }
             )
