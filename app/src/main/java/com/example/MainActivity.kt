@@ -192,7 +192,7 @@ enum class BottomTab(
     val labelUz: String,
     val icon: ImageVector
 ) {
-    HOME("tab_home", "Bosh sahifa", Icons.Default.Home),
+    HOME("tab_home", "Boş sahifa", Icons.Default.Home),
     PROFILE("tab_profile", "Profil", Icons.Default.Person),
     RANKING("tab_ranking", "Reyting", Icons.Default.EmojiEvents),
     MESSAGES("tab_messages", "Xabarlar", Icons.Default.Notifications),
@@ -423,7 +423,7 @@ fun AppContent(
                         null
                     } else {
                         val activity = context as? android.app.Activity
-                            ?: return@AuthScreen Result.failure(IllegalStateException("Google kirish mumkin emas."))
+                            ?: return@AuthScreen Result.failure(IllegalStateException("Google kiriş mumkin emas."))
                         GoogleSignInHelper.fetchIdToken(activity).getOrElse {
                             return@AuthScreen Result.failure(it)
                         }
@@ -434,7 +434,7 @@ fun AppContent(
                         prefs.saveAdminSession(centerId, adminKey)
                         Result.success(Unit)
                     } else {
-                        Result.failure(result.exceptionOrNull() ?: IllegalStateException("Kirish amalga oshmadi"))
+                        Result.failure(result.exceptionOrNull() ?: IllegalStateException("Kiriş amalga oşmadi"))
                     }
                 },
                 onVerifyParentPortal = { login, code ->
@@ -444,7 +444,7 @@ fun AppContent(
                         prefs.saveParentPortalSession(portalKey, snapshot.portalLogin)
                         Result.success(Unit)
                     } else {
-                        Result.failure(result.exceptionOrNull() ?: IllegalStateException("Kirish amalga oshmadi"))
+                        Result.failure(result.exceptionOrNull() ?: IllegalStateException("Kiriş amalga oşmadi"))
                     }
                 },
                 onVerifyTeacherInvite = { login, code ->
@@ -454,7 +454,7 @@ fun AppContent(
                         prefs.saveTeacherSession(invite.centerId, invite.claimedUid)
                         Result.success(Unit)
                     } else {
-                        Result.failure(result.exceptionOrNull() ?: IllegalStateException("Kirish amalga oshmadi"))
+                        Result.failure(result.exceptionOrNull() ?: IllegalStateException("Kiriş amalga oşmadi"))
                     }
                 },
                 onCheckSuperAdminConfigured = {
@@ -466,7 +466,7 @@ fun AppContent(
                         prefs.saveSuperAdminSession(result.getOrThrow())
                         Result.success(Unit)
                     } else {
-                        Result.failure(result.exceptionOrNull() ?: IllegalStateException("Kirish amalga oshmadi"))
+                        Result.failure(result.exceptionOrNull() ?: IllegalStateException("Kiriş amalga oşmadi"))
                     }
                 }
             )
@@ -511,7 +511,7 @@ fun AppContent(
                     } else {
                         repository.observeParentPortal(portalSession.portalKey)
                             .catch { err ->
-                                portalError = err.localizedMessage ?: "Kabinet ma'lumotlarini o'qishda xatolik"
+                                portalError = err.localizedMessage ?: "Kabinet ma'lumotlarini öqişda xatolik"
                                 emit(null)
                             }
                     }
@@ -588,7 +588,7 @@ fun AppContent(
                     res.onSuccess { bundle ->
                         portalTestsBundle = bundle
                     }.onFailure { err ->
-                        portalTestError = err.localizedMessage ?: "Testlarni yuklashda xatolik"
+                        portalTestError = err.localizedMessage ?: "Testlarni yuklaşda xatolik"
                     }
                     isLoadingPortalTests = false
                 }
@@ -643,7 +643,7 @@ fun AppContent(
                         soundEngine.playNotificationChime(urgent = false)
                         activeBanner = InAppNotificationData(
                             type = NotificationType.TEST,
-                            title = "🔔 Bildirishnoma ovozi va ko'rinishi faol!",
+                            title = "🔔 Bildirişnoma ovozi va körinişi faol!",
                             message = "🌟 Ball: 95/100 • 📝 Test: 92% • 💳 Oylik to'lov: qabul qilindi."
                         )
                         if (!hasNotifPermission) {
@@ -1101,14 +1101,14 @@ private fun AuthenticatedAppShell(
                                                 textAlign = TextAlign.Center
                                             )
                                             ModernPrimaryButton(
-                                                text = "Qayta urinish",
+                                                text = "Qayta uriniş",
                                                 onClick = { viewModel.initializeSession() },
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .testTag("session_retry_button")
                                             )
                                             ModernSecondaryButton(
-                                                text = "Kirish sahifasiga qaytish",
+                                                text = "Kiriş sahifasiga qaytiş",
                                                 onClick = {
                                                     scope.launch { prefs.clearAllRoleSessions() }
                                                 },
@@ -1199,7 +1199,7 @@ private fun AuthenticatedAppShell(
                                                     isPreviewMode = true,
                                                     availableTests = previewTests,
                                                     onStartPortalTest = {
-                                                        viewModel.showMessage("Ko'rib chiqish rejimida: haqiqiy test ota-ona kabinetidan topshiriladi.")
+                                                        viewModel.showMessage("Körib çiqiş rejimida: haqiqiy test ota-ona kabinetidan topşiriladi.")
                                                     },
                                                     onShowMessage = viewModel::showMessage
                                                 )
@@ -1307,8 +1307,8 @@ private fun AuthenticatedAppShell(
                                                                  } else {
                                                                      Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
                                                                          EmptyStateCard(
-                                                                             title = "O'quvchini tanlang",
-                                                                             subtitle = "Profil tafsilotlarini ko'rish uchun chap ro'yxatdan o'quvchi tanlang."
+                                                                             title = "Öquvçini tanlang",
+                                                                             subtitle = "Profil tafsilotlarini köriş uçun çap röyxatdan öquvçi tanlang."
                                                                          )
                                                                      }
                                                                  }
@@ -1351,7 +1351,7 @@ private fun AuthenticatedAppShell(
                                                             onShowBanner(
                                                                 InAppNotificationData(
                                                                     type = NotificationType.TEST,
-                                                                    title = "🔔 Bildirishnoma ovozi va ko'rinishi faol!",
+                                                                    title = "🔔 Bildirişnoma ovozi va körinişi faol!",
                                                                     message = "🌟 Ball: 95/100 • 📝 Test: 92% • 💳 Oylik to'lov: qabul qilindi."
                                                                 )
                                                             )
@@ -1360,7 +1360,7 @@ private fun AuthenticatedAppShell(
                                                                 viewModel.showMessage("Bildirishnoma ovozi chalindi. Tizim paneli uchun ruxsat bering.")
                                                             } else {
                                                                 AppNotificationHelper.showTestNotification(context)
-                                                                viewModel.showMessage("🔔 Sinov bildirishnomasi yuborildi!")
+                                                                viewModel.showMessage("🔔 Sinov bildirişnomasi yuborildi!")
                                                             }
                                                         }
                                                     )
@@ -1556,7 +1556,7 @@ private fun AuthenticatedAppShell(
                                                             onShowBanner(
                                                                 InAppNotificationData(
                                                                     type = NotificationType.TEST,
-                                                                    title = "🔔 Bildirishnoma ovozi va ko'rinishi faol!",
+                                                                    title = "🔔 Bildirişnoma ovozi va körinişi faol!",
                                                                     message = "🌟 Ball: 95/100 • 📝 Test: 92% • 💳 Oylik to'lov: qabul qilindi."
                                                                 )
                                                             )
@@ -1565,7 +1565,7 @@ private fun AuthenticatedAppShell(
                                                                 viewModel.showMessage("Bildirishnoma ovozi chalindi. Tizim paneli uchun ruxsat bering.")
                                                             } else {
                                                                 AppNotificationHelper.showTestNotification(context)
-                                                                viewModel.showMessage("🔔 Sinov bildirishnomasi yuborildi!")
+                                                                viewModel.showMessage("🔔 Sinov bildirişnomasi yuborildi!")
                                                             }
                                                         },
                                                         onSaveTelegram = viewModel::saveTelegramSettings,

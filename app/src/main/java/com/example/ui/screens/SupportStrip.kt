@@ -76,7 +76,7 @@ fun SupportStrip(
                 color = Color.White
             )
             Text(
-                text = "Savol bo'lsa shu yerga yozing",
+                text = "Savol bölsa şu yerga yozing",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.92f)
             )
@@ -122,7 +122,7 @@ fun SupportChatCard(
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Qo'llab-quvvatlash xizmati",
+                    text = "Qöllab-quvvatlaş xizmati",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color(0xFF0B3B91),
@@ -143,7 +143,7 @@ fun SupportChatCard(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Savollaringizga shu yerda javob beramiz",
+                text = "Savollaringizga şu yerda javob beramiz",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color(0xFF334E7A),
                 maxLines = 2,

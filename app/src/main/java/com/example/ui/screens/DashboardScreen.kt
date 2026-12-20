@@ -126,12 +126,12 @@ enum class MenuDestination(
 ) {
     ADMIN_PANEL("admin_panel", "Admin paneli", "Ustozlar va kodlar", Icons.Default.AdminPanelSettings, PrimaryBlueDark),
     JOURNAL("journal", "Elektron jurnal", "Excel uslubida baho", Icons.Default.TableView, PrimaryBlue),
-    STUDENTS("students", "O'quvchilar", "Ro'yxat va profillar", Icons.Default.People, PrimaryBlue),
+    STUDENTS("students", "O'quvchilar", "Röyxat va profillar", Icons.Default.People, PrimaryBlue),
     GROUPS("groups", "Guruhlar", "Jadval va fanlar", Icons.Default.Groups, SecondarySky),
     ATTENDANCE("attendance", "Davomat", "Kunlik nazorat", Icons.AutoMirrored.Filled.FactCheck, SuccessGreen),
     HOMEWORK("homework", "Vazifalar", "Tayyorgarlik 0-100", Icons.AutoMirrored.Filled.Assignment, WarningAmber),
-    TESTS("tests", "Testlar", "Yaratish va onlayn", Icons.Default.Quiz, TertiaryIndigo),
-    OMR("omr", "OMR tekshirish", "Kamera skaneri", Icons.Default.DocumentScanner, PrimaryBlueDark),
+    TESTS("tests", "Testlar", "Yaratiş va onlayn", Icons.Default.Quiz, TertiaryIndigo),
+    OMR("omr", "OMR tekşiriş", "Kamera skaneri", Icons.Default.DocumentScanner, PrimaryBlueDark),
     RASCH("rasch", "Rasch tahlili", "1PL IRT statistika", Icons.Default.Analytics, SecondarySky),
     PAYMENTS("payments", "To'lovlar", "Oylik va qarzdorlik", Icons.Default.Payments, SuccessGreen),
     REPORTS("reports", "Hisobotlar", "Excel va PDF eksport", Icons.Default.Assessment, PrimaryBlue),
@@ -192,7 +192,7 @@ fun DashboardScreen(
     planPromo?.let { list ->
         AlertDialog(
             onDismissRequest = { planPromo = null },
-            title = { Text("Xush kelibsiz! 🎁", fontWeight = FontWeight.Bold) },
+            title = { Text("Xuş kelibsiz! 🎁", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Markazingiz hozir BEPUL tarifda. Kengaytirish uchun tariflar:")
@@ -233,7 +233,7 @@ fun DashboardScreen(
                 when (hour) {
                     in 5..11 -> "Xayrli tong"
                     in 12..17 -> "Xayrli kun"
-                    else -> "Xayrli kech"
+                    else -> "Xayrli keç"
                 }
             }
             Box(
@@ -244,7 +244,7 @@ fun DashboardScreen(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ill_santa_scene),
-                    contentDescription = "Bosh sahifa banneri",
+                    contentDescription = "Boş sahifa banneri",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.matchParentSize()
                 )
@@ -309,7 +309,7 @@ fun DashboardScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Column {
-                                    Text("Test o'rtacha", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.78f))
+                                    Text("Test örtaça", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.78f))
                                     Text(
                                         String.format(Locale.US, "%.1f%%", dash.averageTestScore),
                                         style = MaterialTheme.typography.labelLarge.merge(TabularNumberStyle),
@@ -385,7 +385,7 @@ fun DashboardScreen(
                                         )
                                         Spacer(Modifier.width(6.dp))
                                         Text(
-                                            text = "Jurnalni ochish",
+                                            text = "Jurnalni oçiş",
                                             style = MaterialTheme.typography.labelLarge,
                                             color = PrimaryBlue,
                                             fontWeight = FontWeight.Bold,
@@ -407,7 +407,7 @@ fun DashboardScreen(
                 OutlinedTextField(
                     value = quickSearch,
                     onValueChange = { quickSearch = it },
-                    placeholder = { Text("Tezkor qidiruv: o'quvchi yoki guruh nomi...") },
+                    placeholder = { Text("Tezkor qidiruv: öquvçi yoki guruh nomi...") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         if (quickSearch.isNotBlank()) {
@@ -507,7 +507,7 @@ fun DashboardScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Login va kod yaratish, huquqlar, KPI va oylik ish haqini boshqaring",
+                                text = "Login va kod yaratiş, huquqlar, KPI va oylik iş haqini boşqaring",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -552,7 +552,7 @@ fun DashboardScreen(
                     Spacer(Modifier.height(10.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
-                            Text("Test o'rtacha", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Test örtaça", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(String.format(Locale.US, "%.1f%%", dash.averageTestScore), style = MaterialTheme.typography.titleSmall.merge(TabularNumberStyle), fontWeight = FontWeight.Bold)
                         }
                         Column {
@@ -625,7 +625,7 @@ fun DashboardScreen(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        "Pastdagi \"Profil\" bo'limidan tarifni uzaytiring.",
+                        "Pastdagi \"Profil\" bölimidan tarifni uzaytiring.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -665,7 +665,7 @@ fun DashboardScreen(
         // 5. Tezkor amallar (2x2 Grid with Elektron Jurnal!)
         item {
             SectionHeader(
-                title = "Tezkor boshqaruv",
+                title = "Tezkor boşqaruv",
                 countText = "1 ta"
             )
             Spacer(Modifier.height(10.dp))
@@ -687,7 +687,7 @@ fun DashboardScreen(
                     if (!data.isAdmin && data.myTeacherRecord != null) {
                         SoftQuickActionTile(
                             label = "Ball jadvali",
-                            subtitle = "O'quvchilarga baho",
+                            subtitle = "Öquvçilarga baho",
                             icon = Icons.Default.Payments,
                             accentColor = SecondarySky,
                             onClick = { showTeacherGrades = true },
@@ -747,7 +747,7 @@ fun DashboardScreen(
                             }
                             Spacer(Modifier.height(8.dp))
                             ModernToolbarButton(
-                                text = "Ota-onaga xabar yuborish",
+                                text = "Ota-onaga xabar yuboriş",
                                 icon = Icons.Default.Share,
                                 tone = ToolbarButtonTone.TONAL,
                                 accentColor = WarningAmber,
@@ -755,8 +755,8 @@ fun DashboardScreen(
                                     val alertText = MainViewModel.buildParentAlertMessage(data.center.name, item)
                                     val shared = sharePlainTextSafely(
                                         context = context,
-                                        subject = "Ota-onaga ogohlantirish",
-                                        chooserTitle = "Ota-onaga xabar yuborish",
+                                        subject = "Ota-onaga ogohlantiriş",
+                                        chooserTitle = "Ota-onaga xabar yuboriş",
                                         text = alertText
                                     )
                                     if (!shared) {
@@ -775,7 +775,7 @@ fun DashboardScreen(
         // 7. 6 Required Dashboard KPIs (Soft UI 3D Tiles)
         item {
             SectionHeader(
-                title = "Asosiy ko'rsatkichlar",
+                title = "Asosiy körsatkiçlar",
                 countText = "6 ta"
             )
             Spacer(Modifier.height(10.dp))
@@ -785,7 +785,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     KpiTile(
-                        label = "Jami o'quvchilar",
+                        label = "Jami öquvçilar",
                         value = "${dash.totalStudents} nafar",
                         icon = Icons.Default.People,
                         accentColor = PrimaryBlue,
@@ -804,7 +804,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     KpiTile(
-                        label = "O'rtacha natija",
+                        label = "Örtaça natija",
                         value = String.format(Locale.US, "%.1f%%", dash.averageTestScore),
                         icon = Icons.Default.Analytics,
                         accentColor = SecondarySky,
@@ -852,7 +852,7 @@ fun DashboardScreen(
                 }
             }
             SectionHeader(
-                title = "Barcha bo'limlar",
+                title = "Barça bölimlar",
                 countText = "${items.size} ta"
             )
             Spacer(Modifier.height(10.dp))

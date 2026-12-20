@@ -115,7 +115,7 @@ fun NotificationsScreen(
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     var selectedFilterIndex by remember { mutableIntStateOf(0) }
-    val filterLabels = listOf("Barchasi", "💳 To'lovlar", "📚 Ball & Vazifa", "📅 Davomat", "📝 Testlar")
+    val filterLabels = listOf("Barchasi", "💳 Tölovlar", "📚 Ball & Vazifa", "📅 Davomat", "📝 Testlar")
 
     val filteredNotifications = remember(data.notifications, selectedFilterIndex) {
         when (selectedFilterIndex) {
@@ -158,13 +158,13 @@ fun NotificationsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Android bildirishnomalari ruxsat kutmoqda",
+                                text = "Android bildirişnomalari ruxsat kutmoqda",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = "To'lov, uy vazifasi va davomat xabarlari telefoningiz bildirishnoma paneliga ham kelishi uchun ruxsat bering.",
+                                text = "Tölov, uy vazifasi va davomat xabarlari telefoningiz bildirişnoma paneliga ham kelişi uçun ruxsat bering.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -193,7 +193,7 @@ fun NotificationsScreen(
                         Text("Xabarnomalar markazi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "To'lov, uy vazifasi, davomat va test natijalari real vaqtda ilova hamda Android bildirishnomalariga yuboriladi.",
+                            text = "Tölov, uy vazifasi, davomat va test natijalari real vaqtda ilova hamda Android bildirişnomalariga yuboriladi.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -240,7 +240,7 @@ fun NotificationsScreen(
                     )
                     if (unreadCount > 0) {
                         ModernToolbarButton(
-                            text = "Hammasini o'qildi",
+                            text = "Hammasini öqildi",
                             icon = Icons.Default.DoneAll,
                             tone = ToolbarButtonTone.PRIMARY,
                             onClick = onMarkAllRead
@@ -269,8 +269,8 @@ fun NotificationsScreen(
         if (filteredNotifications.isEmpty()) {
             item {
                 EmptyStateCard(
-                    title = if (data.notifications.isEmpty()) "Xabarlar yo'q" else "Bu bo'limda xabarlar yo'q",
-                    subtitle = "Davomat, uy vazifasi, test yoki to'lov hodisalari sodir bo'lganda bu yerda hamda Android bildirishnomalarida paydo bo'ladi."
+                    title = if (data.notifications.isEmpty()) "Xabarlar yöq" else "Bu bölimda xabarlar yöq",
+                    subtitle = "Davomat, uy vazifasi, test yoki tölov hodisalari sodir bölganda bu yerda hamda Android bildirişnomalarida paydo böladi."
                 )
             }
         } else {
@@ -357,7 +357,7 @@ fun NotificationsScreen(
                                 val ok = sharePlainTextSafely(
                                     context = context,
                                     subject = decoratedTitle,
-                                    chooserTitle = "Xabarni ulashish",
+                                    chooserTitle = "Xabarni ulaşiş",
                                     text = text
                                 )
                                 if (!ok) {
@@ -428,10 +428,10 @@ fun SettingsScreen(
         // 0. Kirish PIN-kodi: ilova ochilganda 4 xonali PIN so'raladi
         item {
             CleanCard(modifier = Modifier.fillMaxWidth(), accentGlow = PrimaryBlue) {
-                Text("🔐 Kirish PIN-kodi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text("🔐 Kiriş PIN-kodi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(
                     text = if (pinEnabled) {
-                        "Yoqilgan: ilova ochilganda va fondan qaytganda 4 xonali PIN so'raladi."
+                        "Yoqilgan: ilova oçilganda va fondan qaytganda 4 xonali PIN söraladi."
                     } else {
                         "O'chiq. 4 xonali PIN o'rnatsangiz, ilova har ochilganda qulflanadi."
                     },
@@ -447,21 +447,21 @@ fun SettingsScreen(
                         FilterChip(
                             selected = false,
                             onClick = { pinMode = PinSettingsMode.SET_NEW },
-                            label = { Text("PIN-kod o'rnatish") }
+                            label = { Text("PIN-kod örnatiş") }
                         )
                     } else {
                         FilterChip(
                             selected = false,
                             onClick = { pinMode = PinSettingsMode.CHANGE_VERIFY },
-                            label = { Text("PIN o'zgartirish") }
+                            label = { Text("PIN özgartiriş") }
                         )
                     }
                 }
                 if (pinEnabled) {
                     Spacer(Modifier.height(10.dp))
-                    Text("Qulflash vaqti", style = MaterialTheme.typography.labelLarge)
+                    Text("Qulflaş vaqti", style = MaterialTheme.typography.labelLarge)
                     Text(
-                        text = "Ilova fonda shu vaqtdan ko'proq tursa, PIN qayta so'raladi.",
+                        text = "Ilova fonda şu vaqtdan köproq tursa, PIN qayta söraladi.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -525,7 +525,7 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     ModernPrimaryButton(
-                        text = "Admin boshqaruv panelini ochish",
+                        text = "Admin boşqaruv panelini oçiş",
                         icon = Icons.Default.AdminPanelSettings,
                         onClick = onOpenAdminPanel,
                         modifier = Modifier.testTag("settings_open_admin_panel_btn")
@@ -580,7 +580,7 @@ fun SettingsScreen(
                     Icon(Icons.Default.VolumeUp, contentDescription = null, tint = PrimaryBlue)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Ovozlar va bildirishnoma qo'ng'irog'i",
+                        text = "Ovozlar va bildirişnoma qönğiroği",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -604,9 +604,9 @@ fun SettingsScreen(
                         Icon(Icons.Default.TouchApp, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Column {
-                            Text("Tugma bosish ovozlari", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Tugma bosiş ovozlari", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                             Text(
-                                text = if (notificationSettings.uiTapSoundsEnabled) "Yoqilgan (yoqimli takt ovoz)" else "O'chirilgan (faqat tugmalar jim)",
+                                text = if (notificationSettings.uiTapSoundsEnabled) "Yoqilgan (yoqimli takt ovoz)" else "Öçirilgan (faqat tugmalar jim)",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -637,9 +637,9 @@ fun SettingsScreen(
                         Icon(Icons.Default.Lock, contentDescription = "O'chirilmaydi", tint = SuccessGreen, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Column {
-                            Text("Bildirishnoma ovozi", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Bildirişnoma ovozi", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                             Text(
-                                text = "Ball, test va oylik xabar qo'ng'irog'i doim yoniq",
+                                text = "Ball, test va oylik xabar qönğiroği doim yoniq",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -658,14 +658,14 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     ModernToolbarButton(
-                        text = "Tugma ovozini sinash",
+                        text = "Tugma ovozini sinaş",
                         icon = Icons.Default.TouchApp,
                         tone = ToolbarButtonTone.OUTLINED,
                         onClick = { soundEngine?.playSuccess(forcePreview = true) },
                         modifier = Modifier.testTag("settings_test_ui_sound_btn")
                     )
                     ModernToolbarButton(
-                        text = "Qo'ng'iroqni eshitish",
+                        text = "Qönğiroqni eşitiş",
                         icon = Icons.Default.NotificationsActive,
                         tone = ToolbarButtonTone.PRIMARY,
                         onClick = { soundEngine?.playNotificationChime(urgent = false) },
@@ -683,7 +683,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Ilova bildirishnomalari", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Ilova bildirişnomalari", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     StatusPill(
                         text = when {
                             !hasSystemPermission -> "Ruxsat kerak"
@@ -696,14 +696,14 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Qaysi turdagi xabarlar telefoningiz bildirishnoma paneliga kelishini tanlang.",
+                    text = "Qaysi turdagi xabarlar telefoningiz bildirişnoma paneliga kelişini tanlang.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (!hasSystemPermission) {
                     Spacer(Modifier.height(10.dp))
                     ModernPrimaryButton(
-                        text = "Bildirishnomalarga ruxsat berish",
+                        text = "Bildirişnomalarga ruxsat beriş",
                         icon = Icons.Default.NotificationsActive,
                         onClick = onRequestNotificationPermission,
                         modifier = Modifier.testTag("settings_grant_notif_btn")
@@ -711,7 +711,7 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 NotificationToggleRow(
-                    label = "Tizim bildirishnomalarini yoqish",
+                    label = "Tizim bildirişnomalarini yoqiş",
                     checked = notificationSettings.enabled,
                     onCheckedChange = { checked ->
                         if (checked && !hasSystemPermission) onRequestNotificationPermission()
@@ -719,7 +719,7 @@ fun SettingsScreen(
                     }
                 )
                 NotificationToggleRow(
-                    label = "To'lov va qarzdorlik eslatmalari",
+                    label = "Tölov va qarzdorlik eslatmalari",
                     checked = notificationSettings.paymentsEnabled,
                     enabled = notificationSettings.enabled,
                     onCheckedChange = { checked ->
@@ -735,7 +735,7 @@ fun SettingsScreen(
                     }
                 )
                 NotificationToggleRow(
-                    label = "Kunlik davomat ogohlantirishlari",
+                    label = "Kunlik davomat ogohlantirişlari",
                     checked = notificationSettings.attendanceEnabled,
                     enabled = notificationSettings.enabled,
                     onCheckedChange = { checked ->
@@ -759,7 +759,7 @@ fun SettingsScreen(
                     }
                 )
                 NotificationToggleRow(
-                    label = "Orqa fonda doimiy ishlash (tez xabarnomalar)",
+                    label = "Orqa fonda doimiy işlaş (tez xabarnomalar)",
                     checked = notificationSettings.backgroundSyncEnabled,
                     enabled = notificationSettings.enabled,
                     switchTestTag = "settings_background_sync_switch",
@@ -770,7 +770,7 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(10.dp))
                 ModernSecondaryButton(
-                    text = "Sinov bildirishnomasini yuborish",
+                    text = "Sinov bildirişnomasini yuboriş",
                     icon = Icons.Default.NotificationsActive,
                     tonal = true,
                     onClick = onSendTestNotification,
@@ -786,7 +786,7 @@ fun SettingsScreen(
                     Text("Telegram xabarnoma boti", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Bot Token va Chat ID qurilmangizda mahalliy xavfsiz saqlanadi va kunlik hisobotlar yuborish uchun ishlatiladi.",
+                        text = "Bot Token va Chat ID qurilmangizda mahalliy xavfsiz saqlanadi va kunlik hisobotlar yuboriş uçun işlatiladi.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -808,7 +808,7 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     ModernPrimaryButton(
-                        text = "Telegram sozlamalarini saqlash",
+                        text = "Telegram sozlamalarini saqlaş",
                         onClick = { onSaveTelegram(botToken, chatId) }
                     )
                 }
@@ -860,7 +860,7 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 ModernSecondaryButton(
-                    text = if (isSyncing) "Bulut bilan sinxronlanmoqda..." else "Bulut bilan hozir sinxronlash",
+                    text = if (isSyncing) "Bulut bilan sinxronlanmoqda..." else "Bulut bilan hozir sinxronlaş",
                     icon = Icons.Default.Sync,
                     enabled = !isSyncing,
                     isLoading = isSyncing,
@@ -878,7 +878,7 @@ fun SettingsScreen(
                                 onShowMessage("Havola nusxalandi: $renderPortalUrl")
                             }
                         } else {
-                            onShowMessage("Render veb portal manzili hali sozlanmagan (Super Admin yoki sozlamalar orqali qo'shing).")
+                            onShowMessage("Render veb portal manzili hali sozlanmagan (Super Admin yoki sozlamalar orqali qöşing).")
                         }
                     },
                     modifier = Modifier.testTag("settings_open_render_portal_btn")
@@ -927,11 +927,11 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     ModernPrimaryButton(
-                        text = "Yangilash (ilovaning o'zida)",
+                        text = "Yangilaş (ilovaning özida)",
                         icon = Icons.Default.SystemUpdate,
                         onClick = {
                             if (!AppUpdateChecker.isSafeHttpsUrl(availableUpdate.downloadUrl)) {
-                                onShowMessage("Yangilanish havolasi noto'g'ri.")
+                                onShowMessage("Yangilaniş havolasi notöğri.")
                             } else {
                                 AppUpdateInstaller.startAppUpdate(context, availableUpdate.downloadUrl)
                             }
@@ -942,7 +942,7 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(8.dp))
                 ModernSecondaryButton(
-                    text = if (isCheckingUpdate) "Tekshirilmoqda..." else "Yangilanishni tekshirish",
+                    text = if (isCheckingUpdate) "Tekshirilmoqda..." else "Yangilanişni tekşiriş",
                     icon = Icons.Default.Refresh,
                     enabled = !isCheckingUpdate,
                     isLoading = isCheckingUpdate,
@@ -961,7 +961,7 @@ fun SettingsScreen(
                 "4. Ota-ona va o'quvchi kabineti" to "O'quvchi qo'shilganda login va kirish kodi avtomatik yaratiladi. Ota-ona kabinetidan reyting, davomat, qarzdorlik va onlayn testlarni real vaqtda kuzatish mumkin."
             )
             CleanCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Foydalanish yo'riqnomasi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Foydalaniş yöriqnomasi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 guideTopics.forEachIndexed { idx, (title, body) ->
                     val expanded = expandedGuideIdx == idx
@@ -1002,7 +1002,7 @@ fun SettingsScreen(
         // 7. Sign Out
         item {
             ModernDangerButton(
-                text = "Tizimdan chiqish",
+                text = "Tizimdan çiqiş",
                 icon = Icons.AutoMirrored.Filled.Logout,
                 onClick = onSignOut,
                 modifier = Modifier.testTag("sign_out_button")
@@ -1048,17 +1048,17 @@ fun SettingsScreen(
                                     pinMode = PinSettingsMode.CHANGE_NEW
                                     null
                                 } else {
-                                    "Joriy PIN noto'g'ri"
+                                    "Joriy PIN notöğri"
                                 }
                             }
                             PinSettingsMode.DISABLE_VERIFY -> {
                                 if (verifyPin(pin)) {
                                     onClearPin()
                                     pinMode = null
-                                    onShowMessage("PIN-kod o'chirildi")
+                                    onShowMessage("PIN-kod öçirildi")
                                     null
                                 } else {
-                                    "Joriy PIN noto'g'ri"
+                                    "Joriy PIN notöğri"
                                 }
                             }
                         }

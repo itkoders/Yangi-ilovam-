@@ -147,7 +147,7 @@ fun shareFileWithProvider(context: Context, file: File, mimeType: String): Boole
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val chooser = Intent.createChooser(intent, "Faylni ulashish").apply {
+        val chooser = Intent.createChooser(intent, "Faylni ulaşiş").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(chooser)
@@ -574,7 +574,7 @@ fun TalimTopBar(
                             } else {
                                 Icon(
                                     imageVector = Icons.Default.Sync,
-                                    contentDescription = "Bulut bilan yangilash",
+                                    contentDescription = "Bulut bilan yangilaş",
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(19.dp)
                                 )
@@ -745,7 +745,7 @@ fun AnimatedOfflineBlockerOverlay(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.WifiOff,
-                                    contentDescription = "Internet aloqasi yo'q",
+                                    contentDescription = "Internet aloqasi yöq",
                                     tint = ErrorRed,
                                     modifier = Modifier.size(34.dp)
                                 )
@@ -811,7 +811,7 @@ fun AnimatedOfflineBlockerOverlay(
                     Spacer(Modifier.height(18.dp))
 
                     ModernPrimaryButton(
-                        text = "Qayta ulanish",
+                        text = "Qayta ulaniş",
                         icon = Icons.Default.Refresh,
                         onClick = onRetryConnection,
                         isLoading = isRetrying,

@@ -118,7 +118,7 @@ private enum class AuthEntryMode(
     ),
     PARENT_PORTAL(
         titleUz = "Ota-ona",
-        subtitleUz = "Natija va to‘lov",
+        subtitleUz = "Natija va tölov",
         imageRes = R.drawable.img_auth_parent
     ),
     SUPER_ADMIN(
@@ -227,7 +227,7 @@ fun AuthScreen(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = "O‘quv markazlari va repetitorlar uchun",
+                                    text = "Öquv markazlari va repetitorlar uçun",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color.White
                                 )
@@ -242,7 +242,7 @@ fun AuthScreen(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Testlar, davomat, uy vazifalari va oylik to‘lovlarni oson nazorat qiling.",
+                            text = "Testlar, davomat, uy vazifalari va oylik tölovlarni oson nazorat qiling.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.94f)
                         )
@@ -264,7 +264,7 @@ fun AuthScreen(
 
             // 2. Illustrated Interactive Role Switcher Cards
             Text(
-                text = "Kim sifatida kirmoqchisiz?",
+                text = "Kim sifatida kirmoqçisiz?",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -353,7 +353,7 @@ fun AuthScreen(
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 Icons.Default.AdminPanelSettings,
-                                                contentDescription = "Administrator kirishi",
+                                                contentDescription = "Administrator kirişi",
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(32.dp)
                                             )
@@ -362,7 +362,7 @@ fun AuthScreen(
                                     Spacer(Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Administrator kirishi",
+                                            text = "Administrator kirişi",
                                             style = MaterialTheme.typography.titleLarge,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
@@ -390,7 +390,7 @@ fun AuthScreen(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         listOf(
-                                            false to Pair("Kod bilan kirish", "admin_mode_existing"),
+                                            false to Pair("Kod bilan kiriş", "admin_mode_existing"),
                                             true to Pair("Yangi markaz", "admin_mode_new_center")
                                         ).forEach { (targetNewCenter, labelAndTag) ->
                                             val selectedTab = isNewCenterMode == targetNewCenter
@@ -450,7 +450,7 @@ fun AuthScreen(
                                             text = if (isNewCenterMode) {
                                                 "Markazingiz nomini va o‘zingiz xohlagan maxfiy Admin kodini kiriting. Keyin ustoz va ota-onalarga login-kod berasiz."
                                             } else {
-                                                "O‘zingiz belgilagan Admin kirish kodini kiriting — markazingiz bulutdan darhol yuklanadi."
+                                                "Özingiz belgilagan Admin kiriş kodini kiriting — markazingiz bulutdan darhol yuklanadi."
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurface
@@ -463,7 +463,7 @@ fun AuthScreen(
                                     OutlinedTextField(
                                         value = newCenterName,
                                         onValueChange = { newCenterName = it },
-                                        label = { Text("O‘quv markazi nomi") },
+                                        label = { Text("Öquv markazi nomi") },
                                         placeholder = { Text("Masalan: Ziyo Ta'lim Markazi") },
                                         leadingIcon = { Icon(Icons.Default.School, contentDescription = null) },
                                         singleLine = true,
@@ -480,15 +480,15 @@ fun AuthScreen(
                                     value = adminCode,
                                     onValueChange = { adminCode = it },
                                     label = {
-                                        Text(if (isNewCenterMode) "Yangi Admin kirish kodi" else "Admin kirish kodi")
+                                        Text(if (isNewCenterMode) "Yangi Admin kiriş kodi" else "Admin kiriş kodi")
                                     },
-                                    placeholder = { Text("Masalan: quvonchbek2011") },
+                                    placeholder = { Text("Masalan: quvonçbek2011") },
                                     leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
                                     trailingIcon = {
                                         IconButton(onClick = { adminCodeVisible = !adminCodeVisible }) {
                                             Icon(
                                                 imageVector = if (adminCodeVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                                contentDescription = if (adminCodeVisible) "Kodni yashirish" else "Kodni ko‘rsatish"
+                                                contentDescription = if (adminCodeVisible) "Kodni yaşiriş" else "Kodni körsatiş"
                                             )
                                         }
                                     },
@@ -508,20 +508,20 @@ fun AuthScreen(
                                 Spacer(Modifier.height(16.dp))
 
                                 ModernPrimaryButton(
-                                    text = if (isNewCenterMode) "Markaz va kod yaratish" else "Admin panelini ochish",
+                                    text = if (isNewCenterMode) "Markaz va kod yaratiş" else "Admin panelini oçiş",
                                     icon = Icons.AutoMirrored.Filled.Login,
                                     isLoading = isLoading,
                                     onClick = {
                                         if (!isOnline) {
-                                            errorMessage = "Internet aloqasi yo'q — tizimga faqat onlayn kirish mumkin."
+                                            errorMessage = "Internet aloqasi yöq — tizimga faqat onlayn kiriş mumkin."
                                             return@ModernPrimaryButton
                                         }
                                         if (isNewCenterMode && newCenterName.isBlank()) {
-                                            errorMessage = "Iltimos, o‘quv markazi nomini kiriting."
+                                            errorMessage = "Iltimos, öquv markazi nomini kiriting."
                                             return@ModernPrimaryButton
                                         }
                                         if (adminCode.trim().length < 6) {
-                                            errorMessage = "Admin kodi kamida 6 ta belgidan iborat bo‘lishi kerak."
+                                            errorMessage = "Admin kodi kamida 6 ta belgidan iborat bölişi kerak."
                                             return@ModernPrimaryButton
                                         }
                                         errorMessage = null
@@ -546,7 +546,7 @@ fun AuthScreen(
                                                     isNewCenterMode = true
                                                     errorMessage = "Bu kodli markaz topilmadi. Agar birinchi marta ochayotgan bo‘lsangiz, markaz nomini yozib 'Markaz va kod yaratish' tugmasini bosing."
                                                 } else {
-                                                    errorMessage = rawMsg.ifBlank { "Admin kirish kodi noto‘g‘ri." }
+                                                    errorMessage = rawMsg.ifBlank { "Admin kiriş kodi notöğri." }
                                                 }
                                             }
                                         }
@@ -566,7 +566,7 @@ fun AuthScreen(
                                 ) {
                                     Image(
                                         painter = painterResource(id = R.drawable.img_auth_teacher),
-                                        contentDescription = "O'qituvchi paneli",
+                                        contentDescription = "Öqituvçi paneli",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier
                                             .size(60.dp)
@@ -575,13 +575,13 @@ fun AuthScreen(
                                     Spacer(Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "O‘qituvchi paneliga kirish",
+                                            text = "Öqituvçi paneliga kiriş",
                                             style = MaterialTheme.typography.titleLarge,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Spacer(Modifier.height(2.dp))
                                         Text(
-                                            text = "Markaz administratori bergan login va kirish kodi bilan o‘z guruhlaringizni oching.",
+                                            text = "Markaz administratori bergan login va kiriş kodi bilan öz guruhlaringizni oçing.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -619,7 +619,7 @@ fun AuthScreen(
                                 OutlinedTextField(
                                     value = teacherLogin,
                                     onValueChange = { teacherLogin = it },
-                                    label = { Text("O‘qituvchi logini") },
+                                    label = { Text("Öqituvçi logini") },
                                     placeholder = { Text("Masalan: ustoz.karim.482") },
                                     leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                                     singleLine = true,
@@ -632,7 +632,7 @@ fun AuthScreen(
                                 OutlinedTextField(
                                     value = teacherCode,
                                     onValueChange = { teacherCode = it },
-                                    label = { Text("Kirish kodi") },
+                                    label = { Text("Kiriş kodi") },
                                     placeholder = { Text("Masalan: UK-7394") },
                                     leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
                                     singleLine = true,
@@ -650,16 +650,16 @@ fun AuthScreen(
                                 Spacer(Modifier.height(16.dp))
 
                                 ModernPrimaryButton(
-                                    text = "O‘qituvchi panelini ochish",
+                                    text = "Öqituvçi panelini oçiş",
                                     icon = Icons.AutoMirrored.Filled.Login,
                                     isLoading = isLoading,
                                     onClick = {
                                         if (!isOnline) {
-                                            errorMessage = "Internet aloqasi yo'q — tizimga faqat onlayn kirish mumkin."
+                                            errorMessage = "Internet aloqasi yöq — tizimga faqat onlayn kiriş mumkin."
                                             return@ModernPrimaryButton
                                         }
                                         if (teacherLogin.isBlank() || teacherCode.isBlank()) {
-                                            errorMessage = "Iltimos, login va kirish kodini to‘liq kiriting."
+                                            errorMessage = "Iltimos, login va kiriş kodini töliq kiriting."
                                             return@ModernPrimaryButton
                                         }
                                         errorMessage = null
@@ -677,7 +677,7 @@ fun AuthScreen(
                                                 isLoading = false
                                                 onParentAuthFlowStateChanged(false)
                                                 errorMessage = err.localizedMessage
-                                                    ?: "Login yoki kirish kodi noto‘g‘ri."
+                                                    ?: "Login yoki kiriş kodi notöğri."
                                             }
                                         }
                                     },
@@ -698,7 +698,7 @@ fun AuthScreen(
                                 ) {
                                     Image(
                                         painter = painterResource(id = R.drawable.img_auth_parent),
-                                        contentDescription = "Ota-ona va o'quvchi kabineti",
+                                        contentDescription = "Ota-ona va öquvçi kabineti",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
@@ -718,14 +718,14 @@ fun AuthScreen(
                                     ) {
                                         Column(modifier = Modifier.fillMaxWidth(0.72f)) {
                                             Text(
-                                                text = "Ota-ona va o‘quvchi kabineti",
+                                                text = "Ota-ona va öquvçi kabineti",
                                                 style = MaterialTheme.typography.titleMedium,
                                                 color = Color.White,
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Spacer(Modifier.height(4.dp))
                                             Text(
-                                                text = "Farzandingizning baholari, davomati va to‘lovlarini uydan kuzating.",
+                                                text = "Farzandingizning baholari, davomati va tölovlarini uydan kuzating.",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = Color.White.copy(alpha = 0.92f)
                                             )
@@ -764,7 +764,7 @@ fun AuthScreen(
                                 OutlinedTextField(
                                     value = parentLogin,
                                     onValueChange = { parentLogin = it },
-                                    label = { Text("Shaxsiy login") },
+                                    label = { Text("Şaxsiy login") },
                                     placeholder = { Text("Masalan: azizbek.rahimov.482") },
                                     leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                                     singleLine = true,
@@ -777,7 +777,7 @@ fun AuthScreen(
                                 OutlinedTextField(
                                     value = parentCode,
                                     onValueChange = { parentCode = it },
-                                    label = { Text("Maxsus kirish kodi") },
+                                    label = { Text("Maxsus kiriş kodi") },
                                     placeholder = { Text("Masalan: AR-7394") },
                                     leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
                                     singleLine = true,
@@ -795,16 +795,16 @@ fun AuthScreen(
                                 Spacer(Modifier.height(16.dp))
 
                                 ModernPrimaryButton(
-                                    text = "Kabinetni ochish",
+                                    text = "Kabinetni oçiş",
                                     icon = Icons.AutoMirrored.Filled.Login,
                                     isLoading = isLoading,
                                     onClick = {
                                         if (!isOnline) {
-                                            errorMessage = "Internet aloqasi yo'q — kabinetga faqat onlayn kirish mumkin."
+                                            errorMessage = "Internet aloqasi yöq — kabinetga faqat onlayn kiriş mumkin."
                                             return@ModernPrimaryButton
                                         }
                                         if (parentLogin.isBlank() || parentCode.isBlank()) {
-                                            errorMessage = "Iltimos, login va kirish kodini to‘liq kiriting."
+                                            errorMessage = "Iltimos, login va kiriş kodini töliq kiriting."
                                             return@ModernPrimaryButton
                                         }
                                         errorMessage = null
@@ -821,7 +821,7 @@ fun AuthScreen(
                                                 isLoading = false
                                                 onParentAuthFlowStateChanged(false)
                                                 errorMessage = err.localizedMessage
-                                                    ?: "Login yoki kirish kodi noto‘g‘ri."
+                                                    ?: "Login yoki kiriş kodi notöğri."
                                             }
                                         }
                                     },
@@ -862,7 +862,7 @@ fun AuthScreen(
                                         )
                                         Spacer(Modifier.height(2.dp))
                                         Text(
-                                            text = "Barcha markazlar, tariflar, OTA yangilanishlari va Render veb portal boshqaruvi.",
+                                            text = "Barça markazlar, tariflar, OTA yangilanişlari va Render veb portal boşqaruvi.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -889,7 +889,7 @@ fun AuthScreen(
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             text = if (needsFirstSetup) {
-                                                "Birinchi marta Super Admin master kalitini o'rnatish: kamida 6 ta belgidan iborat maxfiy kalit yarating — u xavfsiz (SHA-256) shaklida serverda saqlanadi."
+                                                "Birinçi marta Super Admin master kalitini örnatiş: kamida 6 ta belgidan iborat maxfiy kalit yarating — u xavfsiz (SHA-256) şaklida serverda saqlanadi."
                                             } else {
                                                 "Tizim egasining maxfiy Super Admin kalitini kiriting (kamida 6 ta belgi)."
                                             },
@@ -913,7 +913,7 @@ fun AuthScreen(
                                         IconButton(onClick = { superAdminCodeVisible = !superAdminCodeVisible }) {
                                             Icon(
                                                 imageVector = if (superAdminCodeVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                                contentDescription = if (superAdminCodeVisible) "Kodni yashirish" else "Kodni ko'rsatish"
+                                                contentDescription = if (superAdminCodeVisible) "Kodni yaşiriş" else "Kodni körsatiş"
                                             )
                                         }
                                     },
@@ -940,16 +940,16 @@ fun AuthScreen(
                                 Spacer(Modifier.height(16.dp))
 
                                 ModernPrimaryButton(
-                                    text = if (needsFirstSetup) "Master kalitni yaratish va kirish" else "Super Admin kabinetiga kirish",
+                                    text = if (needsFirstSetup) "Master kalitni yaratiş va kiriş" else "Super Admin kabinetiga kiriş",
                                     icon = Icons.AutoMirrored.Filled.Login,
                                     isLoading = isLoading,
                                     onClick = {
                                         if (!isOnline) {
-                                            errorMessage = "Internet aloqasi yo'q — Super Admin kabinetiga faqat onlayn kirish mumkin."
+                                            errorMessage = "Internet aloqasi yöq — Super Admin kabinetiga faqat onlayn kiriş mumkin."
                                             return@ModernPrimaryButton
                                         }
                                         if (superAdminCode.trim().length < 6) {
-                                            errorMessage = "Super Admin kaliti kamida 6 ta belgidan iborat bo'lishi kerak."
+                                            errorMessage = "Super Admin kaliti kamida 6 ta belgidan iborat bölişi kerak."
                                             return@ModernPrimaryButton
                                         }
                                         errorMessage = null
@@ -962,7 +962,7 @@ fun AuthScreen(
                                                 onAuthSuccess()
                                             }.onFailure { err ->
                                                 isLoading = false
-                                                errorMessage = err.localizedMessage ?: "Super Admin kaliti noto'g'ri."
+                                                errorMessage = err.localizedMessage ?: "Super Admin kaliti notöğri."
                                                 if (superAdminConfigured == null) {
                                                     superAdminConfigured = onCheckSuperAdminConfigured()
                                                 }
@@ -982,7 +982,7 @@ fun AuthScreen(
                                     },
                                     modifier = Modifier.align(Alignment.CenterHorizontally)
                                 ) {
-                                    Text("Oddiy markaz kirishiga qaytish")
+                                    Text("Oddiy markaz kirişiga qaytiş")
                                 }
                             }
                         }
