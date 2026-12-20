@@ -163,7 +163,7 @@ jobs:
           {
             echo "Yangilanish sababi: $REASON"
             echo ""
-            echo "O'zgarishlar:"
+            echo "Özgarişlar:"
             echo "$CHANGES"
             echo ""
             echo "Yaratuvchi: Berdiqulov Quvonchbek"

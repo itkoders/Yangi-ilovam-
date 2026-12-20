@@ -358,11 +358,11 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
             text = {
                 Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     Text("Yangilaniş sababi", fontWeight = FontWeight.Bold)
-                    Text(parsed.reason.ifBlank { "Ma'lumot kiritilmagan." })
+                    Text(parsed.reason.ifBlank { "Malumot kiritilmagan." })
                     Spacer(Modifier.height(12.dp))
-                    Text("O‘zgarişlar", fontWeight = FontWeight.Bold)
+                    Text("Özgarişlar", fontWeight = FontWeight.Bold)
                     if (parsed.changes.isEmpty()) {
-                        Text("Batafsil ma'lumot yo‘q.")
+                        Text("Batafsil malumot yÖq.")
                     } else {
                         parsed.changes.forEach { line ->
                             Text("• $line")
