@@ -195,7 +195,7 @@ private fun PinLockContent(
                     Image(
                         painter = painterResource(R.drawable.pin_icon_graduation),
                         contentDescription = null,
-                        modifier = Modifier.size(52.dp)
+                        modifier = Modifier.size(44.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text("ITKODERS", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
@@ -294,7 +294,7 @@ private fun PinLockContent(
                         Image(
                             painter = painterResource(R.drawable.pin_icon_fingerprint),
                             contentDescription = null,
-                            modifier = Modifier.size(60.dp)
+                            modifier = Modifier.size(46.dp)
                         )
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -311,7 +311,7 @@ private fun PinLockContent(
                         Image(
                             painter = painterResource(R.drawable.pin_icon_face),
                             contentDescription = null,
-                            modifier = Modifier.size(60.dp)
+                            modifier = Modifier.size(46.dp)
                         )
                     }
                 }
