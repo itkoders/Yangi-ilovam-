@@ -583,12 +583,23 @@ function verifyToken(token) {
 }
 
 function requireRole(...allowedRoles) {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     const authHeader = req.headers.authorization || '';
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
     const payload = verifyToken(token);
     if (!payload || !allowedRoles.includes(payload.role)) {
       return res.status(401).json({ error: "Kirish ruxsati eskirgan yoki yaroqsiz." });
+    }
+    // Admin bloklagan ustoz tokeni ishlamasligi kerak (barcha TEACHER yo'llari uchun)
+    if (payload.role === 'TEACHER' && payload.teacherUid && payload.centerId) {
+      try {
+        const t = (await pool.query('SELECT active FROM teachers WHERE center_id = $1 AND teacher_uid = $2 LIMIT 1', [payload.centerId, payload.teacherUid])).rows[0];
+        if (t && t.active === false) {
+          return res.status(401).json({ error: "Kirish ruxsati eskirgan yoki yaroqsiz." });
+        }
+      } catch (err) {
+        return res.status(500).json({ error: err.message });
+      }
     }
     req.auth = payload;
     next();
