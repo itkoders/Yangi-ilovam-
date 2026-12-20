@@ -118,7 +118,8 @@ class AppUpdateService : Service() {
 
     private fun progressNotification(done: Long, total: Long): Notification {
         val text = if (total > 0) {
-            "${AppUpdateInstaller.formatMb(done)} / ${AppUpdateInstaller.formatMb(total)}"
+            val pct = (done * 100 / total).toInt().coerceIn(0, 100)
+            "$pct% · ${AppUpdateInstaller.formatMb(done)} / ${AppUpdateInstaller.formatMb(total)}"
         } else {
             "Yuklanmoqda: ${AppUpdateInstaller.formatMb(done)}"
         }

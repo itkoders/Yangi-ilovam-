@@ -265,9 +265,9 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
                 UpdateProgress.Idle -> "Hozir yangilaş"
                 is UpdateProgress.Downloading ->
                     if (p.totalBytes > 0) {
-                        "Yuklanmoqda: ${AppUpdateInstaller.formatMb(p.doneBytes)} / ${AppUpdateInstaller.formatMb(p.totalBytes)}"
+                        "Yuklanmoqda: ${p.percentOf()}%"
                     } else if (p.percent >= 0) {
-                        "Yuklanmoqda... ${p.percent}%"
+                        "Yuklanmoqda: ${p.percent}%"
                     } else {
                         "Yuklanmoqda: ${AppUpdateInstaller.formatMb(p.doneBytes)}"
                     }
@@ -289,14 +289,26 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
             when (val p = progress) {
                 is UpdateProgress.Downloading -> {
                     Spacer(Modifier.height(10.dp))
-                    if (p.percent >= 0) {
+                    if (p.totalBytes > 0 || p.percent >= 0) {
                         LinearProgressIndicator(
-                            progress = { p.percent / 100f },
+                            progress = { p.percentOf() / 100f },
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = if (p.totalBytes > 0) {
+                            "${p.percentOf()}% · ${AppUpdateInstaller.formatMb(p.doneBytes)} / ${AppUpdateInstaller.formatMb(p.totalBytes)}"
+                        } else {
+                            "Yuklanmoqda: ${AppUpdateInstaller.formatMb(p.doneBytes)}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.85f),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
                 UpdateProgress.Installing -> {
                     Spacer(Modifier.height(10.dp))
@@ -367,6 +379,11 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
         )
     }
 }
+
+/** Yuklangan foiz (0..100). Hajm ma'lum bo'lsa baytlardan, aks holda yuborilgan foizdan hisoblanadi. */
+private fun UpdateProgress.Downloading.percentOf(): Int =
+    if (totalBytes > 0) (doneBytes * 100 / totalBytes).toInt().coerceIn(0, 100)
+    else percent.coerceIn(0, 100)
 
 /** Ilova yaratuvchisi (ekranda ko'rsatiladi). */
 const val APP_CREATOR = "Berdiqulov Quvonchbek"

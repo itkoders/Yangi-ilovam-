@@ -154,10 +154,12 @@ jobs:
           if [ -z "$REASON" ]; then REASON="Xatolar tuzatildi va ilova yaxshilandi."; fi
           PREV=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // empty')
           if [ -n "$PREV" ] && git rev-parse -q --verify "refs/tags/$PREV" >/dev/null; then
-            CHANGES=$(git log --no-merges --pretty=format:'- %s' "$PREV"..HEAD | head -n 30)
+            CHANGES=$(git log --no-merges --pretty=format:'%s' "$PREV"..HEAD | head -n 200)
           else
-            CHANGES=$(git log --no-merges --pretty=format:'- %s' -n 15)
+            CHANGES=$(git log --no-merges --pretty=format:'%s' -n 50)
           fi
+          # Faqat "uz: " bilan boshlangan (o'zbekcha) commit xabarlari reliz izohiga kiradi.
+          CHANGES=$(printf '%s\n' "$CHANGES" | sed -n 's/^uz: *//p' | head -n 30 | sed 's/^/- /')
           {
             echo "Yangilanish sababi: $REASON"
             echo ""
