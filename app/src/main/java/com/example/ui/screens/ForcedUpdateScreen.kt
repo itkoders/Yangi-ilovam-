@@ -54,6 +54,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import com.example.R
 import com.example.domain.update.AppUpdateInfo
 import com.example.domain.update.AppUpdateInstaller
@@ -129,6 +137,13 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
             contentDescription = "Yangilaniş",
             contentScale = ContentScale.Crop,
             alignment = BiasAlignment(0.43f, -0.2f),
+            modifier = Modifier
+                .fillMaxSize()
+                .alpha(heroAlpha)
+                .scale(zoom)
+        )
+        // Video tayyor bo'lgach rasm ustiga chiqadi; video bo'lmasa rasm qoladi
+        UpdateHeroVideo(
             modifier = Modifier
                 .fillMaxSize()
                 .alpha(heroAlpha)
@@ -384,6 +399,45 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
 private fun UpdateProgress.Downloading.percentOf(): Int =
     if (totalBytes > 0) (doneBytes * 100 / totalBytes).toInt().coerceIn(0, 100)
     else percent.coerceIn(0, 100)
+
+/** Fon video: cheksiz, ovozsiz takrorlanadi. Yuklanmasa, ostidagi rasm ko'rinib turadi. */
+@Composable
+private fun UpdateHeroVideo(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var ready by remember { mutableStateOf(false) }
+    val player = remember {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri("android.resource://${context.packageName}/raw/update_hero_video"))
+            repeatMode = Player.REPEAT_MODE_ONE
+            volume = 0f
+            playWhenReady = true
+            prepare()
+        }
+    }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                ready = true
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+    AndroidView(
+        modifier = modifier.alpha(if (ready) 1f else 0f),
+        factory = { ctx ->
+            PlayerView(ctx).apply {
+                useController = false
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                this.player = player
+            }
+        }
+    )
+}
 
 /** Ilova yaratuvchisi (ekranda ko'rsatiladi). */
 const val APP_CREATOR = "Berdiqulov Quvonchbek"
