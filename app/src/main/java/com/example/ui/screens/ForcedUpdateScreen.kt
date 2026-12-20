@@ -82,6 +82,8 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
     var showNotes by remember { mutableStateOf(false) }
     val parsed = remember(info.releaseNotes) { parseReleaseNotes(info.releaseNotes) }
     LaunchedEffect(Unit) { entered = true }
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(info.apkSha256) { AppUpdateInstaller.syncOnLaunch(appContext, info.apkSha256) }
 
     val heroAlpha by animateFloatAsState(
         targetValue = if (entered) 1f else 0f,

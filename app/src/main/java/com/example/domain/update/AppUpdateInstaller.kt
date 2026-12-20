@@ -92,6 +92,32 @@ object AppUpdateInstaller {
         else UpdateProgress.Failed("Yuklab bölmadi: $error. Qayta urinib köring.")
     }
 
+    /** Yuklash tugagan, lekin o'rnatish uchun ruxsat kerak: tugma "o'rnatish" holatiga o'tadi. */
+    internal fun reportNeedsPermission() {
+        _progress.value = UpdateProgress.NeedsPermission
+    }
+
+    /**
+     * Ekran ochilganda (masalan, bildirishnomadan kirilganda) oldin yuklangan APK xesh bo'yicha
+     * tekshiriladi. To'g'ri bo'lsa, tugma darhol o'rnatish holatiga o'tadi. Yuklash ketayotgan bo'lsa tegilmaydi.
+     */
+    fun syncOnLaunch(context: Context, expectedSha256: String) {
+        if (expectedSha256.isBlank()) return
+        val appContext = context.applicationContext
+        scope.launch(Dispatchers.IO) {
+            val apk = pendingApk(appContext)
+            if (!apk.exists()) return@launch
+            val actual = runCatching { sha256Hex(apk) }.getOrNull() ?: return@launch
+            if (!actual.equals(expectedSha256, ignoreCase = true)) return@launch
+            withContext(Dispatchers.Main.immediate) {
+                val now = _progress.value
+                if (now !is UpdateProgress.Downloading && now != UpdateProgress.Installing) {
+                    _progress.value = UpdateProgress.NeedsPermission
+                }
+            }
+        }
+    }
+
     /** Baytlarni o'qish uchun qulay matn: 12.3 MB */
     fun formatMb(bytes: Long): String = String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0)
 
