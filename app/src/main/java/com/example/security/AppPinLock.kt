@@ -191,7 +191,15 @@ private fun PinLockContent(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("🎓 ITKODERS", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(R.drawable.pin_icon_graduation),
+                        contentDescription = null,
+                        modifier = Modifier.size(52.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("ITKODERS", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                }
                 Spacer(Modifier.height(12.dp))
                 Text(
                     title,
@@ -201,12 +209,20 @@ private fun PinLockContent(
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    subtitle,
-                    color = Color(0xFFD6E4FF),
-                    fontSize = 15.sp,
-                    textAlign = TextAlign.Center
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        subtitle,
+                        color = Color(0xFFD6E4FF),
+                        fontSize = 15.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Image(
+                        painter = painterResource(R.drawable.pin_icon_lock),
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -275,7 +291,11 @@ private fun PinLockContent(
                             .padding(horizontal = 18.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("👆", fontSize = 56.sp)
+                        Image(
+                            painter = painterResource(R.drawable.pin_icon_fingerprint),
+                            contentDescription = null,
+                            modifier = Modifier.size(60.dp)
+                        )
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Barmoq izi orqali kirish", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -288,7 +308,11 @@ private fun PinLockContent(
                                 .height(44.dp)
                                 .background(Color.White.copy(alpha = 0.35f))
                         )
-                        Text("🙂", fontSize = 50.sp)
+                        Image(
+                            painter = painterResource(R.drawable.pin_icon_face),
+                            contentDescription = null,
+                            modifier = Modifier.size(60.dp)
+                        )
                     }
                 }
 
@@ -369,7 +393,7 @@ fun PinSetupScreen(onSave: (String) -> Unit) {
     PinLockScreen(
         key = step,
         title = if (step == 1) "Xavfsizlik uchun PIN-kod o'rnating" else "PIN-kodni qayta kiriting",
-        subtitle = if (step == 1) "Ilovaga kirish uchun 4 xonali PIN kerak 🔒" else "Tasdiqlash uchun shu PIN ni yana kiriting",
+        subtitle = if (step == 1) "Ilovaga kirish uchun 4 xonali PIN kerak" else "Tasdiqlash uchun shu PIN ni yana kiriting",
         onComplete = { pin ->
             if (step == 1) {
                 first = pin
@@ -443,7 +467,7 @@ fun AppPinGate(content: @Composable () -> Unit) {
             }
             PinLockScreen(
                 title = "Ilovani qulfdan chiqaring",
-                subtitle = "Davom etish uchun PIN-kodni kiriting 🔒",
+                subtitle = "Davom etish uchun PIN-kodni kiriting",
                 onBiometric = if (bioOk && activity != null) {
                     { showBiometricPrompt(activity) { unlocked = true } }
                 } else null,
