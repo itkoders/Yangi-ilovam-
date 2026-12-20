@@ -43,6 +43,7 @@ class PreferencesStore(private val context: Context) {
     private val keyAdminKey = stringPreferencesKey("active_admin_key")
     private val keyThemeMode = stringPreferencesKey("app_theme_mode")
     private val keyAppPinHash = stringPreferencesKey("app_pin_hash")
+    private val keyWhatsNewSeen = stringPreferencesKey("whats_new_seen_version")
     private val keyAppPinLockDelay = intPreferencesKey("app_pin_lock_delay_sec")
     private val keyPortalKey = stringPreferencesKey("active_portal_key")
     private val keyPortalLogin = stringPreferencesKey("active_portal_login")
@@ -140,6 +141,13 @@ class PreferencesStore(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs[keyAppPinHash] = value
         }
+    }
+
+    /** "Yangiliklar" oynasi oxirgi ko'rsatilgan versiya nomi. */
+    val whatsNewSeenVersion: Flow<String> = context.dataStore.data.map { prefs -> prefs[keyWhatsNewSeen].orEmpty() }
+
+    suspend fun saveWhatsNewSeenVersion(version: String) {
+        context.dataStore.edit { prefs -> prefs[keyWhatsNewSeen] = version }
     }
 
     suspend fun saveThemeMode(mode: AppThemeMode) {
