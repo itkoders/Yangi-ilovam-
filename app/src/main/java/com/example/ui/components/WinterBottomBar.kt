@@ -129,7 +129,7 @@ private fun WinterNavButton(
                             text = if (item.badgeCount > 9) "9+" else item.badgeCount.toString(),
                             color = Color.White,
                             style = TextStyle(
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 lineHeight = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center,
@@ -144,9 +144,11 @@ private fun WinterNavButton(
             text = item.label,
             color = if (item.selected) Color.White else Color(0xFF1E2A44),
             fontSize = 11.sp,
+            lineHeight = 13.sp,
             fontWeight = if (item.selected) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = 2,
+            softWrap = true,
+            overflow = TextOverflow.Clip,
             textAlign = TextAlign.Center
         )
     }
