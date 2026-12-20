@@ -275,7 +275,7 @@ private fun PinLockContent(
                             .padding(horizontal = 18.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("👆", fontSize = 40.sp)
+                        Text("👆", fontSize = 56.sp)
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Barmoq izi orqali kirish", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -288,7 +288,7 @@ private fun PinLockContent(
                                 .height(44.dp)
                                 .background(Color.White.copy(alpha = 0.35f))
                         )
-                        Text("🙂", fontSize = 34.sp)
+                        Text("🙂", fontSize = 50.sp)
                     }
                 }
 
