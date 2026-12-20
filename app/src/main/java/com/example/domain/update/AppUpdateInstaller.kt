@@ -52,7 +52,7 @@ object AppUpdateInstaller {
     val progress: StateFlow<UpdateProgress> = _progress.asStateFlow()
 
     /** Foydalanuvchi "Yangilash" tugmasini bosganda. Ruxsat kutilayotgan bo'lsa, davom ettiradi. */
-    fun onUserTap(context: Context, url: String) {
+    fun onUserTap(context: Context, url: String, sha256: String = "") {
         val appContext = context.applicationContext
         if (_progress.value == UpdateProgress.NeedsPermission) {
             if (canInstallPackages(appContext)) {
@@ -66,18 +66,18 @@ object AppUpdateInstaller {
                 return
             }
         }
-        startAppUpdate(appContext, url)
+        startAppUpdate(appContext, url, sha256)
     }
 
     /**
      * Yuklashni foreground xizmatga topshiradi: ilova yopiq bo'lsa ham yuklash davom etadi,
      * tepadagi bildirishnomada MB holati ko'rinadi. Yuklanayotgan bo'lsa qayta boshlamaydi.
      */
-    fun startAppUpdate(context: Context, url: String) {
+    fun startAppUpdate(context: Context, url: String, sha256: String = "") {
         val appContext = context.applicationContext
         if (_progress.value is UpdateProgress.Downloading) return
         _progress.value = UpdateProgress.Downloading(0)
-        AppUpdateService.start(appContext, url)
+        AppUpdateService.start(appContext, url, sha256)
     }
 
     /** Xizmat yuklash baytlarini shu yerga uzatadi (ekran uchun). */
@@ -120,11 +120,14 @@ object AppUpdateInstaller {
         File(File(context.cacheDir, "updates"), "talim-nazorati-update.apk")
 
     /**
-     * APK ni yuklaydi. [onProgress] yuklangan foizni (0..100) beradi; hajm noma'lum bo'lsa -1.
+     * APK ni yuklaydi. Uzilgan yuklash qolgan joyidan davom etadi (HTTP Range).
+     * [expectedSha256] berilgan bo'lsa, yuklangan fayl shu xesh bilan tekshiriladi.
+     * [onProgress] yuklangan foizni (0..100) beradi; hajm noma'lum bo'lsa -1.
      */
     suspend fun downloadApk(
         context: Context,
         url: String,
+        expectedSha256: String = "",
         onProgress: (Int) -> Unit = {},
         onBytes: (done: Long, total: Long) -> Unit = { _, _ -> }
     ): Result<File> = withContext(Dispatchers.IO) {
@@ -133,19 +136,27 @@ object AppUpdateInstaller {
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
             val target = File(dir, "talim-nazorati-update.apk")
             val partial = File(dir, "talim-nazorati-update.part")
-            val request = Request.Builder()
+            val offset = if (partial.exists()) partial.length() else 0L
+            val builder = Request.Builder()
                 .url(url)
                 .header("User-Agent", "TalimNazorati-Android")
-                .build()
-            client.newCall(request).execute().use { response ->
+            if (offset > 0) builder.header("Range", "bytes=$offset-")
+            client.newCall(builder.build()).execute().use { response ->
+                if (response.code == 416) {
+                    // Qisman fayl to'liq emas yoki buzilgan: tozalab, keyingi urinishda boshidan olinadi.
+                    partial.delete()
+                    throw IOException("Yuklash qayta boshlanadi. Yana bosing.")
+                }
                 if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
                 val body = response.body ?: throw IOException("Bo'sh javob keldi.")
-                val total = body.contentLength()
-                onProgress(if (total > 0) 0 else -1)
+                val resumed = response.code == 206 && offset > 0
+                val base = if (resumed) offset else 0L
+                val total = if (body.contentLength() > 0) body.contentLength() + base else -1L
+                onProgress(if (total > 0) (base * 100 / total).toInt() else -1)
                 body.byteStream().use { input ->
-                    partial.outputStream().use { output ->
+                    java.io.FileOutputStream(partial, resumed).use { output ->
                         val buffer = ByteArray(64 * 1024)
-                        var done = 0L
+                        var done = base
                         var lastPct = -2
                         while (true) {
                             val read = input.read(buffer)
@@ -164,10 +175,30 @@ object AppUpdateInstaller {
                     }
                 }
             }
+            if (expectedSha256.isNotBlank()) {
+                val actual = sha256Hex(partial)
+                if (!actual.equals(expectedSha256.trim(), ignoreCase = true)) {
+                    partial.delete()
+                    throw IOException("Yuklangan fayl buzilgan (xesh mos kelmadi). Qayta yuklang.")
+                }
+            }
             if (target.exists()) target.delete()
             check(partial.renameTo(target)) { "Faylni saqlab bo'lmadi." }
             target
         }
+    }
+
+    private fun sha256Hex(file: File): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     fun canInstallPackages(context: Context): Boolean =

@@ -19,7 +19,9 @@ data class AppUpdateInfo(
     val latestVersionName: String,
     val downloadUrl: String,
     val releaseNotes: String,
-    val sourceLabel: String = ""
+    val sourceLabel: String = "",
+    /** GitHub bergan APK SHA-256 (hex, kichik harf). Bo'sh bo'lsa tekshirilmaydi. */
+    val apkSha256: String = ""
 )
 
 object AppUpdateChecker {
@@ -193,6 +195,7 @@ object AppUpdateChecker {
                 val htmlUrl = json.optString("html_url", "").trim()
 
                 var apkDownloadUrl = ""
+                var apkDigest = ""
                 val assets = json.optJSONArray("assets")
                 if (assets != null) {
                     for (i in 0 until assets.length()) {
@@ -201,6 +204,8 @@ object AppUpdateChecker {
                         val browserUrl = asset.optString("browser_download_url", "").trim()
                         if (name.endsWith(".apk", ignoreCase = true) && isSafeHttpsUrl(browserUrl)) {
                             apkDownloadUrl = browserUrl
+                            val digest = asset.optString("digest", "").trim().lowercase()
+                            if (digest.startsWith("sha256:")) apkDigest = digest.removePrefix("sha256:")
                             break
                         }
                     }
@@ -227,7 +232,8 @@ object AppUpdateChecker {
                         releaseNotes = releaseBody.ifBlank {
                             if (isNewer) "GitHub Releases orqali yangi versiya chiqarildi." else "Sizda eng so'nggi versiya o'rnatilgan."
                         },
-                        sourceLabel = "GitHub Releases ($slug)"
+                        sourceLabel = "GitHub Releases ($slug)",
+                        apkSha256 = if (targetUrl == apkDownloadUrl && apkDigest.matches(Regex("[0-9a-f]{64}"))) apkDigest else ""
                     )
                 )
             }

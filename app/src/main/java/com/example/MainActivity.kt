@@ -277,7 +277,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     pendingForced != null -> ForcedUpdateScreen(
                         info = pendingForced,
                         progress = updateProgress,
-                        onUpdate = { AppUpdateInstaller.onUserTap(context, pendingForced.downloadUrl) }
+                        onUpdate = { AppUpdateInstaller.onUserTap(context, pendingForced.downloadUrl, pendingForced.apkSha256) }
                     )
                     else -> BatteryAccessGate { AppBackground {
                         IntroAdGate {
@@ -1625,7 +1625,7 @@ private fun AuthenticatedAppShell(
             confirmButton = {
                 Button(
                     onClick = {
-                        AppUpdateInstaller.startAppUpdate(context, pendingUpdate.downloadUrl)
+                        AppUpdateInstaller.startAppUpdate(context, pendingUpdate.downloadUrl, pendingUpdate.apkSha256)
                         viewModel.dismissUpdatePrompt()
                     },
                     modifier = Modifier

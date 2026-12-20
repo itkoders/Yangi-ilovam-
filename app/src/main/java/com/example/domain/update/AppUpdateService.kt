@@ -30,12 +30,15 @@ class AppUpdateService : Service() {
 
     companion object {
         private const val EXTRA_URL = "update_url"
+        private const val EXTRA_SHA = "update_sha256"
         private const val CHANNEL_ID = "app_update_progress"
         private const val NOTIFICATION_ID = 7301
         private const val NOTIFY_STEP_BYTES = 256L * 1024
 
-        fun start(context: Context, url: String) {
-            val intent = Intent(context, AppUpdateService::class.java).putExtra(EXTRA_URL, url)
+        fun start(context: Context, url: String, sha256: String = "") {
+            val intent = Intent(context, AppUpdateService::class.java)
+                .putExtra(EXTRA_URL, url)
+                .putExtra(EXTRA_SHA, sha256)
             ContextCompat.startForegroundService(context, intent)
         }
     }
@@ -47,6 +50,7 @@ class AppUpdateService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val url = intent?.getStringExtra(EXTRA_URL)
+        val sha256 = intent?.getStringExtra(EXTRA_SHA).orEmpty()
         if (url.isNullOrBlank()) {
             stopSelf()
             return START_NOT_STICKY
@@ -67,6 +71,7 @@ class AppUpdateService : Service() {
             val result = AppUpdateInstaller.downloadApk(
                 context = applicationContext,
                 url = url,
+                expectedSha256 = sha256,
                 onBytes = { done, total ->
                     AppUpdateInstaller.reportBytes(done, total)
                     if (done - lastNotified >= NOTIFY_STEP_BYTES || (total > 0 && done >= total)) {
