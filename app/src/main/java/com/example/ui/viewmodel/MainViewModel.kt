@@ -478,11 +478,16 @@ class MainViewModel(
                         }.toDouble() / todayAtt.size.toDouble()) * 100.0
                     } else 0.0
 
-                    val hwDonePct = if (visibleHomework.isNotEmpty()) {
-                        (visibleHomework.count { it.statusEnum() == HomeworkStatus.BAJARILDI }.toDouble() / visibleHomework.size.toDouble()) * 100.0
+                    // Kunlik ko'rsatkichlar: yarim tundan keyin 0 dan boshlanadi (faqat bugungi yozuvlar)
+                    val todayHomework = visibleHomework.filter { it.assignedDate == todayStr }
+                    val hwDonePct = if (todayHomework.isNotEmpty()) {
+                        (todayHomework.count { it.statusEnum() == HomeworkStatus.BAJARILDI }.toDouble() / todayHomework.size.toDouble()) * 100.0
                     } else 0.0
 
-                    val avgTestPct = if (visibleAttempts.isNotEmpty()) visibleAttempts.map { it.percentage }.average() else 0.0
+                    val todayAttempts = visibleAttempts.filter {
+                        dayOfEpoch(if (it.submittedAtEpoch > 0L) it.submittedAtEpoch else it.createdAtEpoch) == todayStr
+                    }
+                    val avgTestPct = if (todayAttempts.isNotEmpty()) todayAttempts.map { it.percentage }.average() else 0.0
                     val avgRating = if (analytics.isNotEmpty()) analytics.map { it.overallRatingScore }.average() else 0.0
                     val totalDebt = analytics.sumOf { it.currentMonthDebt }
                     val unreadNotifs = visibleNotifications.count { !it.read }
@@ -2405,6 +2410,13 @@ class MainViewModel(
         private const val TAG = "MainViewModel"
 
         fun todayDate(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+        /** Epoch (ms yoki s) ni mahalliy sana (yyyy-MM-dd) ga aylantiradi. */
+        fun dayOfEpoch(epoch: Long): String {
+            if (epoch <= 0L) return ""
+            val millis = if (epoch < 100_000_000_000L) epoch * 1000L else epoch
+            return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
+        }
         fun currentMonthKey(): String = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
         fun newAttemptKey(): String = "att_${UUID.randomUUID().toString().replace("-", "").take(16)}"
 
