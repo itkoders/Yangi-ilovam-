@@ -44,7 +44,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Ochiq PDF: sahifalar kerak bo'lganda bittadan chiziladi (xotirani tejaydi). */
+/** Oçiq PDF: sahifalar kerak bölganda bittadan çiziladi (xotirani tejaydi). */
 private class OpenPdf(private val renderer: PdfRenderer, private val pfd: ParcelFileDescriptor) {
     val pageCount: Int get() = renderer.pageCount
 
@@ -77,7 +77,7 @@ private fun openPdf(context: Context, base64: String): OpenPdf {
     return OpenPdf(PdfRenderer(pfd), pfd)
 }
 
-/** O'quvchi uchun: testga biriktirilgan savollar PDF'ini to'liq ekranda ko'rsatadi. */
+/** Öquvçi uçun: testga biriktirilgan savollar PDF'ini töliq ekranda körsatadi. */
 @Composable
 fun TestPdfDialog(dataBase64: String, title: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -116,7 +116,7 @@ fun TestPdfDialog(dataBase64: String, title: String, onDismiss: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    TextButton(onClick = onDismiss) { Text("Yopish") }
+                    TextButton(onClick = onDismiss) { Text("Yopiş") }
                 }
                 val current = doc
                 val err = error

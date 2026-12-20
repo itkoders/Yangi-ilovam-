@@ -21,7 +21,7 @@ object GradeTableRepository {
             PortalApi.getWithKey(query, "X-Access-Key", key)
         } else {
             val token = PortalApi.bearerToken?.takeIf { it.isNotBlank() }
-                ?: throw IOException("Sessiya tugagan. Kirish sahifasidan qayta kiring.")
+                ?: throw IOException("Sessiya tugagan. Kiriş sahifasidan qayta kiring.")
             PortalApi.getWithKey(query, "Authorization", "Bearer $token")
         }
         val columns = reply.optJSONArray("columns").objects().map {

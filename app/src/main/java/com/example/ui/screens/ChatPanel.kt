@@ -131,7 +131,7 @@ private val NameColors = listOf(
     Color(0xFFD63384)
 )
 
-/** Telegram uslubidagi ranglar: qorong'i va yorug' rejim uchun. */
+/** Telegram uslubidagi ranglar: qoronği va yoruğ rejim uçun. */
 private data class ChatPalette(
     val bg: Color,
     val header: Color,
@@ -189,8 +189,8 @@ private fun chatPalette(dark: Boolean): ChatPalette =
         )
     }
 
-/** O'qilgan xabarlar holati (xotirada: ilova ishlaguncha saqlanadi). */
-/** Har bir suhbatning oxirgi ko'rilgan vaqti. Telefonda saqlanadi (ilova qayta ochilganda ham). */
+/** Öqilgan xabarlar holati (xotirada: ilova işlagunça saqlanadi). */
+/** Har bir suhbatning oxirgi körilgan vaqti. Telefonda saqlanadi (ilova qayta oçilganda ham). */
 private object ChatSeenState {
     private val sessionStart: Long = System.currentTimeMillis()
     private var prefs: android.content.SharedPreferences? = null
@@ -211,7 +211,7 @@ private object ChatSeenState {
     }
 }
 
-/** Qo'llab-quvvatlash xizmati chatining ochilish ma'lumoti. */
+/** Qöllab-quvvatlaş xizmati chatining oçiliş malumoti. */
 private fun platformThread() = OpenThread(
     key = "platform",
     channel = ChatRepository.CHANNEL_PLATFORM,
@@ -266,7 +266,7 @@ private fun dayLabel(epoch: Long): String {
     }
 }
 
-/** Ro'yxat uchun vaqt: bugun soat, kecha yoki sana. */
+/** Röyxat uçun vaqt: bugun soat, kecha yoki sana. */
 private fun listTime(epoch: Long): String {
     if (epoch <= 0L) return ""
     val now = System.currentTimeMillis()
@@ -277,7 +277,7 @@ private fun listTime(epoch: Long): String {
     }
 }
 
-/** Xabarlarni ko'rinish tartibida sana ajratgichlari va guruhlar bilan tayyorlaydi. */
+/** Xabarlarni köriniş tartibida sana ajratgiçlari va guruhlar bilan tayyorlaydi. */
 private fun buildRows(messages: List<ChatMessage>): List<ChatRow> {
     val out = ArrayList<ChatRow>()
     var lastDay = ""
@@ -337,7 +337,7 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
                 last = t?.direct,
                 channel = ChatRepository.CHANNEL_DIRECT,
                 studentId = "",
-                primaryTag = "SHAXSIY",
+                primaryTag = "ŞAXSIY",
                 primaryTagColor = TagPurple,
                 iconRes = R.drawable.chat_header_owl,
                 blocked = t?.directBlocked == true
@@ -348,12 +348,12 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
         rows.add(
             ListRow(
                 key = "direct:${st.id}",
-                title = st.fullName.ifBlank { "Noma'lum öquvçi" },
+                title = st.fullName.ifBlank { "Nomalum öquvçi" },
                 subtitle = "Şaxsiy suhbat",
                 last = st.last,
                 channel = ChatRepository.CHANNEL_DIRECT,
                 studentId = st.id,
-                primaryTag = "SHAXSIY",
+                primaryTag = "ŞAXSIY",
                 primaryTagColor = TagPurple,
                 blocked = st.blocked,
                 avatar = st.avatar,
@@ -366,11 +366,11 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
             ListRow(
                 key = "peer:${peer.studentId}",
                 title = peer.title,
-                subtitle = "Sinfdosh",
+                subtitle = "Sinfdoş",
                 last = peer.last,
                 channel = ChatRepository.CHANNEL_PEER,
                 studentId = peer.studentId,
-                primaryTag = "SHAXSIY",
+                primaryTag = "ŞAXSIY",
                 primaryTagColor = PrimaryBlue,
                 iconRes = null,
                 verified = peer.verified,
@@ -385,7 +385,7 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
     )
 }
 
-/** Xabarlarni id bo'yicha birlashtiradi va vaqt bo'yicha tartiblaydi. */
+/** Xabarlarni id böyiça birlaştiradi va vaqt böyiça tartiblaydi. */
 private fun mergeChatMessages(old: List<ChatMessage>, incoming: List<ChatMessage>): List<ChatMessage> {
     val byId = LinkedHashMap<String, ChatMessage>()
     (old + incoming).forEach { byId[it.id] = it }
@@ -466,7 +466,7 @@ fun ChatHomeScreen(
     }
 }
 
-/** Test vaqtida ilovadan chiqqan o'quvchilar: sababi bilan. Blokdan faqat o'qituvchi chiqaradi. */
+/** Test vaqtida ilovadan çiqqan öquvçilar: sababi bilan. Blokdan faqat öqituvçi çiqaradi. */
 @Composable
 private fun TestBlocksDialog(identity: ChatIdentity, canUnblock: Boolean, onDismiss: () -> Unit) {
     var items by remember { mutableStateOf<List<TestBlockRepository.TeacherBlockItem>?>(null) }
@@ -525,7 +525,7 @@ private fun TestBlocksDialog(identity: ChatIdentity, canUnblock: Boolean, onDism
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Yopish") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Yopiş") } }
     )
 }
 
@@ -612,15 +612,15 @@ private fun ChatListView(
                 }
                 Spacer(Modifier.size(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FolderTab("Barchasi", unreadTotal, filter == 0, p) { filter = 0 }
-                    FolderTab("Shaxsiy", unreadDirect, filter == 1, p) { filter = 1 }
+                    FolderTab("Barçasi", unreadTotal, filter == 0, p) { filter = 0 }
+                    FolderTab("Şaxsiy", unreadDirect, filter == 1, p) { filter = 1 }
                     FolderTab("Markaz", unreadCenter, filter == 2, p) { filter = 2 }
                 }
                 Spacer(Modifier.size(8.dp))
                 TextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text(if (isStaff) "Öquvçi qidiriş" else "Qidirish") },
+                    placeholder = { Text(if (isStaff) "Öquvçi qidiriş" else "Qidiriş") },
                     singleLine = true,
                     shape = RoundedCornerShape(22.dp),
                     colors = TextFieldDefaults.colors(
@@ -657,7 +657,7 @@ private fun ChatListView(
                 if (identity.isParent && query.trim().isNotEmpty() && classmates.isNotEmpty()) {
                     item(key = "cm_header") {
                         Text(
-                            text = "Sinfdoshlar",
+                            text = "Sinfdoşlar",
                             style = MaterialTheme.typography.labelLarge,
                             color = p.sub,
                             modifier = Modifier.fillMaxWidth().background(p.header).padding(horizontal = 16.dp, vertical = 6.dp)
@@ -750,13 +750,13 @@ private fun ChatListView(
                                 .onSuccess { count ->
                                     draft = ""
                                     showCompose = false
-                                    info = "$count ta o'quvchiga yuborildi"
+                                    info = "$count ta öquvçiga yuborildi"
                                 }
                                 .onFailure { error = it.localizedMessage ?: "Yuborilmadi" }
                             sending = false
                         }
                     }
-                ) { Text("Yuborish") }
+                ) { Text("Yuboriş") }
             },
             dismissButton = {
                 TextButton(onClick = { showCompose = false }) { Text("Bekor qiliş") }
@@ -800,11 +800,11 @@ private fun ChatListView(
                             channel = ChatRepository.CHANNEL_PEER,
                             studentId = c.id,
                             title = c.fullName,
-                            subtitle = "Sinfdosh",
+                            subtitle = "Sinfdoş",
                             verified = false
                         )
                     )
-                }) { Text("Yozish") }
+                }) { Text("Yoziş") }
             },
             dismissButton = {
                 TextButton(onClick = {
@@ -856,7 +856,7 @@ private fun ClassmateRow(c: ChatClassmate, p: ChatPalette, onClick: () -> Unit) 
     }
 }
 
-/** Barcha o'qituvchilar uchun bir xil bayqush avatari. */
+/** Barça öqituvçilar uçun bir xil bayquş avatari. */
 @Composable
 private fun TeacherAvatar(size: Dp) {
     // Bayqush: oltin-ko'k halqa, yumshoq soya va to'q fon bilan ajralib turadi
@@ -880,7 +880,7 @@ private fun TeacherAvatar(size: Dp) {
     }
 }
 
-/** Rasm bo'lsa rasmni, bo'lmasa ism bosh harfli avatarni ko'rsatadi. O'qituvchi bo'lsa bayqush. */
+/** Rasm bölsa rasmni, bölmasa ism boş harfli avatarni körsatadi. Öqituvçi bölsa bayquş. */
 @Composable
 private fun AvatarPhoto(b64: String, name: String, size: Dp, isTeacher: Boolean = false) {
     if (isTeacher) {
@@ -900,7 +900,7 @@ private fun AvatarPhoto(b64: String, name: String, size: Dp, isTeacher: Boolean 
     }
 }
 
-/** O'quvchi o'z profilini tahrirlaydi: rasm va bio (160 belgigacha). */
+/** Öquvçi öz profilini tahrirlaydi: rasm va bio (160 belgigaça). */
 @Composable
 private fun ParentProfileDialog(identity: ChatIdentity, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -985,7 +985,7 @@ private fun ParentProfileDialog(identity: ChatIdentity, onDismiss: () -> Unit) {
                         saving = false
                     }
                 }
-            ) { Text(if (saving) "Saqlanmoqda..." else "Saqlash") }
+            ) { Text(if (saving) "Saqlanmoqda..." else "Saqlaş") }
         },
         dismissButton = {
             TextButton(onClick = { if (!saving) onDismiss() }) { Text("Bekor qiliş") }
@@ -1030,7 +1030,7 @@ private fun ChatListItem(row: ListRow, unread: Boolean, p: ChatPalette, onClick:
     val isSupport = row.key == "platform"
     val last = row.last
     val preview = when {
-        last == null -> "Hali xabar yo'q"
+        last == null -> "Hali xabar yöq"
         last.mine -> "Siz: ${last.body}"
         row.primaryTag == "MARKAZ" && last.senderName.isNotBlank() -> "${last.senderName}: ${last.body}"
         else -> last.body
@@ -1231,7 +1231,7 @@ private fun ChatThreadView(
                 sending = true
                 val b64 = withContext(Dispatchers.IO) { encodeChatImage(context, uri) }
                 sending = false
-                if (b64 == null) error = "Rasmni yuborib bo'lmadi"
+                if (b64 == null) error = "Rasmni yuborib bölmadi"
                 else sendMedia("IMAGE", "Rasm", b64)
             }
         }
@@ -1240,7 +1240,7 @@ private fun ChatThreadView(
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             recorder = VoiceRecorder.start(context)
-            if (recorder == null) error = "Ovoz yozib bo'lmadi"
+            if (recorder == null) error = "Ovoz yozib bölmadi"
         } else {
             error = "Mikrofon ruxsati kerak"
         }
@@ -1308,7 +1308,7 @@ private fun ChatThreadView(
                 }
                 if (isDirect || thread.channel == ChatRepository.CHANNEL_PEER) {
                     PillTextButton(
-                        text = if (blocked) "Blokdan çiqariş" else "Bloklash",
+                        text = if (blocked) "Blokdan çiqariş" else "Bloklaş",
                         color = if (blocked) Color(0xFF16A34A) else Color(0xFFE53935)
                     ) {
                         scope.launch {
@@ -1350,7 +1350,7 @@ private fun ChatThreadView(
                         Spacer(Modifier.height(12.dp))
                         Surface(shape = RoundedCornerShape(16.dp), color = p.header.copy(alpha = 0.85f)) {
                             Text(
-                                text = "Hali xabar yo'q. Birinchi xabarni yozing 👋",
+                                text = "Hali xabar yöq. Birinçi xabarni yozing 👋",
                                 style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center,
                                 color = p.text,
@@ -1401,7 +1401,7 @@ private fun ChatThreadView(
 
         if (blocked) {
             Text(
-                text = "Bu chat bloklangan. Blokdan chiqarib yozishingiz mumkin.",
+                text = "Bu chat bloklangan. Blokdan çiqarib yozişingiz mumkin.",
                 style = MaterialTheme.typography.bodySmall,
                 color = p.sub,
                 textAlign = TextAlign.Center,
@@ -1458,7 +1458,7 @@ private fun ChatThreadView(
                         modifier = Modifier.weight(1f)
                     )
                     if (canSend) {
-                        CircleAction(color = PrimaryBlue, enabled = true, description = "Yuborish") { send() }
+                        CircleAction(color = PrimaryBlue, enabled = true, description = "Yuboriş") { send() }
                     } else {
                         IconButton(onClick = { showStickers = true }) {
                             Icon(Icons.Default.Favorite, contentDescription = "Sovğa va stikerlar", tint = p.sub)
@@ -1492,7 +1492,7 @@ private val QUICK_REPLIES = listOf(
     "Tölov tasdiqlandi ✅",
     "Rahmat, murojaatingiz körib çiqildi.",
     "Savolingiz bölsa yozing.",
-    "Iltimos, markaz ma'lumotlarini tekşirib köring.",
+    "Iltimos, markaz malumotlarini tekşirib köring.",
     "Tizim yangilandi, qayta kirib köring."
 )
 
@@ -1543,7 +1543,7 @@ private fun StickerDialog(onDismiss: () -> Unit, onPick: (ChatSticker) -> Unit) 
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Yopish") }
+            TextButton(onClick = onDismiss) { Text("Yopiş") }
         }
     )
 }
@@ -1746,7 +1746,7 @@ private fun VoiceBody(msg: ChatMessage, mine: Boolean, p: ChatPalette) {
             ) {
                 Icon(
                     imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (playing) "To'xtatish" else "Ijro etiş",
+                    contentDescription = if (playing) "Töxtatiş" else "Ijro etiş",
                     tint = tint
                 )
             }
@@ -1760,7 +1760,7 @@ private fun VoiceBody(msg: ChatMessage, mine: Boolean, p: ChatPalette) {
     }
 }
 
-/** Ustoz/admin uchun chat kimligi: admin admin-kalit bilan, ustoz esa o'z UID'i bilan. */
+/** Ustoz/admin uçun chat kimligi: admin admin-kalit bilan, ustoz esa öz UIDi bilan. */
 fun staffChatIdentity(data: SessionData): ChatIdentity {
     val isAdmin = data.profile.role == "ADMIN"
     return ChatIdentity(
@@ -1792,7 +1792,7 @@ private fun PillTextButton(text: String, color: Color, onClick: () -> Unit) {
     }
 }
 
-/** Super Admin: foydalanuvchilar ro'yxati, ularga alohida yozish va hammaga yuborish. */
+/** Super Admin: foydalanuvçilar röyxati, ularga alohida yoziş va hammaga yuboriş. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -1883,8 +1883,8 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     val tabs = listOf(
                         Triple("Hammasi", null as String?, Icons.Default.Groups),
                         Triple("Adminlar", "ADMIN", Icons.Default.AdminPanelSettings),
-                        Triple("O'qituvchilar", "TEACHER", Icons.Default.School),
-                        Triple("O'quvchilar", "PARENT", Icons.Default.Person)
+                        Triple("Öqituvçilar", "TEACHER", Icons.Default.School),
+                        Triple("Öquvçilar", "PARENT", Icons.Default.Person)
                     )
                     tabs.forEach { (label, kind, icon) ->
                         NavigationBarItem(
@@ -2052,13 +2052,13 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                 .onSuccess { count ->
                                     draft = ""
                                     showBroadcast = false
-                                    info = "$count ta foydalanuvchiga yuborildi"
+                                    info = "$count ta foydalanuvçiga yuborildi"
                                 }
                                 .onFailure { error = it.localizedMessage ?: "Yuborilmadi" }
                             sending = false
                         }
                     }
-                ) { Text("Yuborish") }
+                ) { Text("Yuboriş") }
             },
             dismissButton = {
                 TextButton(onClick = { showBroadcast = false }) { Text("Bekor qiliş") }
@@ -2071,8 +2071,8 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 private fun SuperUserRow(user: SuperChatUser, p: ChatPalette, onOpen: () -> Unit, onToggleVerified: () -> Unit) {
     val kindLabel = when (user.kind) {
         "ADMIN" -> "Administrator"
-        "TEACHER" -> "O'qituvchi"
-        else -> "O'quvchi"
+        "TEACHER" -> "Öqituvçi"
+        else -> "Öquvçi"
     }
     Row(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 10.dp),

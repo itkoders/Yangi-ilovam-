@@ -59,7 +59,7 @@ import com.example.ui.theme.PrimaryBlueDark
 import com.example.ui.theme.SecondarySky
 import com.example.ui.theme.isAppDarkTheme
 
-/** Asosiy tugma rangi (ko'k o'rniga yumshoqroq indigo). */
+/** Asosiy tugma rangi (kök örniga yumşoqroq indigo). */
 private val PrimaryButtonColor = Color(0xFF1E5BE0)
 
 /**

@@ -32,7 +32,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/** Eksport davri. from/to = null bo'lsa — markaz ochilganidan bugungacha (hammasi). */
+/** Eksport davri. from/to = null bölsa — markaz oçilganidan bugungaça (hammasi). */
 data class ExportPeriod(val from: String?, val to: String?)
 
 private const val DAY_PATTERN = "yyyy-MM-dd"
@@ -44,7 +44,7 @@ private fun lastDayOfMonth(monthKey: String): String = runCatching {
     SimpleDateFormat(DAY_PATTERN, Locale.US).format(cal.time)
 }.getOrDefault("$monthKey-28")
 
-/** DatePicker UTC polunoch millisekundini beradi: sanani UTC bo'yicha o'giramiz. */
+/** DatePicker UTC polunoç millisekundini beradi: sanani UTC böyiça ögiramiz. */
 private fun dayToMillis(day: String): Long = runCatching {
     SimpleDateFormat(DAY_PATTERN, Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
         .parse(day)?.time
@@ -56,7 +56,7 @@ private fun millisToDay(millis: Long): String =
 
 /** Tanlangan davr matni: "Hammasi" yoki "2026-12-01 — 2026-12-13". */
 fun exportPeriodLabel(period: ExportPeriod?): String =
-    if (period?.from == null || period.to == null) "Hammasi (markaz ochilganidan)" else "${period.from} — ${period.to}"
+    if (period?.from == null || period.to == null) "Hammasi (markaz oçilganidan)" else "${period.from} — ${period.to}"
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -101,7 +101,7 @@ fun ExportPeriodDialog(
                         preset = "CUSTOM"
                     }
                     pickingFrom = null
-                }) { Text("Tanlash") }
+                }) { Text("Tanlaş") }
             },
             dismissButton = {
                 TextButton(onClick = { pickingFrom = null }) { Text("Bekor qiliş") }
@@ -140,16 +140,16 @@ fun ExportPeriodDialog(
                 Spacer(Modifier.height(12.dp))
                 if (preset == "ALL") {
                     Text(
-                        text = "Markaz oçilgan kundan boşlab bugungaça bölgan barça ma'lumotlar.",
+                        text = "Markaz oçilgan kundan boşlab bugungaça bölgan barça malumotlar.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 } else {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text("Boshlanish: $fromText", modifier = Modifier.weight(1f))
+                        Text("Boşlaniş: $fromText", modifier = Modifier.weight(1f))
                         TextButton(onClick = { pickingFrom = true }) { Text("Kalendar") }
                     }
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text("Tugash: $toText", modifier = Modifier.weight(1f))
+                        Text("Tugaş: $toText", modifier = Modifier.weight(1f))
                         TextButton(onClick = { pickingFrom = false }) { Text("Kalendar") }
                     }
                     Spacer(Modifier.height(4.dp))

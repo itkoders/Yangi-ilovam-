@@ -124,7 +124,7 @@ import com.example.ui.viewmodel.SessionData
 import java.util.Locale
 
 private enum class AdminSectionTab(val labelUz: String) {
-    TEACHERS("O'qituvchilar"),
+    TEACHERS("Öqituvçilar"),
     GROUPS_STUDENTS("Guruh & Öquvçi"),
     KPI_PAYROLL("Moliya & KPI"),
     CENTER_SECURITY("Markaz & Xavfsizlik")
@@ -301,7 +301,7 @@ fun AdminPanelScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "${data.center.name} • To'liq markaz nazorati",
+                                    text = "${data.center.name} • Töliq markaz nazorati",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Color.White.copy(alpha = 0.88f)
                                 )
@@ -312,9 +312,9 @@ fun AdminPanelScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            AdminHeroMetric("O'qituvchilar", "${data.teachers.size} ta")
-                            AdminHeroMetric("Ulangan / Kutish", "$activeClaimedCount / $pendingCount")
-                            AdminHeroMetric("Guruh / O'quvchi", "${data.groups.size} / ${data.students.size}")
+                            AdminHeroMetric("Öqituvçilar", "${data.teachers.size} ta")
+                            AdminHeroMetric("Ulangan / Kutiş", "$activeClaimedCount / $pendingCount")
+                            AdminHeroMetric("Guruh / Öquvçi", "${data.groups.size} / ${data.students.size}")
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(
@@ -376,7 +376,7 @@ fun AdminPanelScreen(
                                 }
                                 Spacer(Modifier.width(10.dp))
                                 ModernToolbarButton(
-                                    text = "Qo'shish",
+                                    text = "Qöşiş",
                                     icon = Icons.Default.PersonAdd,
                                     tone = ToolbarButtonTone.PRIMARY,
                                     onClick = {
@@ -393,7 +393,7 @@ fun AdminPanelScreen(
                         item {
                             EmptyStateCard(
                                 title = "Öqituvçilar hali qöşilmagan",
-                                subtitle = "\"Qo'shish\" tugmasini bosing — avtomatik login va kirish kodi yaratiladi. O'qituvchi kirish oynasida shu kod bilan o'z paneliga kiradi."
+                                subtitle = "\"Qöşiş\" tugmasini bosing — avtomatik login va kiriş kodi yaratiladi. Öqituvçi kiriş oynasida şu kod bilan öz paneliga kiradi."
                             )
                         }
                     } else {
@@ -414,13 +414,13 @@ fun AdminPanelScreen(
                                     val text = onBuildInviteText(teacher)
                                     val shared = sharePlainTextSafely(
                                         context = context,
-                                        subject = "TA'LIM NAZORATI — Öqituvçi kiriş kodi",
+                                        subject = "TALIM NAZORATI — Öqituvçi kiriş kodi",
                                         chooserTitle = "Öqituvçiga yuboriş",
                                         text = text
                                     )
                                     if (!shared) {
                                         clipboardManager.setText(AnnotatedString(text))
-                                        onShowMessage("Matn nusxalandi — Telegram yoki SMS orqali yuborishingiz mumkin.")
+                                        onShowMessage("Matn nusxalandi — Telegram yoki SMS orqali yuborişingiz mumkin.")
                                     }
                                 },
                                 onRegenerateCode = { onRegenerateTeacherCode(teacher) },
@@ -443,7 +443,7 @@ fun AdminPanelScreen(
                             Text("Öquvçilarni ustozga biriktiriş", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Biriktirilmagan o'quvchilar: $unassigned ta",
+                                "Biriktirilmagan öquvçilar: $unassigned ta",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -479,7 +479,7 @@ fun AdminPanelScreen(
                                 ) {
                                     Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                     Text(
-                                        "$studentCount o'quvchi • $groupCount guruh",
+                                        "$studentCount öquvçi • $groupCount guruh",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -502,7 +502,7 @@ fun AdminPanelScreen(
                                 FilterChip(
                                     selected = selectedFilterTeacherId == null,
                                     onClick = { selectedFilterTeacherId = null },
-                                    label = { Text("Barchasi (${data.groups.size})") }
+                                    label = { Text("Barçasi (${data.groups.size})") }
                                 )
                                 data.teachers.forEach { t ->
                                     FilterChip(
@@ -538,7 +538,7 @@ fun AdminPanelScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     StatusPill(
-                                        text = "${grpStudents.size} o'quvchi",
+                                        text = "${grpStudents.size} öquvçi",
                                         containerColor = PrimaryContainerBlue,
                                         contentColor = PrimaryBlue
                                     )
@@ -557,11 +557,11 @@ fun AdminPanelScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "O'rtacha reyting: ${String.format(Locale.US, "%.1f ball", grpAvg)}",
+                                    text = "Örtaça reyting: ${String.format(Locale.US, "%.1f ball", grpAvg)}",
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 Text(
-                                    text = if (grpDebt > 0) "Qarz: ${formatSoum(grpDebt)}" else "Qarzdorlik yo'q",
+                                    text = if (grpDebt > 0) "Qarz: ${formatSoum(grpDebt)}" else "Qarzdorlik yöq",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (grpDebt > 0) ErrorRed else SuccessGreen
                                 )
@@ -575,7 +575,7 @@ fun AdminPanelScreen(
                                 Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = PrimaryBlue)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "O'quvchilarni guruhlar orasida ko'chirish (${data.students.size})",
+                                    text = "Öquvçilarni guruhlar orasida köçiriş (${data.students.size})",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -611,7 +611,7 @@ fun AdminPanelScreen(
                                             )
                                         }
                                         ModernToolbarButton(
-                                            text = "Ko'chirish",
+                                            text = "Köçiriş",
                                             icon = Icons.Default.SwapHoriz,
                                             tone = ToolbarButtonTone.OUTLINED,
                                             onClick = { transferTargetStudent = stu },
@@ -683,7 +683,7 @@ fun AdminPanelScreen(
                                     )
                                 }
                                 StatusPill(
-                                    text = "${finance.collectionRatePercent.toInt()}% yig'ildi",
+                                    text = "${finance.collectionRatePercent.toInt()}% yiğildi",
                                     containerColor = PrimaryContainerBlue,
                                     contentColor = PrimaryBlue
                                 )
@@ -732,7 +732,7 @@ fun AdminPanelScreen(
                     if (data.teacherKpis.isEmpty()) {
                         item {
                             EmptyStateCard(
-                                title = "KPI ma'lumotlari mavjud emas",
+                                title = "KPI malumotlari mavjud emas",
                                 subtitle = "Avval öqituvçi qöşing va unga guruhlarni biriktiring."
                             )
                         }
@@ -744,7 +744,7 @@ fun AdminPanelScreen(
                                     val slipText = MainViewModel.buildTeacherPayrollText(data.center.name, monthKey, kpi)
                                     val shared = sharePlainTextSafely(
                                         context = context,
-                                        subject = "TA'LIM NAZORATI — Oylik hisobot varaqasi",
+                                        subject = "TALIM NAZORATI — Oylik hisobot varaqasi",
                                         chooserTitle = "Oylik varaqasini ulaşiş",
                                         text = slipText
                                     )
@@ -765,7 +765,7 @@ fun AdminPanelScreen(
                             Text("Markaz nomi va umumiy baholaş tizimi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "Test % va Uy vazifasi % yig'indisi 100% bo'lishi shart. Davomat ballga kirmaydi.",
+                                text = "Test % va Uy vazifasi % yiğindisi 100% bölişi şart. Davomat ballga kirmaydi.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -853,7 +853,7 @@ fun AdminPanelScreen(
                                     onDismissRequest = { showResetConfirm = false },
                                     title = { Text("Bugungi natijalarni 0 qiliş") },
                                     text = {
-                                        Text("Ota-ona kabinetida bugungi davomat, test, vazifa va reyting 0 dan boshlanadi. Ma'lumot o'chirilmaydi, tarix saqlanadi.")
+                                        Text("Ota-ona kabinetida bugungi davomat, test, vazifa va reyting 0 dan boşlanadi. Malumot öçirilmaydi, tarix saqlanadi.")
                                     },
                                     confirmButton = {
                                         TextButton(onClick = {
@@ -910,7 +910,7 @@ fun AdminPanelScreen(
                                     )
                                 }
                                 StatusPill(
-                                    text = if (hasAdminCode) "Faol (himoyalangan)" else "O'rnatilmagan",
+                                    text = if (hasAdminCode) "Faol (himoyalangan)" else "Örnatilmagan",
                                     containerColor = if (hasAdminCode) SuccessContainer else WarningContainer,
                                     contentColor = if (hasAdminCode) SuccessGreen else WarningAmber
                                 )
@@ -966,14 +966,14 @@ fun AdminPanelScreen(
                                 Icon(Icons.Default.Campaign, contentDescription = null, tint = PrimaryBlue)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "Markaz böylab e'lon yuboriş",
+                                    text = "Markaz böylab elon yuboriş",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                text = "Yuborilgan e'lon barça öqituvçilarning xabarlar bölimi va Android bildirişnomalariga boradi.",
+                                text = "Yuborilgan elon barça öqituvçilarning xabarlar bölimi va Android bildirişnomalariga boradi.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -981,7 +981,7 @@ fun AdminPanelScreen(
                             OutlinedTextField(
                                 value = broadcastTitle,
                                 onValueChange = { broadcastTitle = it },
-                                label = { Text("E'lon sarlavhasi") },
+                                label = { Text("Elon sarlavhasi") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth().testTag("admin_broadcast_title")
                             )
@@ -989,20 +989,20 @@ fun AdminPanelScreen(
                             OutlinedTextField(
                                 value = broadcastMessage,
                                 onValueChange = { broadcastMessage = it },
-                                label = { Text("E'lon matni") },
+                                label = { Text("Elon matni") },
                                 minLines = 2,
                                 maxLines = 4,
                                 modifier = Modifier.fillMaxWidth().testTag("admin_broadcast_message")
                             )
                             Spacer(Modifier.height(10.dp))
                             ModernPrimaryButton(
-                                text = "Barçaga e'lon yuboriş",
+                                text = "Barçaga elon yuboriş",
                                 icon = Icons.AutoMirrored.Filled.Send,
                                 onClick = {
                                     val cleanTitle = broadcastTitle.trim()
                                     val cleanMsg = broadcastMessage.trim()
                                     if (cleanTitle.isBlank() || cleanMsg.isBlank()) {
-                                        onShowMessage("E'lon sarlavhasi va matnini kiriting.")
+                                        onShowMessage("Elon sarlavhasi va matnini kiriting.")
                                     } else {
                                         onSendBroadcast(cleanTitle, cleanMsg)
                                         broadcastTitle = ""
@@ -1118,7 +1118,7 @@ fun AdminPanelScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 ModernToolbarButton(
-                                    text = "Nusxalash",
+                                    text = "Nusxalaş",
                                     icon = Icons.Default.ContentCopy,
                                     tone = ToolbarButtonTone.OUTLINED,
                                     onClick = {
@@ -1183,7 +1183,7 @@ fun AdminPanelScreen(
             onDismissRequest = { deleteConfirmTeacher = null },
             title = { Text("Öqituvçini öçiriş") },
             text = {
-                Text("${target.fullName} ro'yxatdan o'chiriladi va uning kirish kodi (${target.portalCode}) darhol bekor qilinadi. Davom etasizmi?")
+                Text("${target.fullName} röyxatdan öçiriladi va uning kiriş kodi (${target.portalCode}) darhol bekor qilinadi. Davom etasizmi?")
             },
             confirmButton = {
                 TextButton(
@@ -1193,7 +1193,7 @@ fun AdminPanelScreen(
                     },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("O'chirish", color = ErrorRed)
+                    Text("Öçiriş", color = ErrorRed)
                 }
             },
             dismissButton = {
@@ -1211,7 +1211,7 @@ fun AdminPanelScreen(
         AlertDialog(
             onDismissRequest = { deleteConfirmGroup = null },
             title = { Text("Guruhni öçiriş") },
-            text = { Text("${grp.name} guruhi o'chirilsinmi? Guruhdagi o'quvchilar \"Guruhsiz\" holatga o'tkaziladi.") },
+            text = { Text("${grp.name} guruhi öçirilsinmi? Guruhdagi öquvçilar \"Guruhsiz\" holatga ötkaziladi.") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1219,7 +1219,7 @@ fun AdminPanelScreen(
                         deleteConfirmGroup = null
                     },
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("O'chirish", color = ErrorRed) }
+                ) { Text("Öçiriş", color = ErrorRed) }
             },
             dismissButton = {
                 TextButton(
@@ -1242,7 +1242,7 @@ fun AdminPanelScreen(
                         deleteConfirmTest = null
                     },
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("O'chirish", color = ErrorRed) }
+                ) { Text("Öçiriş", color = ErrorRed) }
             },
             dismissButton = {
                 TextButton(
@@ -1259,7 +1259,7 @@ fun AdminPanelScreen(
         }
         AlertDialog(
             onDismissRequest = { transferTargetStudent = null },
-            title = { Text("${stu.fullName} — Guruhga ko'chirish") },
+            title = { Text("${stu.fullName} — Guruhga köçiriş") },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     data.groups.forEach { grp ->
@@ -1293,7 +1293,7 @@ fun AdminPanelScreen(
                         transferTargetStudent = null
                     },
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Ko'chirish") }
+                ) { Text("Köçiriş") }
             },
             dismissButton = {
                 TextButton(
@@ -1356,7 +1356,7 @@ private fun TeacherAdminCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(teacher.fullName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    text = "${teacher.subject} • Ulush: ${teacher.salaryPercent.toInt()}%" +
+                    text = "${teacher.subject} • Uluş: ${teacher.salaryPercent.toInt()}%" +
                         if (teacher.phone.isNotBlank()) " • ${teacher.phone}" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1403,13 +1403,13 @@ private fun TeacherAdminCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ModernIconSquircleButton(
                         icon = Icons.Default.ContentCopy,
-                        contentDescription = "Nusxalash",
+                        contentDescription = "Nusxalaş",
                         tint = PrimaryBlue,
                         onClick = onCopyCreds
                     )
                     ModernIconSquircleButton(
                         icon = Icons.Default.Share,
-                        contentDescription = "Ulashish",
+                        contentDescription = "Ulaşiş",
                         tint = PrimaryBlue,
                         onClick = onShareInvite
                     )
@@ -1474,12 +1474,12 @@ private fun TeacherAdminCard(
                 )
                 ModernIconSquircleButton(
                     icon = Icons.Default.Edit,
-                    contentDescription = "Tahrirlash",
+                    contentDescription = "Tahrirlaş",
                     onClick = onEdit
                 )
                 ModernIconSquircleButton(
                     icon = Icons.Default.Delete,
-                    contentDescription = "O'chirish",
+                    contentDescription = "Öçiriş",
                     tint = ErrorRed,
                     onClick = onDelete
                 )
@@ -1503,10 +1503,10 @@ private fun TeacherKpiCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(t.fullName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("${t.subject} • ${kpi.groupCount} guruh • ${kpi.studentCount} o'quvchi", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${t.subject} • ${kpi.groupCount} guruh • ${kpi.studentCount} öquvçi", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             StatusPill(
-                text = "Ulush ${t.salaryPercent.toInt()}%",
+                text = "Uluş ${t.salaryPercent.toInt()}%",
                 containerColor = PrimaryContainerBlue,
                 contentColor = PrimaryBlue
             )
@@ -1556,7 +1556,7 @@ private fun TeacherKpiCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             ModernToolbarButton(
-                text = "Ulashish",
+                text = "Ulaşiş",
                 icon = Icons.Default.Share,
                 tone = ToolbarButtonTone.OUTLINED,
                 onClick = onSharePayroll,
@@ -1623,7 +1623,7 @@ private fun ManagedTeacherEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Yangi o'qituvchi yaratish" else "O'qituvchini tahrirlash") },
+        title = { Text(if (existing == null) "Yangi öqituvçi yaratiş" else "Öqituvçini tahrirlaş") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1784,7 +1784,7 @@ private fun ManagedTeacherEditorDialog(
                     .heightIn(min = 48.dp)
                     .testTag("admin_teacher_save_btn")
             ) {
-                Text("Saqlash")
+                Text("Saqlaş")
             }
         },
         dismissButton = {

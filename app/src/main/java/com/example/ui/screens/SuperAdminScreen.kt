@@ -117,9 +117,9 @@ import java.util.Date
 import java.util.Locale
 
 private enum class SuperAdminFilter(val labelUz: String) {
-    ALL("Barchasi"),
+    ALL("Barçasi"),
     ACTIVE("Faol"),
-    SUSPENDED("To'xtatilgan")
+    SUSPENDED("Töxtatilgan")
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -192,7 +192,7 @@ fun SuperAdminHostScreen(
                     ?: defaultRenderUrl
             }
         }.onFailure { err ->
-            loadError = err.localizedMessage ?: "Super Admin ma'lumotlarini yuklaşda xatolik"
+            loadError = err.localizedMessage ?: "Super Admin malumotlarini yuklaşda xatolik"
         }
         isLoading = false
     }
@@ -310,7 +310,7 @@ fun SuperAdminHostScreen(
                                             }
                                         }
                                         IconButton(onClick = { refreshTick++ }) {
-                                            Icon(Icons.Default.Refresh, contentDescription = "Yangilash", tint = Color.White)
+                                            Icon(Icons.Default.Refresh, contentDescription = "Yangilaş", tint = Color.White)
                                         }
                                     }
 
@@ -321,8 +321,8 @@ fun SuperAdminHostScreen(
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         SuperMetricTile("Markazlar", "${stats.activeCenters}/${stats.totalCenters} faol")
-                                        SuperMetricTile("O'quvchilar", "${stats.totalStudents} nafar")
-                                        SuperMetricTile("O'qituvchilar", "${stats.totalTeachers} nafar")
+                                        SuperMetricTile("Öquvçilar", "${stats.totalStudents} nafar")
+                                        SuperMetricTile("Öqituvçilar", "${stats.totalTeachers} nafar")
                                         SuperMetricTile("Test urinişlari", "${stats.totalAttempts} ta")
                                         SuperMetricTile("Umumiy tuşum", formatSoum(stats.totalRevenue))
                                     }
@@ -362,7 +362,7 @@ fun SuperAdminHostScreen(
                                                         showMessage("Brauzerni oçib bölmadi.")
                                                     }
                                                 } else {
-                                                    showMessage("Render veb portal havolasini quyidagi OTA bo'limiga kiriting (https://...).")
+                                                    showMessage("Render veb portal havolasini quyidagi OTA bölimiga kiriting (https://...).")
                                                 }
                                             },
                                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
@@ -419,7 +419,7 @@ fun SuperAdminHostScreen(
                                     trailingIcon = {
                                         if (searchQuery.isNotEmpty()) {
                                             IconButton(onClick = { searchQuery = "" }) {
-                                                Icon(Icons.Default.Close, contentDescription = "Tozalash")
+                                                Icon(Icons.Default.Close, contentDescription = "Tozalaş")
                                             }
                                         }
                                     },
@@ -480,7 +480,7 @@ fun SuperAdminHostScreen(
                                                         )
                                                         isMutating = false
                                                         res.onSuccess {
-                                                            showMessage("${c.name}: holat ${if (active) "Faol" else "To'xtatilgan"} ga o'zgartirildi.")
+                                                            showMessage("${c.name}: holat ${if (active) "Faol" else "To'xtatilgan"} ga özgartirildi.")
                                                             refreshTick++
                                                         }.onFailure { err ->
                                                             showMessage(err.localizedMessage ?: "Xatolik")
@@ -547,7 +547,7 @@ fun SuperAdminHostScreen(
                                             )
                                             isMutating = false
                                             res.onSuccess {
-                                                showMessage("${c.name}: holat ${if (active) "Faol" else "To'xtatilgan"} ga o'zgartirildi.")
+                                                showMessage("${c.name}: holat ${if (active) "Faol" else "To'xtatilgan"} ga özgartirildi.")
                                                 refreshTick++
                                             }.onFailure { err ->
                                                 showMessage(err.localizedMessage ?: "Xatolik")
@@ -687,7 +687,7 @@ fun SuperAdminHostScreen(
                                         Icon(Icons.Default.Campaign, contentDescription = null, tint = PrimaryBlue)
                                         Spacer(Modifier.width(8.dp))
                                         Text(
-                                            text = "Global platforma e'loni",
+                                            text = "Global platforma eloni",
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -696,7 +696,7 @@ fun SuperAdminHostScreen(
                                     OutlinedTextField(
                                         value = annTitle,
                                         onValueChange = { annTitle = it },
-                                        label = { Text("E'lon sarlavhasi") },
+                                        label = { Text("Elon sarlavhasi") },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth()
                                     )
@@ -715,13 +715,13 @@ fun SuperAdminHostScreen(
                                             FilterChip(
                                                 selected = annTargetPlan == plan,
                                                 onClick = { annTargetPlan = plan },
-                                                label = { Text(if (plan == "ALL") "Barcha tariflar" else plan) }
+                                                label = { Text(if (plan == "ALL") "Barça tariflar" else plan) }
                                             )
                                         }
                                     }
                                     Spacer(Modifier.height(10.dp))
                                     ModernPrimaryButton(
-                                        text = "Global e'lon yuboriş",
+                                        text = "Global elon yuboriş",
                                         icon = Icons.AutoMirrored.Filled.Send,
                                         enabled = !isMutating,
                                         isLoading = isMutating,
@@ -738,7 +738,7 @@ fun SuperAdminHostScreen(
                                                 res.onSuccess {
                                                     annTitle = ""
                                                     annMessage = ""
-                                                    showMessage("Global e'lon barça faol markazlarga yuborildi.")
+                                                    showMessage("Global elon barça faol markazlarga yuborildi.")
                                                     refreshTick++
                                                 }.onFailure { err ->
                                                     showMessage(err.localizedMessage ?: "Xatolik")
@@ -751,7 +751,7 @@ fun SuperAdminHostScreen(
                                         Spacer(Modifier.height(10.dp))
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                                         Spacer(Modifier.height(8.dp))
-                                        Text("Sönggi e'lonlar", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                        Text("Sönggi elonlar", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                                         Spacer(Modifier.height(6.dp))
                                         announcements.take(4).forEach { ann ->
                                             val dt = if (ann.createdAtEpoch > 0L) {
@@ -828,7 +828,7 @@ fun SuperAdminHostScreen(
                     OutlinedTextField(
                         value = adminCode,
                         onValueChange = { adminCode = it },
-                        label = { Text("Boshlang'ich Admin kodi (kam. 6 belgi) *") },
+                        label = { Text("Boşlanğiç Admin kodi (kam. 6 belgi) *") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -878,7 +878,7 @@ fun SuperAdminHostScreen(
                         }
                     },
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Yaratish") }
+                ) { Text("Yaratiş") }
             },
             dismissButton = {
                 TextButton(
@@ -988,7 +988,7 @@ fun SuperAdminHostScreen(
                         }
                     },
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Saqlash") }
+                ) { Text("Saqlaş") }
             },
             dismissButton = {
                 TextButton(
@@ -1008,7 +1008,7 @@ fun SuperAdminHostScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "\"${target.center.name}\" markazi va uning barcha o'quvchilari, ustozlari, davomat, uy vazifa, test, to'lov va chat ma'lumotlari butunlay o'chadi. Bu qaytarib bo'lmaydi.",
+                        "\"${target.center.name}\" markazi va uning barça öquvçilari, ustozlari, davomat, uy vazifa, test, tölov va chat malumotlari butunlay öçadi. Bu qaytarib bölmaydi.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text("Tasdiq uçun markaz nomini aniq yozing:", style = MaterialTheme.typography.labelMedium)
@@ -1031,14 +1031,14 @@ fun SuperAdminHostScreen(
                             deleting = false
                             deleteTarget = null
                             res.onSuccess {
-                                showMessage("${target.center.name} markazi o'chirildi.")
+                                showMessage("${target.center.name} markazi öçirildi.")
                                 refreshTick++
                             }.onFailure { err ->
                                 showMessage(err.localizedMessage ?: "Öçirib bölmadi")
                             }
                         }
                     }
-                ) { Text("O'chirish", color = ErrorRed, fontWeight = FontWeight.Bold) }
+                ) { Text("Öçiriş", color = ErrorRed, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = { deleteTarget = null }, enabled = !deleting) { Text("Bekor qiliş") }
@@ -1051,7 +1051,7 @@ fun SuperAdminHostScreen(
         var nextAdminCode by remember(c.id) { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { resetKeyTarget = null },
-            title = { Text("${c.name} — Admin kodini tiklash") },
+            title = { Text("${c.name} — Admin kodini tiklaş") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -1081,7 +1081,7 @@ fun SuperAdminHostScreen(
                             isMutating = false
                             res.onSuccess {
                                 resetKeyTarget = null
-                                showMessage("${c.name} uchun yangi Admin kodi saqlandi.")
+                                showMessage("${c.name} uçun yangi Admin kodi saqlandi.")
                                 refreshTick++
                             }.onFailure { err ->
                                 showMessage(err.localizedMessage ?: "Kod tiklaşda xatolik")
@@ -1089,7 +1089,7 @@ fun SuperAdminHostScreen(
                         }
                     },
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Tiklash") }
+                ) { Text("Tiklaş") }
             },
             dismissButton = {
                 TextButton(
@@ -1149,7 +1149,7 @@ private fun SuperAdminCenterCard(
                     contentColor = PrimaryBlue
                 )
                 StatusPill(
-                    text = if (isActive) "Faol" else "To'xtatilgan",
+                    text = if (isActive) "Faol" else "Töxtatilgan",
                     containerColor = if (isActive) SuccessContainer else ErrorContainer,
                     contentColor = if (isActive) SuccessGreen else ErrorRed
                 )
@@ -1186,7 +1186,7 @@ private fun SuperAdminCenterCard(
                 onClick = { onToggleKeep(!overview.keepForever) },
                 enabled = !isMutating
             ) {
-                Text(if (overview.keepForever) "Himoyani olib taşlaş" else "Himoyalash")
+                Text(if (overview.keepForever) "Himoyani olib taşlaş" else "Himoyalaş")
             }
         }
         TextButton(
@@ -1202,7 +1202,7 @@ private fun SuperAdminCenterCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
-                Text("O'quvchilar", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Öquvçilar", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("${overview.studentCount}", style = MaterialTheme.typography.titleSmall.merge(TabularNumberStyle), fontWeight = FontWeight.Bold)
             }
             Column {
@@ -1210,7 +1210,7 @@ private fun SuperAdminCenterCard(
                 Text("${overview.teacherCount} / ${overview.groupCount}", style = MaterialTheme.typography.titleSmall.merge(TabularNumberStyle), fontWeight = FontWeight.Bold)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("Tushum", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Tuşum", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(formatSoum(overview.collectedRevenue), style = MaterialTheme.typography.titleSmall.merge(TabularNumberStyle), fontWeight = FontWeight.Bold, color = SuccessGreen)
             }
         }
@@ -1255,7 +1255,7 @@ private fun SuperAdminCenterCard(
     }
 }
 
-/** Tarif kartochkalari: nom, narx, o'quvchi limiti va imkoniyatlar. Tanlangan tarif ajralib turadi. */
+/** Tarif kartoçkalari: nom, narx, öquvçi limiti va imkoniyatlar. Tanlangan tarif ajralib turadi. */
 @Composable
 private fun TariffPlanPicker(
     tariffs: List<BillingRepository.Tariff>,
@@ -1311,7 +1311,7 @@ private fun TariffPlanPicker(
                     }
                     Text(priceText, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = PrimaryBlue)
                     Text(
-                        text = "${t.maxStudents} tagacha o'quvchi",
+                        text = "${t.maxStudents} tagaça öquvçi",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

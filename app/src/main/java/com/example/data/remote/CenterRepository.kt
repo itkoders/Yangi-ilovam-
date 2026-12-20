@@ -285,7 +285,7 @@ class CenterRepository(
     ): Result<Pair<UserProfile, TutoringCenter>> {
         val cleanCenterId = preferredCenterId?.trim().orEmpty()
         if (cleanCenterId.isBlank()) {
-            return Result.failure(IllegalStateException("Sessiya topilmadi. Qaytadan kirish kodini kiriting."))
+            return Result.failure(IllegalStateException("Sessiya topilmadi. Qaytadan kiriş kodini kiriting."))
         }
         if (role.equals(UserRole.ADMIN.name, ignoreCase = true) && accessKey.isNotBlank()) {
             PortalApi.adminKey = accessKey.trim()
@@ -305,15 +305,15 @@ class CenterRepository(
                 teacherRecord = teacherReply.optJSONObject("row")?.toTeacherRecord()
                 if (teacherRecord != null && !teacherRecord.active) {
                     return Result.failure(
-                        IllegalStateException("Sizning o'qituvchi hisobingiz administrator tomonidan vaqtincha bloklangan.")
+                        IllegalStateException("Sizning öqituvçi hisobingiz administrator tomonidan vaqtinça bloklangan.")
                     )
                 }
                 PortalApi.bearerToken = teacherReply.optString("token").takeIf { it.isNotBlank() }
                     ?: return Result.failure(
-                        IllegalStateException("Sessiya tiklanmadi. Kirish sahifasidan qayta kiring.")
+                        IllegalStateException("Sessiya tiklanmadi. Kiriş sahifasidan qayta kiring.")
                     )
                 val c = PortalApi.getDashboard().optJSONObject("center")
-                    ?: return Result.failure(IllegalStateException("Markaz topilmadi. Kirish sahifasidan qayta kiring."))
+                    ?: return Result.failure(IllegalStateException("Markaz topilmadi. Kiriş sahifasidan qayta kiring."))
                 TutoringCenter(
                     id = c.optString("id").ifBlank { cleanCenterId },
                     name = c.optString("name").ifBlank { "Ta'lim Nazorati Markazi" },
@@ -323,11 +323,11 @@ class CenterRepository(
                 )
             } else {
                 fetchCenterById(cleanCenterId)
-                    ?: return Result.failure(IllegalStateException("Markaz topilmadi. Kirish sahifasidan qayta kiring."))
+                    ?: return Result.failure(IllegalStateException("Markaz topilmadi. Kiriş sahifasidan qayta kiring."))
             }
             if (center.status.equals("SUSPENDED", ignoreCase = true)) {
                 return Result.failure(
-                    IllegalStateException("Ushbu markaz faoliyati Super Admin tomonidan vaqtincha to'xtatilgan.")
+                    IllegalStateException("Uşbu markaz faoliyati Super Admin tomonidan vaqtinça töxtatilgan.")
                 )
             }
 
@@ -406,7 +406,7 @@ class CenterRepository(
     ): Result<Pair<String, String>> {
         val cleanCode = PortalCredentialsGenerator.normalizeAdminCode(codeInput)
         if (!PortalCredentialsGenerator.isValidAdminCode(cleanCode)) {
-            return Result.failure(IllegalArgumentException("Admin kodi kamida 6 ta belgidan iborat bo'lishi kerak."))
+            return Result.failure(IllegalArgumentException("Admin kodi kamida 6 ta belgidan iborat bölişi kerak."))
         }
         val adminKey = PortalCredentialsGenerator.computeAdminKey(cleanCode)
         PortalApi.adminKey = adminKey
@@ -446,7 +446,7 @@ class CenterRepository(
     suspend fun updateAdminAccessCode(center: TutoringCenter, newCodeInput: String): Result<String> {
         val cleanCode = PortalCredentialsGenerator.normalizeAdminCode(newCodeInput)
         if (!PortalCredentialsGenerator.isValidAdminCode(cleanCode)) {
-            return Result.failure(IllegalArgumentException("Yangi Admin kodi kamida 6 ta belgidan iborat bo'lishi kerak."))
+            return Result.failure(IllegalArgumentException("Yangi Admin kodi kamida 6 ta belgidan iborat bölişi kerak."))
         }
         val newKey = PortalCredentialsGenerator.computeAdminKey(cleanCode)
         val now = nowEpochSec()
@@ -470,7 +470,7 @@ class CenterRepository(
         val cleanLogin = PortalCredentialsGenerator.normalizeLogin(loginInput)
         val cleanCode = PortalCredentialsGenerator.normalizeCode(codeInput)
         if (cleanLogin.isBlank() || cleanCode.isBlank()) {
-            return Result.failure(IllegalArgumentException("Login va kirish kodini to'liq kiriting."))
+            return Result.failure(IllegalArgumentException("Login va kiriş kodini töliq kiriting."))
         }
         return try {
             // Ustoz kirishi serverda tekshiriladi va UID'i saqlanadi: /api/center/login (mode=TEACHER)
@@ -479,7 +479,7 @@ class CenterRepository(
                 JSONObject().put("mode", "TEACHER").put("login", cleanLogin).put("code", cleanCode)
             )
             val inv = reply.optJSONObject("invite")
-                ?: return Result.failure(IllegalArgumentException("Login yoki kirish kodi noto'g'ri. Markaz administratoridan tekshiring."))
+                ?: return Result.failure(IllegalArgumentException("Login yoki kiriş kodi notöğri. Markaz administratoridan tekşiring."))
             PortalApi.adminKey = null
             PortalApi.bearerToken = reply.optString("token").takeIf { it.isNotBlank() }
             // Kirishdan oldin markaz ma'lumoti yuklanishi tekshiriladi: aks holda foydalanuvchi
@@ -491,7 +491,7 @@ class CenterRepository(
             } catch (e: Exception) {
                 PortalApi.bearerToken = null
                 return Result.failure(
-                    IllegalStateException("Markaz ma'lumotini yuklab bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.")
+                    IllegalStateException("Markaz malumotini yuklab bölmadi. Internetni tekşirib, qayta urinib köring.")
                 )
             }
             Result.success(inv.toTeacherInviteFromPortal())
@@ -1173,7 +1173,7 @@ class CenterRepository(
         val cleanLogin = PortalCredentialsGenerator.normalizeLogin(login)
         val cleanCode = PortalCredentialsGenerator.normalizeCode(code)
         if (cleanLogin.isBlank() || cleanCode.isBlank()) {
-            return Result.failure(IllegalArgumentException("Login va kirish kodini kiriting."))
+            return Result.failure(IllegalArgumentException("Login va kiriş kodini kiriting."))
         }
         val portalKey = PortalCredentialsGenerator.computePortalKey(cleanLogin, cleanCode)
         return try {
@@ -1183,10 +1183,10 @@ class CenterRepository(
                 JSONObject().put("login", cleanLogin).put("code", cleanCode)
             )
             val snapshotJson = reply.optJSONObject("snapshot")
-                ?: return Result.failure(IllegalArgumentException("Login yoki kirish kodi noto'g'ri. O'qituvchingizdan tekshiring."))
+                ?: return Result.failure(IllegalArgumentException("Login yoki kiriş kodi notöğri. Öqituvçingizdan tekşiring."))
             val snapshot = snapshotJson.toParentPortalSnapshot()
             if (!snapshot.parentPortalEnabled) {
-                return Result.failure(IllegalStateException("Ushbu o'quv markazida ota-ona kabineti vaqtincha o'chirilgan."))
+                return Result.failure(IllegalStateException("Uşbu öquv markazida ota-ona kabineti vaqtinça öçirilgan."))
             }
             Result.success(portalKey to snapshot)
         } catch (e: CancellationException) {
@@ -1376,7 +1376,7 @@ class CenterRepository(
             val resolvedEnd = if (resolvedMode == TestAvailabilityMode.CHEGARALANGAN.name) windowEndEpoch.coerceAtLeast(0L) else 0L
             if (resolvedMode == TestAvailabilityMode.CHEGARALANGAN.name && (resolvedStart <= 0L || resolvedEnd <= resolvedStart)) {
                 return Result.failure(
-                    IllegalArgumentException("Chegaralangan test uchun boshlanish va tugash vaqtini to'g'ri belgilang.")
+                    IllegalArgumentException("Çegaralangan test uçun boşlaniş va tugaş vaqtini töğri belgilang.")
                 )
             }
 
@@ -1779,7 +1779,7 @@ class CenterRepository(
     ): Result<String> {
         val clean = PortalCredentialsGenerator.normalizeAdminCode(codeInput)
         if (clean.length < 6) {
-            return Result.failure(IllegalArgumentException("Super Admin kaliti kamida 6 ta belgidan iborat bo'lishi kerak."))
+            return Result.failure(IllegalArgumentException("Super Admin kaliti kamida 6 ta belgidan iborat bölişi kerak."))
         }
         return try {
             // Kalit serverda tekshiriladi; ilovaga faqat vaqtinchalik token saqlanadi
@@ -1788,7 +1788,7 @@ class CenterRepository(
                 JSONObject().put("code", clean).put("setupFirstTime", setupNewMasterCode)
             )
             val token = reply.optString("token").takeIf { it.isNotBlank() }
-                ?: return Result.failure(IllegalStateException("Super Admin kirishi amalga oshmadi."))
+                ?: return Result.failure(IllegalStateException("Super Admin kirişi amalga oşmadi."))
             PortalApi.superToken = token
             Result.success(token)
         } catch (e: CancellationException) {
@@ -1838,7 +1838,7 @@ class CenterRepository(
             return Result.failure(IllegalArgumentException("Markaz nomini kiriting."))
         }
         if (!PortalCredentialsGenerator.isValidAdminCode(cleanCode)) {
-            return Result.failure(IllegalArgumentException("Admin kodi kamida 6 ta belgidan iborat bo'lishi kerak."))
+            return Result.failure(IllegalArgumentException("Admin kodi kamida 6 ta belgidan iborat bölişi kerak."))
         }
         val cleanUrl = renderPortalUrl.trim().take(300)
         if (cleanUrl.isNotEmpty() && !AppUpdateChecker.isSafeHttpsUrl(cleanUrl)) {
@@ -1976,7 +1976,7 @@ class CenterRepository(
     ): Result<Unit> {
         val cleanCode = PortalCredentialsGenerator.normalizeAdminCode(newAdminCode)
         if (!PortalCredentialsGenerator.isValidAdminCode(cleanCode)) {
-            return Result.failure(IllegalArgumentException("Yangi Admin kodi kamida 6 ta belgidan iborat bo'lishi kerak."))
+            return Result.failure(IllegalArgumentException("Yangi Admin kodi kamida 6 ta belgidan iborat bölişi kerak."))
         }
         return try {
             PortalApi.superRequest(
@@ -2042,7 +2042,7 @@ class CenterRepository(
         val cleanTitle = title.trim().take(160)
         val cleanMsg = message.trim().take(800)
         if (cleanTitle.isBlank() || cleanMsg.isBlank()) {
-            return Result.failure(IllegalArgumentException("E'lon sarlavhasi va matnini kiriting."))
+            return Result.failure(IllegalArgumentException("Elon sarlavhasi va matnini kiriting."))
         }
         return try {
             PortalApi.superRequest(

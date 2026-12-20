@@ -136,7 +136,7 @@ import java.util.Locale
 
 fun formatSoum(amount: Double): String {
     val nf = NumberFormat.getNumberInstance(Locale.forLanguageTag("uz-UZ"))
-    return "${nf.format(amount.toLong())} so'm"
+    return "${nf.format(amount.toLong())} söm"
 }
 
 fun shareFileWithProvider(context: Context, file: File, mimeType: String): Boolean {
@@ -375,7 +375,7 @@ fun ThemeSwitcherButton(
     }
     val shortLabel = when (themeMode) {
         AppThemeMode.SYSTEM -> "Avto"
-        AppThemeMode.LIGHT -> "Yorug'"
+        AppThemeMode.LIGHT -> "Yoruğ"
         AppThemeMode.DARK -> "Tungi"
     }
 
@@ -792,7 +792,7 @@ fun AnimatedOfflineBlockerOverlay(
                     Spacer(Modifier.height(6.dp))
 
                     Text(
-                        text = "TA'LIM NAZORATI faqat onlayn (Neon bulut) rejimida ishlaydi. Davom etish uchun Wi-Fi yoki mobil internetni yoqing.",
+                        text = "TALIM NAZORATI faqat onlayn (Neon bulut) rejimida işlaydi. Davom etiş uçun Wi-Fi yoki mobil internetni yoqing.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -1261,7 +1261,7 @@ fun HelperTipBanner(
                 }
                 Icon(
                     imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = if (expanded) "Yig'ish" else "Ochish",
+                    contentDescription = if (expanded) "Yiğiş" else "Oçiş",
                     tint = primary
                 )
             }
@@ -1377,7 +1377,7 @@ fun InAppNotificationBanner(
                     onClick = onOpen,
                     modifier = Modifier.testTag("in_app_banner_open_btn")
                 ) {
-                    Text("Ko'rish", fontWeight = FontWeight.Bold)
+                    Text("Köriş", fontWeight = FontWeight.Bold)
                 }
                 IconButton(
                     onClick = onDismiss,
@@ -1385,7 +1385,7 @@ fun InAppNotificationBanner(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Yopish",
+                        contentDescription = "Yopiş",
                         modifier = Modifier.size(18.dp)
                     )
                 }

@@ -79,7 +79,7 @@ fun CenterProfileScreen(
                 knownPendingIds = nb.requests.filter { it.status == "PENDING" }.map { it.id }.toSet()
                 billing = nb
             }
-            .onFailure { onShowMessage(it.localizedMessage ?: "Tarif ma'lumotini yuklab bölmadi.") }
+            .onFailure { onShowMessage(it.localizedMessage ?: "Tarif malumotini yuklab bölmadi.") }
     }
 
     // So'rov kutilayotgan bo'lsa, har 60 soniyada yangilanadi
@@ -96,7 +96,7 @@ fun CenterProfileScreen(
         AlertDialog(
             onDismissRequest = { approvedPlanNotice = null },
             title = { Text("Tabriklaymiz!") },
-            text = { Text("$plan tarifi faollashtirildi. Endi markaz yangi limitlar bilan ishlaydi.") },
+            text = { Text("$plan tarifi faollaştirildi. Endi markaz yangi limitlar bilan işlaydi.") },
             confirmButton = { TextButton(onClick = { approvedPlanNotice = null }) { Text("Ajoyib") } }
         )
     }
@@ -133,7 +133,7 @@ fun CenterProfileScreen(
                     )
                 }
                 InfoRow("Öquvçi limiti", "${data.students.size} / ${b?.maxStudents ?: center.maxStudents}")
-                InfoRow("O'qituvchilar", "${data.teachers.size} ta")
+                InfoRow("Öqituvçilar", "${data.teachers.size} ta")
                 InfoRow("Guruhlar", "${data.groups.size} ta")
             }
         }
@@ -156,7 +156,7 @@ fun CenterProfileScreen(
                 }
                 if (billing?.hasPending == true) {
                     Text(
-                        "Oldingi to'lov so'rovi tekshirilmoqda. Tasdiqlangach yangi so'rov yuborishingiz mumkin.",
+                        "Oldingi tölov sörovi tekşirilmoqda. Tasdiqlangaç yangi sörov yuborişingiz mumkin.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -176,7 +176,7 @@ fun CenterProfileScreen(
                 Spacer(Modifier.height(8.dp))
                 val card = billing?.cardNumber.orEmpty()
                 Text(
-                    text = if (card.isBlank()) "Karta ma'lumoti hali kiritilmagan." else formatCard(card),
+                    text = if (card.isBlank()) "Karta malumoti hali kiritilmagan." else formatCard(card),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -196,7 +196,7 @@ fun CenterProfileScreen(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Tarifni shu kartaga o'tkazing, so'ng chekni (yoki tranzaksiya raqamini) yuboring.",
+                    text = "Tarifni şu kartaga ötkazing, söng çekni (yoki tranzaksiya raqamini) yuboring.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -238,7 +238,7 @@ fun CenterProfileScreen(
 
         item {
             CleanCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Markaz ma'lumotlari", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Markaz malumotlari", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = centerName,
@@ -258,7 +258,7 @@ fun CenterProfileScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 ModernPrimaryButton(
-                    text = "Markaz ma'lumotlarini saqlaş",
+                    text = "Markaz malumotlarini saqlaş",
                     onClick = { onSaveCenter(centerName, parentPortal) },
                     modifier = Modifier.fillMaxWidth().testTag("center_profile_save_btn")
                 )
@@ -283,7 +283,7 @@ fun CenterProfileScreen(
                     BillingRepository.submitRequest(identity, planId, reference, receiptDataUrl)
                         .onSuccess {
                             showPayDialog = false
-                            onShowMessage("To'lov so'rovi yuborildi. Super admin tekshirgach tarif faollashadi.")
+                            onShowMessage("Tölov sörovi yuborildi. Super admin tekşirgaç tarif faollaşadi.")
                             refreshTick++
                         }
                         .onFailure { onShowMessage(it.localizedMessage ?: "Sörovni yuborib bölmadi.") }
@@ -313,7 +313,7 @@ private fun PaymentRequestDialog(
             processing = true
             val result = compressReceipt(context, uri)
             processing = false
-            if (result == null) error = "Chek rasmini o'qib bo'lmadi."
+            if (result == null) error = "Çek rasmini öqib bölmadi."
             else { receipt = result; error = null }
         }
     }
@@ -370,7 +370,7 @@ private fun PaymentRequestDialog(
             TextButton(
                 enabled = !processing && selectedId.isNotBlank() && (reference.isNotBlank() || receipt.isNotBlank()),
                 onClick = { onSubmit(selectedId, reference, receipt) }
-            ) { Text("Yuborish") }
+            ) { Text("Yuboriş") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !processing) { Text("Bekor qiliş") }
@@ -378,7 +378,7 @@ private fun PaymentRequestDialog(
     )
 }
 
-/** Rasmni kichraytirib, JPEG data URL ko'rinishiga keltiradi (Neon hajmini tejash uchun). */
+/** Rasmni kiçraytirib, JPEG data URL körinişiga keltiradi (Neon hajmini tejaş uçun). */
 private suspend fun compressReceipt(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
     runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -506,7 +506,7 @@ internal fun TariffCard(
             }
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    StatChip(label = "O'quvchi", value = "${t.maxStudents}", modifier = Modifier.weight(1f))
+                    StatChip(label = "Öquvçi", value = "${t.maxStudents}", modifier = Modifier.weight(1f))
                     StatChip(label = "Muddat", value = "${t.durationDays} kun", modifier = Modifier.weight(1f))
                     StatChip(label = "1 öquvçi", value = formatSoum(perStudent.toDouble()), modifier = Modifier.weight(1f))
                 }
