@@ -55,7 +55,7 @@ fun StudentTeacherAssignDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("O'quvchilarni ustozga biriktirish") },
+        title = { Text("Öquvçilarni ustozga biriktiriş") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -104,7 +104,7 @@ fun StudentTeacherAssignDialog(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { selected = selected + visible.map { it.id } }, enabled = visible.isNotEmpty()) {
-                        Text("Ko'ringanlarni tanlash")
+                        Text("Köringanlarni tanlaş")
                     }
                     TextButton(onClick = { selected = emptySet() }, enabled = selected.isNotEmpty()) {
                         Text("Tozalash")
@@ -138,7 +138,7 @@ fun StudentTeacherAssignDialog(
                 Text("Ustozni tanlang:", style = MaterialTheme.typography.labelLarge)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = targetUid == adminUid, onClick = { targetUid = adminUid })
-                    Text("Admin (o'zim)")
+                    Text("Admin (özim)")
                 }
                 activeTeachers.forEach { t ->
                     Row(verticalAlignment = Alignment.CenterVertically) {

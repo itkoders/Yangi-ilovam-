@@ -51,7 +51,7 @@ fun SuperBillingDialog(
                     cardLoaded = true
                 }
             }
-            .onFailure { onShowMessage(it.localizedMessage ?: "Ma'lumotni yuklab bo'lmadi.") }
+            .onFailure { onShowMessage(it.localizedMessage ?: "Ma'lumotni yuklab bölmadi.") }
     }
 
     Dialog(
@@ -68,7 +68,7 @@ fun SuperBillingDialog(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Yopish")
                     }
                     Text(
-                        "Tariflar va to'lovlar",
+                        "Tariflar va tölovlar",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
@@ -110,12 +110,12 @@ fun SuperBillingDialog(
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 ModernPrimaryButton(
-                                    text = "Kartani saqlash",
+                                    text = "Kartani saqlaş",
                                     onClick = {
                                         scope.launch {
                                             BillingRepository.saveCard(cardNumber, cardHolder)
                                                 .onSuccess { onShowMessage("Karta saqlandi."); refreshTick++ }
-                                                .onFailure { onShowMessage(it.localizedMessage ?: "Saqlashda xatolik.") }
+                                                .onFailure { onShowMessage(it.localizedMessage ?: "Saqlaşda xatolik.") }
                                         }
                                     },
                                     modifier = Modifier.fillMaxWidth()
@@ -142,7 +142,7 @@ fun SuperBillingDialog(
                                         OutlinedButton(onClick = {
                                             scope.launch {
                                                 BillingRepository.deactivateTariff(t.id)
-                                                    .onSuccess { onShowMessage("Tarif yashirildi."); refreshTick++ }
+                                                    .onSuccess { onShowMessage("Tarif yaşirildi."); refreshTick++ }
                                                     .onFailure { onShowMessage(it.localizedMessage ?: "Xatolik.") }
                                             }
                                         }) { Text("Yashirish") }
@@ -152,10 +152,10 @@ fun SuperBillingDialog(
                         }
 
                         item {
-                            Text("To'lov so'rovlari", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Tölov sörovlari", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
                         if (b.requests.isEmpty()) {
-                            item { Text("So'rovlar yo'q.", style = MaterialTheme.typography.bodySmall) }
+                            item { Text("Sörovlar yöq.", style = MaterialTheme.typography.bodySmall) }
                         }
                         items(b.requests, key = { it.id }) { r ->
                             CleanCard(modifier = Modifier.fillMaxWidth()) {
@@ -174,9 +174,9 @@ fun SuperBillingDialog(
                                             scope.launch {
                                                 BillingRepository.fetchReceipt(r.id)
                                                     .onSuccess { receiptData = it; receiptRequestId = r.id }
-                                                    .onFailure { onShowMessage(it.localizedMessage ?: "Chekni yuklab bo'lmadi.") }
+                                                    .onFailure { onShowMessage(it.localizedMessage ?: "Çekni yuklab bölmadi.") }
                                             }
-                                        }) { Text("Chekni ko'rish") }
+                                        }) { Text("Çekni köriş") }
                                     }
                                     if (r.status == "PENDING") {
                                         ModernPrimaryButton(
@@ -184,7 +184,7 @@ fun SuperBillingDialog(
                                             onClick = {
                                                 scope.launch {
                                                     BillingRepository.decide(r.id, true)
-                                                        .onSuccess { onShowMessage("Tasdiqlandi, tarif faollashdi."); refreshTick++ }
+                                                        .onSuccess { onShowMessage("Tasdiqlandi, tarif faollaşdi."); refreshTick++ }
                                                         .onFailure { onShowMessage(it.localizedMessage ?: "Xatolik.") }
                                                 }
                                             }
@@ -192,10 +192,10 @@ fun SuperBillingDialog(
                                         OutlinedButton(onClick = {
                                             scope.launch {
                                                 BillingRepository.decide(r.id, false)
-                                                    .onSuccess { onShowMessage("So'rov rad etildi."); refreshTick++ }
+                                                    .onSuccess { onShowMessage("Sörov rad etildi."); refreshTick++ }
                                                     .onFailure { onShowMessage(it.localizedMessage ?: "Xatolik.") }
                                             }
-                                        }) { Text("Rad etish") }
+                                        }) { Text("Rad etiş") }
                                     }
                                 }
                             }
@@ -228,7 +228,7 @@ fun SuperBillingDialog(
                         tariffDraft = null
                         onShowMessage("Tarif saqlandi.")
                         refreshTick++
-                    }.onFailure { onShowMessage(it.localizedMessage ?: "Tarifni saqlab bo'lmadi.") }
+                    }.onFailure { onShowMessage(it.localizedMessage ?: "Tarifni saqlab bölmadi.") }
                 }
             }
         )
@@ -244,12 +244,12 @@ fun SuperBillingDialog(
         }
         AlertDialog(
             onDismissRequest = { receiptRequestId = null; receiptData = "" },
-            title = { Text("To'lov cheki") },
+            title = { Text("Tölov çeki") },
             text = {
                 if (bitmap != null) {
                     Image(bitmap = bitmap, contentDescription = "Chek", modifier = Modifier.fillMaxWidth())
                 } else {
-                    Text("Chekni ko'rsatib bo'lmadi.")
+                    Text("Çekni körsatib bölmadi.")
                 }
             },
             confirmButton = {
@@ -281,8 +281,8 @@ private fun TariffEditorDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, label = { Text("Nomi") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = price, onValueChange = { price = it.filter(Char::isDigit).take(12) }, label = { Text("Narxi (so'm)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = students, onValueChange = { students = it.filter(Char::isDigit).take(6) }, label = { Text("O'quvchi limiti") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = price, onValueChange = { price = it.filter(Char::isDigit).take(12) }, label = { Text("Narxi (söm)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = students, onValueChange = { students = it.filter(Char::isDigit).take(6) }, label = { Text("Öquvçi limiti") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = days, onValueChange = { days = it.filter(Char::isDigit).take(4) }, label = { Text("Muddat (kun)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = features, onValueChange = { features = it.take(2000) }, label = { Text("Xususiyatlar") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -306,7 +306,7 @@ private fun TariffEditorDialog(
                 val duration = if (isFree) 0L else days.toLongOrNull() ?: 0L
                 when {
                     name.isBlank() -> error = "Nomini kiriting."
-                    limit < 1 -> error = "O'quvchi limitini kiriting."
+                    limit < 1 -> error = "Öquvçi limitini kiriting."
                     !isFree && duration < 1 -> error = "Muddatni kun bilan kiriting."
                     else -> onSave(
                         BillingRepository.Tariff(
@@ -324,6 +324,6 @@ private fun TariffEditorDialog(
                 }
             }) { Text("Saqlash") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Bekor qilish") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Bekor qiliş") } }
     )
 }

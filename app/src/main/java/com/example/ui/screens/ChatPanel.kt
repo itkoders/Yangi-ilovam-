@@ -216,7 +216,7 @@ private fun platformThread() = OpenThread(
     key = "platform",
     channel = ChatRepository.CHANNEL_PLATFORM,
     studentId = "",
-    title = "Qo'llab-quvvatlash xizmati",
+    title = "Qöllab-quvvatlaş xizmati",
     subtitle = "Rasmiy xabarlar",
     iconRes = R.drawable.support_agent,
     verified = true
@@ -317,7 +317,7 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
     rows.add(
         ListRow(
             key = "platform",
-            title = "Qo'llab-quvvatlash xizmati",
+            title = "Qöllab-quvvatlaş xizmati",
             subtitle = "Rasmiy xabarlar",
             last = t?.platform,
             channel = ChatRepository.CHANNEL_PLATFORM,
@@ -348,8 +348,8 @@ private fun buildListRows(t: ChatThreads?, isStaff: Boolean): List<ListRow> {
         rows.add(
             ListRow(
                 key = "direct:${st.id}",
-                title = st.fullName.ifBlank { "Noma'lum o'quvchi" },
-                subtitle = "Shaxsiy suhbat",
+                title = st.fullName.ifBlank { "Noma'lum öquvçi" },
+                subtitle = "Şaxsiy suhbat",
                 last = st.last,
                 channel = ChatRepository.CHANNEL_DIRECT,
                 studentId = st.id,
@@ -478,7 +478,7 @@ private fun TestBlocksDialog(identity: ChatIdentity, canUnblock: Boolean, onDism
         scope.launch {
             TestBlockRepository.fetchBlocks(identity)
                 .onSuccess { items = it; error = null }
-                .onFailure { error = it.localizedMessage ?: "Ro'yxatni yuklab bo'lmadi." }
+                .onFailure { error = it.localizedMessage ?: "Röyxatni yuklab bölmadi." }
         }
     }
 
@@ -486,14 +486,14 @@ private fun TestBlocksDialog(identity: ChatIdentity, canUnblock: Boolean, onDism
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Bloklangan o'quvchilar") },
+        title = { Text("Bloklangan öquvçilar") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val current = items
                 when {
                     error != null -> Text(error.orEmpty(), color = Color(0xFFE53935))
                     current == null -> Text("Yuklanmoqda...")
-                    current.isEmpty() -> Text("Hozircha bloklangan o'quvchi yo'q.")
+                    current.isEmpty() -> Text("Hozirça bloklangan öquvçi yöq.")
                     else -> current.forEach { b ->
                         Column {
                             Text(b.studentName, fontWeight = FontWeight.SemiBold)
@@ -507,18 +507,18 @@ private fun TestBlocksDialog(identity: ChatIdentity, canUnblock: Boolean, onDism
                                         scope.launch {
                                             TestBlockRepository.unblock(identity, b.id)
                                                 .onSuccess { reload() }
-                                                .onFailure { error = it.localizedMessage ?: "Blokdan ochib bo'lmadi." }
+                                                .onFailure { error = it.localizedMessage ?: "Blokdan oçib bölmadi." }
                                             busyId = null
                                         }
                                     }
-                                ) { Text("Blokdan ochish") }
+                                ) { Text("Blokdan oçiş") }
                             }
                         }
                     }
                 }
                 if (!canUnblock) {
                     Text(
-                        "Blokdan faqat o'qituvchi chiqaradi.",
+                        "Blokdan faqat öqituvçi çiqaradi.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -574,7 +574,7 @@ private fun ChatListView(
                     threads = it
                     error = null
                 }
-                .onFailure { error = it.localizedMessage ?: "Chatlarni yuklab bo'lmadi" }
+                .onFailure { error = it.localizedMessage ?: "Çatlarni yuklab bölmadi" }
             delay(LIST_POLL_MS)
         }
     }
@@ -620,7 +620,7 @@ private fun ChatListView(
                 TextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text(if (isStaff) "O'quvchi qidirish" else "Qidirish") },
+                    placeholder = { Text(if (isStaff) "Öquvçi qidiriş" else "Qidirish") },
                     singleLine = true,
                     shape = RoundedCornerShape(22.dp),
                     colors = TextFieldDefaults.colors(
@@ -697,7 +697,7 @@ private fun ChatListView(
                 if (shownRows.isEmpty()) {
                     item {
                         Text(
-                            text = "Hozircha suhbatlar yo'q.",
+                            text = "Hozirça suhbatlar yöq.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = p.sub,
                             textAlign = TextAlign.Center,
@@ -730,7 +730,7 @@ private fun ChatListView(
                 TextField(
                     value = draft,
                     onValueChange = { if (it.length <= ChatRepository.MAX_LEN) draft = it },
-                    placeholder = { Text("Barcha o'quvchilarga yuboriladigan xabar") },
+                    placeholder = { Text("Barça öquvçilarga yuboriladigan xabar") },
                     maxLines = 5,
                     colors = TextFieldDefaults.colors(
                         focusedIndicatorColor = Color.Transparent,
@@ -759,7 +759,7 @@ private fun ChatListView(
                 ) { Text("Yuborish") }
             },
             dismissButton = {
-                TextButton(onClick = { showCompose = false }) { Text("Bekor qilish") }
+                TextButton(onClick = { showCompose = false }) { Text("Bekor qiliş") }
             }
         )
     }
@@ -784,7 +784,7 @@ private fun ChatListView(
                     )
                     Spacer(Modifier.size(8.dp))
                     Text(
-                        text = "Shaxsiy xabar yozish yoki markaz guruhiga o'tish mumkin.",
+                        text = "Şaxsiy xabar yoziş yoki markaz guruhiga ötiş mumkin.",
                         style = MaterialTheme.typography.labelMedium,
                         textAlign = TextAlign.Center,
                         color = p.sub
@@ -920,7 +920,7 @@ private fun ParentProfileDialog(identity: ChatIdentity, onDismiss: () -> Unit) {
                 avatarChanged = true
                 message = null
             } else {
-                message = "Rasmni o'qib bo'lmadi"
+                message = "Rasmni öqib bölmadi"
             }
         }
     }
@@ -932,7 +932,7 @@ private fun ParentProfileDialog(identity: ChatIdentity, onDismiss: () -> Unit) {
                 bio = it.bio
                 avatar = it.avatar
             }
-            .onFailure { message = it.localizedMessage ?: "Profilni yuklab bo'lmadi" }
+            .onFailure { message = it.localizedMessage ?: "Profilni yuklab bölmadi" }
         loading = false
     }
 
@@ -944,7 +944,7 @@ private fun ParentProfileDialog(identity: ChatIdentity, onDismiss: () -> Unit) {
                 AvatarPhoto(b64 = avatar, name = name.ifBlank { "?" }, size = 96.dp)
                 TextButton(onClick = {
                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }) { Text("Rasm tanlash") }
+                }) { Text("Rasm tanlaş") }
                 Text(
                     text = name,
                     style = MaterialTheme.typography.titleSmall,
@@ -954,7 +954,7 @@ private fun ParentProfileDialog(identity: ChatIdentity, onDismiss: () -> Unit) {
                 TextField(
                     value = bio,
                     onValueChange = { if (it.length <= 160) bio = it },
-                    placeholder = { Text("Bio: o'zingiz haqingizda qisqacha") },
+                    placeholder = { Text("Bio: özingiz haqingizda qisqaça") },
                     maxLines = 3,
                     colors = TextFieldDefaults.colors(
                         focusedIndicatorColor = Color.Transparent,
@@ -988,7 +988,7 @@ private fun ParentProfileDialog(identity: ChatIdentity, onDismiss: () -> Unit) {
             ) { Text(if (saving) "Saqlanmoqda..." else "Saqlash") }
         },
         dismissButton = {
-            TextButton(onClick = { if (!saving) onDismiss() }) { Text("Bekor qilish") }
+            TextButton(onClick = { if (!saving) onDismiss() }) { Text("Bekor qiliş") }
         }
     )
 }
@@ -1163,7 +1163,7 @@ private fun ChatThreadView(
                     error = null
                     ChatSeenState.markSeen(thread.key)
                 }
-                .onFailure { error = it.localizedMessage ?: "Xabarlarni yuklab bo'lmadi" }
+                .onFailure { error = it.localizedMessage ?: "Xabarlarni yuklab bölmadi" }
             delay(THREAD_POLL_MS)
         }
     }
@@ -1308,7 +1308,7 @@ private fun ChatThreadView(
                 }
                 if (isDirect || thread.channel == ChatRepository.CHANNEL_PEER) {
                     PillTextButton(
-                        text = if (blocked) "Blokdan chiqarish" else "Bloklash",
+                        text = if (blocked) "Blokdan çiqariş" else "Bloklash",
                         color = if (blocked) Color(0xFF16A34A) else Color(0xFFE53935)
                     ) {
                         scope.launch {
@@ -1317,7 +1317,7 @@ private fun ChatThreadView(
                                     blocked = it
                                     error = null
                                 }
-                                .onFailure { error = it.localizedMessage ?: "Bloklashda xatolik" }
+                                .onFailure { error = it.localizedMessage ?: "Bloklaşda xatolik" }
                         }
                     }
                     Spacer(Modifier.width(8.dp))
@@ -1436,9 +1436,9 @@ private fun ChatThreadView(
                         modifier = Modifier.weight(1f).padding(start = 12.dp, bottom = 12.dp)
                     )
                     IconButton(onClick = { stopRecording(false) }) {
-                        Icon(Icons.Default.Close, contentDescription = "Bekor qilish", tint = p.sub)
+                        Icon(Icons.Default.Close, contentDescription = "Bekor qiliş", tint = p.sub)
                     }
-                    CircleAction(color = Color(0xFFE53935), enabled = !sending, description = "Ovozni yuborish") {
+                    CircleAction(color = Color(0xFFE53935), enabled = !sending, description = "Ovozni yuboriş") {
                         stopRecording(true)
                     }
                 } else {
@@ -1461,7 +1461,7 @@ private fun ChatThreadView(
                         CircleAction(color = PrimaryBlue, enabled = true, description = "Yuborish") { send() }
                     } else {
                         IconButton(onClick = { showStickers = true }) {
-                            Icon(Icons.Default.Favorite, contentDescription = "Sovg'a va stikerlar", tint = p.sub)
+                            Icon(Icons.Default.Favorite, contentDescription = "Sovğa va stikerlar", tint = p.sub)
                         }
                         IconButton(onClick = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                             Text("🖼️", fontSize = 20.sp)
@@ -1489,11 +1489,11 @@ private fun ChatThreadView(
 
 /** Super admin uchun tayyor javoblar. Bosilganda matn yozish maydoniga tushadi. */
 private val QUICK_REPLIES = listOf(
-    "To'lov tasdiqlandi ✅",
-    "Rahmat, murojaatingiz ko'rib chiqildi.",
-    "Savolingiz bo'lsa yozing.",
-    "Iltimos, markaz ma'lumotlarini tekshirib ko'ring.",
-    "Tizim yangilandi, qayta kirib ko'ring."
+    "Tölov tasdiqlandi ✅",
+    "Rahmat, murojaatingiz körib çiqildi.",
+    "Savolingiz bölsa yozing.",
+    "Iltimos, markaz ma'lumotlarini tekşirib köring.",
+    "Tizim yangilandi, qayta kirib köring."
 )
 
 @Composable
@@ -1515,7 +1515,7 @@ private fun CircleAction(color: Color, enabled: Boolean, description: String, on
 private fun StickerDialog(onDismiss: () -> Unit, onPick: (ChatSticker) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Sovg'a va stikerlar") },
+        title = { Text("Sovğa va stikerlar") },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 CHAT_STICKERS.chunked(4).forEach { rowItems ->
@@ -1746,7 +1746,7 @@ private fun VoiceBody(msg: ChatMessage, mine: Boolean, p: ChatPalette) {
             ) {
                 Icon(
                     imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (playing) "To'xtatish" else "Ijro etish",
+                    contentDescription = if (playing) "To'xtatish" else "Ijro etiş",
                     tint = tint
                 )
             }
@@ -1820,7 +1820,7 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     users = it
                     error = null
                 }
-                .onFailure { error = it.localizedMessage ?: "Foydalanuvchilarni yuklab bo'lmadi" }
+                .onFailure { error = it.localizedMessage ?: "Foydalanuvçilarni yuklab bölmadi" }
             delay(LIST_POLL_MS)
         }
     }
@@ -1911,7 +1911,7 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     containerColor = PrimaryBlue,
                     contentColor = Color.White
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Hammaga yozish")
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Hammaga yoziş")
                 }
             }
         }
@@ -1923,7 +1923,7 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     TextField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = { Text("Foydalanuvchi yoki markaz qidirish") },
+                        placeholder = { Text("Foydalanuvçi yoki markaz qidiriş") },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = p.sub) },
                         singleLine = true,
                         shape = RoundedCornerShape(22.dp),
@@ -1944,7 +1944,7 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                             FilterChip(
                                 selected = centerFilter == null,
                                 onClick = { centerFilter = null },
-                                label = { Text("Barcha markazlar") }
+                                label = { Text("Barça markazlar") }
                             )
                         }
                         items(centerOptions, key = { it.first }) { (id, name) ->
@@ -1994,7 +1994,7 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         if (shown.isEmpty()) {
                             item {
                                 Text(
-                                    text = "Foydalanuvchilar topilmadi.",
+                                    text = "Foydalanuvçilar topilmadi.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = p.sub,
                                     textAlign = TextAlign.Center,
@@ -2032,7 +2032,7 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 TextField(
                     value = draft,
                     onValueChange = { if (it.length <= ChatRepository.MAX_LEN) draft = it },
-                    placeholder = { Text("Barcha foydalanuvchilarga yuboriladigan xabar") },
+                    placeholder = { Text("Barça foydalanuvçilarga yuboriladigan xabar") },
                     maxLines = 5,
                     colors = TextFieldDefaults.colors(
                         focusedIndicatorColor = Color.Transparent,
@@ -2061,7 +2061,7 @@ fun SuperAdminChatScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 ) { Text("Yuborish") }
             },
             dismissButton = {
-                TextButton(onClick = { showBroadcast = false }) { Text("Bekor qilish") }
+                TextButton(onClick = { showBroadcast = false }) { Text("Bekor qiliş") }
             }
         )
     }
@@ -2127,7 +2127,7 @@ private fun SuperUserRow(user: SuperChatUser, p: ChatPalette, onOpen: () -> Unit
         }
         if (user.kind != "ADMIN") {
             TextButton(onClick = onToggleVerified) {
-                Text(if (user.verified) "Olib tashlash" else "Galichka", style = MaterialTheme.typography.labelMedium)
+                Text(if (user.verified) "Olib taşlaş" else "Galichka", style = MaterialTheme.typography.labelMedium)
             }
         }
     }

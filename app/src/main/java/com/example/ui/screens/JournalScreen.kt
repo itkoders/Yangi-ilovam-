@@ -264,7 +264,7 @@ fun JournalScreen(
 
     frozenRequestDate?.let { day ->
         JournalReasonDialog(
-            title = "Ochishni so'rash",
+            title = "Oçişni söraş",
             description = "$day kunini nega ochish kerak? Admin so'rovni ko'rib chiqadi.",
             confirmText = "Yuborish",
             requireReason = true,
@@ -279,7 +279,7 @@ fun JournalScreen(
     journalReasonMode?.let { mode ->
         val isRequest = mode == "REQUEST"
         JournalReasonDialog(
-            title = if (isRequest) "Ochishni so'rash" else "Kunni 24 soatga ochish",
+            title = if (isRequest) "Oçişni söraş" else "Kunni 24 soatga oçiş",
             description = if (isRequest) {
                 "$effectiveActiveDate kunini nega ochish kerak? Admin so'rovni ko'rib chiqadi."
             } else {
@@ -333,7 +333,7 @@ fun JournalScreen(
                                 text = when {
                                     activeFrozen -> "$effectiveActiveDate kuni muzlatilgan"
                                     isPastDay -> "$effectiveActiveDate kuni admin tomonidan ochilgan"
-                                    else -> "Bugungi kun ochiq"
+                                    else -> "Bugungi kun oçiq"
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold
@@ -356,7 +356,7 @@ fun JournalScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
                             ) {
-                                Text(if (activeFrozen) "Kunni 24 soatga ochish" else "Qayta muzlatish")
+                                Text(if (activeFrozen) "Kunni 24 soatga oçiş" else "Qayta muzlatiş")
                             }
                         } else if (activeFrozen) {
                             OutlinedButton(
@@ -454,7 +454,7 @@ fun JournalScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Jurnaldan o'quvchi qidirish...") },
+                    placeholder = { Text("Jurnaldan öquvçi qidiriş...") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -469,12 +469,12 @@ fun JournalScreen(
                         FilterChip(
                             selected = selectedGroupId == null,
                             onClick = { selectedGroupId = null },
-                            label = { Text("Barcha guruhlar") }
+                            label = { Text("Barça guruhlar") }
                         )
                         FilterChip(
                             selected = onlyUnfilled,
                             onClick = { onlyUnfilled = !onlyUnfilled },
-                            label = { Text("Faqat bo'sh katakli") }
+                            label = { Text("Faqat böş katakli") }
                         )
                         data.groups.forEach { grp ->
                             FilterChip(
@@ -506,7 +506,7 @@ fun JournalScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Sana sarlavhasiga bosib kun tanlang yoki yangi sana qo'shing",
+                                text = "Sana sarlavhasiga bosib kun tanlang yoki yangi sana qöşing",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -592,8 +592,8 @@ fun JournalScreen(
         if (filteredStudents.isEmpty()) {
             item {
                 EmptyStateCard(
-                    title = "Jurnal uchun o'quvchilar topilmadi",
-                    subtitle = "Avval guruhga o'quvchi qo'shing yoki qidiruv filtrini tozalang."
+                    title = "Jurnal uçun öquvçilar topilmadi",
+                    subtitle = "Avval guruhga öquvçi qöşing yoki qidiruv filtrini tozalang."
                 )
             }
         } else {
@@ -624,7 +624,7 @@ fun JournalScreen(
                                 contentAlignment = Alignment.CenterStart
                             ) {
                                 Text(
-                                    text = "#  O'quvchi",
+                                    text = "#  Öquvçi",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = PrimaryBlue,
                                     fontWeight = FontWeight.Bold,
@@ -861,7 +861,7 @@ fun JournalScreen(
                                 contentAlignment = Alignment.CenterStart
                             ) {
                                 Text(
-                                    text = "Kun o'rtachasi",
+                                    text = "Kun örtaçasi",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
@@ -960,7 +960,7 @@ fun JournalScreen(
     // Add / Pick Day of Month Dialog
     exportAsExcel?.let { wantExcel ->
         ExportPeriodDialog(
-            title = if (wantExcel) "Excel uchun davrni tanlang" else "PDF uchun davrni tanlang",
+            title = if (wantExcel) "Excel uçun davrni tanlang" else "PDF uçun davrni tanlang",
             onDismiss = { exportAsExcel = null },
             onConfirm = { period ->
                 exportAsExcel = null
@@ -1198,7 +1198,7 @@ private fun JournalCellEditorDialog(
                 OutlinedTextField(
                     value = testTitle,
                     onValueChange = { testTitle = it },
-                    label = { Text("Test nomi (masalan: Qog'oz test, 12-dekabr)") },
+                    label = { Text("Test nomi (masalan: Qoğoz test, 12-dekabr)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1235,7 +1235,7 @@ private fun JournalCellEditorDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Bekor qilish")
+                Text("Bekor qiliş")
             }
         }
     )
@@ -1263,7 +1263,7 @@ private fun JournalDayPickerDialog(
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    text = "Jurnalga qo'shish yoki faollashtirish uchun kunni tanlang:",
+                    text = "Jurnalga qöşiş yoki faollaştiriş uçun kunni tanlang:",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1321,7 +1321,7 @@ private fun JournalBatchGradeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Guruhga ommaviy baho qo'yish") },
+        title = { Text("Guruhga ommaviy baho qöyiş") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1368,12 +1368,12 @@ private fun JournalBatchGradeDialog(
                 onClick = { onConfirm(title, scoreFloat.toInt(), comment) },
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Barchaga qo'yish", fontWeight = FontWeight.Bold)
+                Text("Barçaga qöyiş", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Bekor qilish")
+                Text("Bekor qiliş")
             }
         }
     )
@@ -1430,7 +1430,7 @@ private fun JournalReasonDialog(
                 enabled = !requireReason || reason.isNotBlank()
             ) { Text(confirmText, fontWeight = FontWeight.Bold) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Bekor qilish") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Bekor qiliş") } }
     )
 }
 
@@ -1442,10 +1442,10 @@ private fun JournalRequestsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Ochish so'rovlari") },
+        title = { Text("Oçiş sörovlari") },
         text = {
             if (requests.isEmpty()) {
-                Text("Kutilayotgan so'rov yo'q.")
+                Text("Kutilayotgan sörov yöq.")
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                     requests.forEach { r ->
@@ -1454,7 +1454,7 @@ private fun JournalRequestsDialog(
                             Text(r.reason, style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = { onDecide(r.id, true) }) { Text("Tasdiqlash") }
-                                TextButton(onClick = { onDecide(r.id, false) }) { Text("Rad etish") }
+                                TextButton(onClick = { onDecide(r.id, false) }) { Text("Rad etiş") }
                             }
                         }
                     }
@@ -1475,19 +1475,19 @@ private fun JournalHistoryDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Muzlatish tarixi") },
+        title = { Text("Muzlatiş tarixi") },
         text = {
             if (history.isEmpty()) {
-                Text("Hali amallar yo'q.")
+                Text("Hali amallar yöq.")
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                     history.forEach { h ->
                         val action = when (h.action) {
                             "OCHILDI" -> "ochdi"
                             "QAYTA_MUZLATILDI" -> "qayta muzlatdi"
-                            "SO'RALDI" -> "ochishni so'radi"
-                            "SO'ROV_TASDIQLANDI" -> "so'rovni tasdiqladi"
-                            "SO'ROV_RAD_ETILDI" -> "so'rovni rad etdi"
+                            "SO'RALDI" -> "oçişni söradi"
+                            "SO'ROV_TASDIQLANDI" -> "sörovni tasdiqladi"
+                            "SO'ROV_RAD_ETILDI" -> "sörovni rad etdi"
                             else -> h.action
                         }
                         Column {
@@ -1514,9 +1514,9 @@ private fun JournalHistoryDialog(
 private fun JournalLegend() {
     val items = listOf(
         Color(0xFFBFE6FF) to "Muzlagan kun (qulflangan)",
-        Color(0xFFFFF1E6) to "Dam olish kuni",
+        Color(0xFFFFF1E6) to "Dam oliş kuni",
         Color(0xFFF5C451) to "95+ ball (oltin)",
-        Color(0xFFE6F0FF) to "Bo'sh katak: + bosing"
+        Color(0xFFE6F0FF) to "Böş katak: + bosing"
     )
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),

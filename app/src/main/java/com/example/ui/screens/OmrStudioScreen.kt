@@ -330,7 +330,7 @@ fun OmrScannerScreen(
             if (bmp != null) {
                 onScanBitmap(bmp, effectiveClosedCount, effectiveOptionCount, false)
             } else {
-                onShowMessage("Tanlangan rasmni ochib bo'lmadi.")
+                onShowMessage("Tanlangan rasmni oçib bölmadi.")
             }
         }
     }
@@ -380,7 +380,7 @@ fun OmrScannerScreen(
                         fontWeight = FontWeight.Bold
                     )
                     ModernToolbarButton(
-                        text = "Blanka yaratish",
+                        text = "Blanka yaratiş",
                         icon = Icons.Default.PictureAsPdf,
                         tone = ToolbarButtonTone.TONAL,
                         onClick = { showBlankGeneratorDialog = true },
@@ -408,7 +408,7 @@ fun OmrScannerScreen(
 
                 if (data.students.isEmpty()) {
                     Text(
-                        text = "Natijani saqlash uchun avval O'quvchilar bo'limidan kamida 1 ta o'quvchi qo'shing.",
+                        text = "Natijani saqlaş uçun avval Öquvçilar bölimidan kamida 1 ta öquvçi qöşing.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -416,7 +416,7 @@ fun OmrScannerScreen(
                     if (workMode == OmrWorkMode.EXISTING_TEST) {
                         if (data.tests.isEmpty()) {
                             Text(
-                                text = "Hali saqlangan test yo'q. \"EvalBee Tezkor Kalit\" rejimiga o'tib, to'g'ridan-to'g'ri kalit belgilashingiz mumkin.",
+                                text = "Hali saqlangan test yo'q. \"EvalBee Tezkor Kalit\" rejimiga ötib, töğridan-töğri kalit belgilaşingiz mumkin.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = WarningAmber
                             )
@@ -582,7 +582,7 @@ fun OmrScannerScreen(
                             if (quickOpenCount > 0) {
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = "Ochiq savollar to'g'ri javobi (ixtiyoriy — bo'sh qolsa qo'lda tekshiriladi):",
+                                    text = "Oçiq savollar töğri javobi (ixtiyoriy — böş qolsa qölda tekşiriladi):",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -593,7 +593,7 @@ fun OmrScannerScreen(
                                         value = quickOpenKeys[openIdx].orEmpty(),
                                         onValueChange = { quickOpenKeys[openIdx] = it },
                                         label = { Text("$qNum-savol (Ochiq) javobi") },
-                                        placeholder = { Text("Masalan: 42 yoki bo'sh") },
+                                        placeholder = { Text("Masalan: 42 yoki böş") },
                                         singleLine = true,
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -610,7 +610,7 @@ fun OmrScannerScreen(
                         onExpandedChange = { studentMenuOpen = !studentMenuOpen }
                     ) {
                         OutlinedTextField(
-                            value = selectedStudent?.fullName ?: "O'quvchi tanlang",
+                            value = selectedStudent?.fullName ?: "Öquvçi tanlang",
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("O'quvchi") },
@@ -638,7 +638,7 @@ fun OmrScannerScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         ModernPrimaryButton(
-                            text = if (showCamera) "Kamerani yopish" else "Kamera bilan skanerlash",
+                            text = if (showCamera) "Kamerani yopiş" else "Kamera bilan skanerlaş",
                             icon = Icons.Default.CameraAlt,
                             onClick = {
                                 if (hasCameraPermission) showCamera = !showCamera
@@ -665,7 +665,7 @@ fun OmrScannerScreen(
                                     .testTag("omr_gallery_button")
                             )
                             ModernSecondaryButton(
-                                text = "Namuna sinash",
+                                text = "Namuna sinaş",
                                 icon = Icons.Default.AutoAwesome,
                                 tonal = true,
                                 onClick = {
@@ -764,7 +764,7 @@ fun OmrScannerScreen(
                             ) {
                                 Icon(
                                     imageVector = if (showAnnotatedImage) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                    contentDescription = "Rasm ustidagi belgilarni ko'rsatish"
+                                    contentDescription = "Rasm ustidagi belgilarni körsatiş"
                                 )
                             }
                         }
@@ -876,7 +876,7 @@ fun OmrScannerScreen(
                         ) {
                             if (!cornerEdit) {
                                 ModernSecondaryButton(
-                                    text = "Burchaklarni tuzatish",
+                                    text = "Burçaklarni tuzatiş",
                                     onClick = { cornerEdit = true },
                                     modifier = Modifier.weight(1f)
                                 )
@@ -887,7 +887,7 @@ fun OmrScannerScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 ModernPrimaryButton(
-                                    text = "Qayta o'qish",
+                                    text = "Qayta öqiş",
                                     onClick = {
                                         val c = cornerPts
                                         onRescanWithCorners(
@@ -904,7 +904,7 @@ fun OmrScannerScreen(
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "Yashil = To'g'ri  •  Qizil = Xato  •  Ko'k halqa = To'g'ri kalit",
+                            text = "Yaşil = Töğri  •  Qizil = Xato  •  Kök halqa = Töğri kalit",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -936,7 +936,7 @@ fun OmrScannerScreen(
                             }
                             if (warnings.isNotEmpty()) {
                                 Text(
-                                    text = "Ogohlantirish bo'lsa, rasmni qayta olish natijani yaxshilaydi.",
+                                    text = "Ogohlantiriş bölsa, rasmni qayta oliş natijani yaxşilaydi.",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -985,7 +985,7 @@ fun OmrScannerScreen(
                             )
                             Text(
                                 text = when {
-                                    isCorrect -> "To'g'ri ✅"
+                                    isCorrect -> "Töğri ✅"
                                     isBlank -> "Kalit: $expectedKey ⚠️"
                                     else -> "Kalit: $expectedKey ❌"
                                 },
@@ -1173,7 +1173,7 @@ fun OmrScannerScreen(
                             sharePlainTextSafely(
                                 context = context,
                                 subject = "EvalBee OMR Natija",
-                                chooserTitle = "EvalBee OMR natijasini ulashish",
+                                chooserTitle = "EvalBee OMR natijasini ulaşiş",
                                 text = reportText
                             )
                         },
@@ -1188,7 +1188,7 @@ fun OmrScannerScreen(
                             if (workMode == OmrWorkMode.EXISTING_TEST) {
                                 val existingTest = selectedTest
                                 if (existingTest == null) {
-                                    onShowMessage("Avval testni tanlang yoki Tezkor Kalit rejimiga o'ting.")
+                                    onShowMessage("Avval testni tanlang yoki Tezkor Kalit rejimiga öting.")
                                     return@ModernPrimaryButton
                                 }
                                 onConfirmSubmit(attemptKey, existingTest, student, combinedAnswers, uncertainIndices)
@@ -1381,7 +1381,7 @@ fun CustomOmrBlankGeneratorDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.DocumentScanner, contentDescription = null, tint = PrimaryBlue)
                 Spacer(Modifier.width(8.dp))
-                Text("OMR Blanka Varaqasi Yaratish", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("OMR Blanka Varaqasi Yaratiş", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
         },
         text = {
@@ -1489,7 +1489,7 @@ fun CustomOmrBlankGeneratorDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("O'quvchi ID kod kataklari", style = MaterialTheme.typography.bodySmall)
+                    Text("Öquvçi ID kod kataklari", style = MaterialTheme.typography.bodySmall)
                     Switch(checked = includeCodeGrid, onCheckedChange = { includeCodeGrid = it })
                 }
 
@@ -1499,14 +1499,14 @@ fun CustomOmrBlankGeneratorDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("EvalBee Kalit varaqasi (bo'yalgan)", style = MaterialTheme.typography.bodySmall)
+                        Text("EvalBee Kalit varaqasi (böyalgan)", style = MaterialTheme.typography.bodySmall)
                         Switch(checked = exportAsMasterKey, onCheckedChange = { exportAsMasterKey = it })
                     }
                 }
 
                 // Miniature Live 2-Page A4 OMR Blanka Preview Canvas
                 Text(
-                    text = if (openCount > 0) "Varaqa ko'rinishi (2 bet: 1-bet Yopiq, 2-bet Orqa Ochiq):" else "Varaqa ko'rinishi (A4 andoza):",
+                    text = if (openCount > 0) "Varaqa körinişi (2 bet: 1-bet Yopiq, 2-bet Orqa Oçiq):" else "Varaqa körinişi (A4 andoza):",
                     style = MaterialTheme.typography.labelMedium,
                     color = PrimaryBlue
                 )
@@ -1621,7 +1621,7 @@ fun CustomOmrBlankGeneratorDialog(
                             }
                             onDismiss()
                         }.onFailure { err ->
-                            onShowMessage(err.localizedMessage ?: "PDF yaratishda xatolik.")
+                            onShowMessage(err.localizedMessage ?: "PDF yaratişda xatolik.")
                         }
                     }
                 },
@@ -1631,12 +1631,12 @@ fun CustomOmrBlankGeneratorDialog(
             ) {
                 Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (isExporting) "Yaratilmoqda..." else "PDF yaratish", fontWeight = FontWeight.Bold)
+                Text(if (isExporting) "Yaratilmoqda..." else "PDF yaratiş", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Bekor qilish")
+                Text("Bekor qiliş")
             }
         }
     )
@@ -1995,7 +1995,7 @@ private fun FullScreenOmrCameraDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.CameraAlt,
-                            contentDescription = "Suratga olish",
+                            contentDescription = "Suratga oliş",
                             tint = Color.White,
                             modifier = Modifier.size(30.dp)
                         )

@@ -91,7 +91,7 @@ fun TestPdfDialog(dataBase64: String, title: String, onDismiss: () -> Unit) {
                 holder[0] = opened
                 doc = opened
             }
-            .onFailure { error = it.localizedMessage ?: "PDF ochilmadi." }
+            .onFailure { error = it.localizedMessage ?: "PDF oçilmadi." }
     }
     DisposableEffect(dataBase64) {
         onDispose {

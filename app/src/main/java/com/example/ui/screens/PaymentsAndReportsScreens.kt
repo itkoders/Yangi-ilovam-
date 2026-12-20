@@ -131,7 +131,7 @@ fun PaymentsScreen(
                     contentColor = Color.White,
                     modifier = Modifier.testTag("add_payment_fab")
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "To'lov qo'shish")
+                    Icon(Icons.Default.Add, contentDescription = "Tölov qöşiş")
                 }
             }
         }
@@ -201,7 +201,7 @@ fun PaymentsScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     ModernSecondaryButton(
-                        text = "Qarzdorlarga eslatma yuborish",
+                        text = "Qarzdorlarga eslatma yuboriş",
                         icon = Icons.Default.NotificationsActive,
                         tonal = true,
                         onClick = onTriggerDebtReminders
@@ -212,8 +212,8 @@ fun PaymentsScreen(
             if (displayed.isEmpty()) {
                 item {
                     EmptyStateCard(
-                        title = "To'lov yozuvlari topilmadi",
-                        subtitle = "O'quvchilar qo'shilganda oylik hisob-kitob avtomatik ko'rsatiladi."
+                        title = "Tölov yozuvlari topilmadi",
+                        subtitle = "Öquvçilar qöşilganda oylik hisob-kitob avtomatik körsatiladi."
                     )
                 }
             } else {
@@ -264,7 +264,7 @@ fun PaymentsScreen(
                                         selectedMonth,
                                         item.currentMonthDebt,
                                         PaymentType.TOLIQ,
-                                        "Tezkor to'liq to'lov"
+                                        "Tezkor töliq tölov"
                                     )
                                 },
                                 modifier = Modifier.testTag("quick_settle_debt_${item.student.id}")
@@ -277,7 +277,7 @@ fun PaymentsScreen(
             if (data.payments.isNotEmpty()) {
                 item {
                     SectionHeader(
-                        title = "Oxirgi to'lovlar tarixi",
+                        title = "Oxirgi tölovlar tarixi",
                         countText = "${data.payments.take(15).size} ta"
                     )
                 }
@@ -299,14 +299,14 @@ fun PaymentsScreen(
                                 Text(formatSoum(p.paidAmount), style = MaterialTheme.typography.titleSmall.merge(TabularNumberStyle), color = adaptiveSuccessColor(), fontWeight = FontWeight.Bold)
                                 ModernIconSquircleButton(
                                     icon = Icons.Default.Share,
-                                    contentDescription = "Kvitansiyani ulashish",
+                                    contentDescription = "Kvitansiyani ulaşiş",
                                     tint = PrimaryBlue,
                                     onClick = {
                                         val receipt = MainViewModel.buildPaymentReceiptText(data.center.name, p)
                                         val ok = sharePlainTextSafely(
                                             context = context,
                                             subject = "To'lov kvitansiyasi — ${p.studentName}",
-                                            chooserTitle = "Kvitansiyani ulashish",
+                                            chooserTitle = "Kvitansiyani ulaşiş",
                                             text = receipt
                                         )
                                         if (!ok) {
@@ -393,7 +393,7 @@ private fun RecordPaymentDialog(
                         amountStr = it.filter { ch -> ch.isDigit() }
                         validationError = null
                     },
-                    label = { Text("To'langan summa (so'm)") },
+                    label = { Text("Tölangan summa (söm)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -422,7 +422,7 @@ private fun RecordPaymentDialog(
                 onClick = {
                     val parsed = amountStr.toDoubleOrNull() ?: 0.0
                     if (parsed <= 0.0) {
-                        validationError = "To'lov summasi 0 dan katta bo'lishi kerak."
+                        validationError = "Tölov summasi 0 dan katta bölişi kerak."
                     } else {
                         onConfirm(selected, parsed, payType, note)
                     }
@@ -434,7 +434,7 @@ private fun RecordPaymentDialog(
             TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp)
-            ) { Text("Bekor qilish") }
+            ) { Text("Bekor qiliş") }
         }
     )
 }
@@ -445,7 +445,7 @@ fun ReportsScreen(
     data: SessionData,
     onExportFile: suspend (ReportKind, Boolean, String?, String?) -> Result<File>,
     onExportStudent: suspend (String, Boolean, String?, String?) -> Result<File> = { _, _, _, _ ->
-        Result.failure(IllegalStateException("O'quvchi hisoboti sozlanmagan."))
+        Result.failure(IllegalStateException("Öquvçi hisoboti sozlanmagan."))
     },
     onShowMessage: (String) -> Unit = {}
 ) {
@@ -490,7 +490,7 @@ fun ReportsScreen(
 
         item {
             CleanCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Hammasini yuklab olish", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text("Hammasini yuklab oliş", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = "Markaz ochilgan kundan bugungacha barcha hisobotlar Excel formatida Downloads/Talim Nazorati papkasiga yuklanadi.",
@@ -542,7 +542,7 @@ fun ReportsScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 ModernToolbarButton(
-                    text = "Davrni o'zgartirish",
+                    text = "Davrni özgartiriş",
                     icon = Icons.Default.DateRange,
                     tone = ToolbarButtonTone.OUTLINED,
                     enabled = exportingTag == null,
@@ -556,9 +556,9 @@ fun ReportsScreen(
             if (!PortalApi.adminKey.isNullOrBlank()) {
                 var dueText by remember(data.center.paymentDueDay) { mutableStateOf(data.center.paymentDueDay.toString()) }
                 CleanCard(modifier = Modifier.fillMaxWidth()) {
-                    Text("To'lov kuni", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("Tölov kuni", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        text = "Har oyning shu kunidan 3 kun oldin, to'lamagan o'quvchilar ota-onasiga eslatma boradi (4–28).",
+                        text = "Har oyning şu kunidan 3 kun oldin, tölamagan öquvçilar ota-onasiga eslatma boradi (4–28).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -579,7 +579,7 @@ fun ReportsScreen(
                         onClick = {
                             val day = dueText.toIntOrNull()
                             if (day == null || day !in 4..28) {
-                                onShowMessage("To'lov kuni 4 va 28 oralig'ida bo'lishi kerak.")
+                                onShowMessage("Tölov kuni 4 va 28 oraliğida bölişi kerak.")
                             } else {
                                 scope.launch {
                                     runCatching {
@@ -588,7 +588,7 @@ fun ReportsScreen(
                                             JSONObject().put("centerId", data.center.id).put("day", day)
                                         )
                                     }.onSuccess { onShowMessage("To'lov kuni saqlandi: $day") }
-                                        .onFailure { err -> onShowMessage(err.localizedMessage ?: "Saqlashda xatolik.") }
+                                        .onFailure { err -> onShowMessage(err.localizedMessage ?: "Saqlaşda xatolik.") }
                                 }
                             }
                         },
@@ -601,17 +601,17 @@ fun ReportsScreen(
         item {
             val selectedStudent = data.students.firstOrNull { it.id == selectedStudentId }
             CleanCard(modifier = Modifier.fillMaxWidth()) {
-                Text("O'quvchi bo'yicha hisobot", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text("Öquvçi böyiça hisobot", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "Tanlangan o'quvchining davomati, vazifalari, testlari va to'lovlari — tanlangan davr bo'yicha.",
+                    text = "Tanlangan öquvçining davomati, vazifalari, testlari va tölovlari — tanlangan davr böyiça.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(10.dp))
                 ExposedDropdownMenuBox(expanded = studentMenuOpen, onExpandedChange = { studentMenuOpen = !studentMenuOpen }) {
                     OutlinedTextField(
-                        value = selectedStudent?.fullName ?: "O'quvchini tanlang",
+                        value = selectedStudent?.fullName ?: "Öquvçini tanlang",
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("O'quvchi") },
@@ -651,7 +651,7 @@ fun ReportsScreen(
                                     if (!saveOrShareExport(context, file, "application/pdf", onShowMessage)) {
                                         onShowMessage("PDF yaratildi (${file.name}), ulashish ilovasi topilmadi.")
                                     }
-                                }.onFailure { err -> onShowMessage(err.localizedMessage ?: "PDF yaratishda xatolik.") }
+                                }.onFailure { err -> onShowMessage(err.localizedMessage ?: "PDF yaratişda xatolik.") }
                             }
                         },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("student_report_pdf")
@@ -673,7 +673,7 @@ fun ReportsScreen(
                                     if (!saveOrShareExport(context, file, mime, onShowMessage)) {
                                         onShowMessage("Excel yaratildi (${file.name}), ulashish ilovasi topilmadi.")
                                     }
-                                }.onFailure { err -> onShowMessage(err.localizedMessage ?: "Excel yaratishda xatolik.") }
+                                }.onFailure { err -> onShowMessage(err.localizedMessage ?: "Excel yaratişda xatolik.") }
                             }
                         },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("student_report_xlsx")
@@ -710,7 +710,7 @@ fun ReportsScreen(
                                         onShowMessage("PDF fayl yaratildi (${file.name}), ulashish ilovasi topilmadi.")
                                     }
                                 }.onFailure { err ->
-                                    onShowMessage(err.localizedMessage ?: "PDF yaratishda xatolik.")
+                                    onShowMessage(err.localizedMessage ?: "PDF yaratişda xatolik.")
                                 }
                             }
                         },
@@ -741,7 +741,7 @@ fun ReportsScreen(
                                         onShowMessage("Excel fayl yaratildi (${file.name}), ulashish ilovasi topilmadi.")
                                     }
                                 }.onFailure { err ->
-                                    onShowMessage(err.localizedMessage ?: "Excel yaratishda xatolik.")
+                                    onShowMessage(err.localizedMessage ?: "Excel yaratişda xatolik.")
                                 }
                             }
                         },

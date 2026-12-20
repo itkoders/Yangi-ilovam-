@@ -64,7 +64,7 @@ fun ExportPeriodDialog(
     title: String,
     onDismiss: () -> Unit,
     onConfirm: (ExportPeriod) -> Unit,
-    confirmLabel: String = "Yuklab olish",
+    confirmLabel: String = "Yuklab oliş",
     showSaveNote: Boolean = true
 ) {
     val today = MainViewModel.todayDate()
@@ -104,7 +104,7 @@ fun ExportPeriodDialog(
                 }) { Text("Tanlash") }
             },
             dismissButton = {
-                TextButton(onClick = { pickingFrom = null }) { Text("Bekor qilish") }
+                TextButton(onClick = { pickingFrom = null }) { Text("Bekor qiliş") }
             }
         ) {
             DatePicker(state = pickerState)
@@ -125,8 +125,8 @@ fun ExportPeriodDialog(
                 ) {
                     listOf(
                         "ALL" to "Hammasi",
-                        "THIS_MONTH" to "Shu oy",
-                        "PREV_MONTH" to "O'tgan oy",
+                        "THIS_MONTH" to "Şu oy",
+                        "PREV_MONTH" to "Ötgan oy",
                         "LAST_30" to "Oxirgi 30 kun",
                         "CUSTOM" to "Maxsus"
                     ).forEach { (key, chipText) ->
@@ -140,7 +140,7 @@ fun ExportPeriodDialog(
                 Spacer(Modifier.height(12.dp))
                 if (preset == "ALL") {
                     Text(
-                        text = "Markaz ochilgan kundan boshlab bugungacha bo'lgan barcha ma'lumotlar.",
+                        text = "Markaz oçilgan kundan boşlab bugungaça bölgan barça ma'lumotlar.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 } else {
@@ -155,7 +155,7 @@ fun ExportPeriodDialog(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = if (rangeOk) "Tanlangan davr: $fromText — $toText"
-                        else "Boshlanish sanasi tugashdan keyin bo'lishi mumkin emas.",
+                        else "Boşlaniş sanasi tugaşdan keyin bölişi mumkin emas.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -179,7 +179,7 @@ fun ExportPeriodDialog(
             ) { Text(confirmLabel) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Bekor qilish") }
+            TextButton(onClick = onDismiss) { Text("Bekor qiliş") }
         }
     )
 }

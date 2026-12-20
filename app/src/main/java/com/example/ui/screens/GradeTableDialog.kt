@@ -67,7 +67,7 @@ fun GradeTableDialog(
                     selectedColumnId = loaded.columns.firstOrNull()?.id
                 }
             }
-            .onFailure { onMessage(it.message ?: "Ball jadvalini yuklashda xatolik") }
+            .onFailure { onMessage(it.message ?: "Ball jadvalini yuklaşda xatolik") }
     }
 
     val selected = table.columns.firstOrNull { it.id == selectedColumnId }
@@ -95,13 +95,13 @@ fun GradeTableDialog(
                         )
                     }
                     item {
-                        AssistChip(onClick = { creatingColumn = true }, label = { Text("+ Katakcha") })
+                        AssistChip(onClick = { creatingColumn = true }, label = { Text("+ Katakça") })
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 if (selected == null) {
                     Text(
-                        "Hali katakcha yo'q. \"+ Katakcha\" tugmasi bilan qo'shing.",
+                        "Hali katakcha yo'q. \"+ Katakcha\" tugmasi bilan qöşing.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -139,15 +139,15 @@ fun GradeTableDialog(
                                                 scope.launch {
                                                     runCatching { GradeTableRepository.saveScore(centerId, selected.id, student.id, null) }
                                                         .onSuccess { drafts.remove(student.id); reloadTick++ }
-                                                        .onFailure { onMessage(it.message ?: "Saqlashda xatolik") }
+                                                        .onFailure { onMessage(it.message ?: "Saqlaşda xatolik") }
                                                 }
                                             } else if (value == null || value < 0.0 || value > 100.0) {
-                                                onMessage("Baho 0 dan 100 gacha bo'lishi kerak.")
+                                                onMessage("Baho 0 dan 100 gaça bölişi kerak.")
                                             } else {
                                                 scope.launch {
                                                     runCatching { GradeTableRepository.saveScore(centerId, selected.id, student.id, value) }
                                                         .onSuccess { drafts.remove(student.id); reloadTick++ }
-                                                        .onFailure { onMessage(it.message ?: "Saqlashda xatolik") }
+                                                        .onFailure { onMessage(it.message ?: "Saqlaşda xatolik") }
                                                 }
                                             }
                                         }
@@ -180,7 +180,7 @@ fun GradeTableDialog(
                 Button(onClick = {
                     val clean = name.trim()
                     if (clean.isBlank()) {
-                        onMessage("Katakcha nomi bo'sh bo'lmasin.")
+                        onMessage("Katakça nomi böş bölmasin.")
                         return@Button
                     }
                     scope.launch {
@@ -195,7 +195,7 @@ fun GradeTableDialog(
                                 editingColumn = null
                                 reloadTick++
                             }
-                            .onFailure { onMessage(it.message ?: "Saqlashda xatolik") }
+                            .onFailure { onMessage(it.message ?: "Saqlaşda xatolik") }
                     }
                 }) { Text("Saqlash") }
             },
@@ -206,7 +206,7 @@ fun GradeTableDialog(
                             scope.launch {
                                 runCatching { GradeTableRepository.deleteColumn(centerId, target.id) }
                                     .onSuccess { editingColumn = null; reloadTick++ }
-                                    .onFailure { onMessage(it.message ?: "O'chirishda xatolik") }
+                                    .onFailure { onMessage(it.message ?: "Öçirişda xatolik") }
                             }
                         }) { Text("O'chirish") }
                         Spacer(Modifier.width(8.dp))

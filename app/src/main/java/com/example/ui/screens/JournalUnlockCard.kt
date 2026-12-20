@@ -26,7 +26,7 @@ fun JournalUnlockCard(
                         LaunchedEffect(Unit) { onRefreshJournalLocks() }
                         var unlockDateText by remember { mutableStateOf("") }
                         CleanCard(modifier = Modifier.fillMaxWidth(), accentGlow = PrimaryBlue) {
-                            Text("Jurnalni muzdan yechish", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Jurnalni muzdan yeçiş", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = "Bugun: ${journalLock.today.ifBlank { "—" }} • Keyingi muzlatish: ${
@@ -39,7 +39,7 @@ fun JournalUnlockCard(
                             )
                             Spacer(Modifier.height(8.dp))
                             if (journalLock.requests.isEmpty()) {
-                                Text("Kutilayotgan o'qituvchi so'rovlari yo'q.", style = MaterialTheme.typography.bodySmall)
+                                Text("Kutilayotgan öqituvçi sörovlari yöq.", style = MaterialTheme.typography.bodySmall)
                             } else {
                                 journalLock.requests.forEach { req ->
                                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -54,7 +54,7 @@ fun JournalUnlockCard(
                                                 onClick = { onDecideJournalRequest(req.id, true) }
                                             )
                                             ModernToolbarButton(
-                                                text = "Rad etish",
+                                                text = "Rad etiş",
                                                 icon = Icons.Default.Close,
                                                 tone = ToolbarButtonTone.OUTLINED,
                                                 onClick = { onDecideJournalRequest(req.id, false) }
@@ -74,21 +74,21 @@ fun JournalUnlockCard(
                             )
                             Spacer(Modifier.height(8.dp))
                             ModernPrimaryButton(
-                                text = "Kunni 24 soatga ochish",
+                                text = "Kunni 24 soatga oçiş",
                                 onClick = {
                                     val d = unlockDateText.trim()
                                     if (Regex("\\d{4}-\\d{2}-\\d{2}").matches(d)) {
-                                        onSetJournalDateUnlocked(d, true, "Admin paneldan ochildi")
+                                        onSetJournalDateUnlocked(d, true, "Admin paneldan oçildi")
                                         unlockDateText = ""
                                     } else {
-                                        onShowMessage("Sanani YYYY-MM-DD ko'rinishida kiriting.")
+                                        onShowMessage("Sanani YYYY-MM-DD körinişida kiriting.")
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             )
                             if (journalLock.unlocked.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
-                                Text("Ochiq kunlar:", style = MaterialTheme.typography.labelMedium)
+                                Text("Oçiq kunlar:", style = MaterialTheme.typography.labelMedium)
                                 journalLock.unlocked.sorted().forEach { d ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -97,7 +97,7 @@ fun JournalUnlockCard(
                                     ) {
                                         Text(d, style = MaterialTheme.typography.bodyMedium)
                                         ModernToolbarButton(
-                                            text = "Qayta muzlatish",
+                                            text = "Qayta muzlatiş",
                                             icon = Icons.Default.Lock,
                                             tone = ToolbarButtonTone.OUTLINED,
                                             onClick = { onSetJournalDateUnlocked(d, false, "") }

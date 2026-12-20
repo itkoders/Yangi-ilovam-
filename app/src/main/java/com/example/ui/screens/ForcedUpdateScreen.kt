@@ -191,7 +191,7 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
-                text = "Yangilanish majburiy",
+                text = "Yangilaniş majburiy",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
@@ -239,12 +239,12 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
             // Holatga qarab tugma va yuklash ko'rsatkichi
             val busy = progress is UpdateProgress.Downloading || progress is UpdateProgress.Installing
             val label = when (val p = progress) {
-                UpdateProgress.Idle -> "Hozir yangilash"
+                UpdateProgress.Idle -> "Hozir yangilaş"
                 is UpdateProgress.Downloading ->
                     if (p.percent >= 0) "Yuklanmoqda... ${p.percent}%" else "Yuklanmoqda..."
                 UpdateProgress.NeedsPermission -> "Ruxsat berib, qayta bosing"
                 UpdateProgress.Installing -> "O'rnatilmoqda..."
-                is UpdateProgress.Failed -> "Qayta urinish"
+                is UpdateProgress.Failed -> "Qayta uriniş"
             }
             Button(
                 onClick = onUpdate,
@@ -296,7 +296,7 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
 
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Yangilanish o'rnatilgunga qadar ilovadan foydalanib bo'lmaydi.",
+                text = "Yangilaniş örnatilgunga qadar ilovadan foydalanib bölmaydi.",
                 style = MaterialTheme.typography.labelSmall,
                 color = Color.White.copy(alpha = 0.55f),
                 textAlign = TextAlign.Center
