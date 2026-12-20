@@ -188,7 +188,7 @@ private fun PinLockContent(
                         )
                     )
                     .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(36.dp))
-                    .padding(horizontal = 16.dp, vertical = 22.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text("🎓 ITKODERS", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
@@ -204,10 +204,10 @@ private fun PinLockContent(
                 Text(
                     subtitle,
                     color = Color(0xFFD6E4FF),
-                    fontSize = 17.sp,
+                    fontSize = 15.sp,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(12.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     repeat(PinSecurity.PIN_LENGTH) { i ->
@@ -220,7 +220,7 @@ private fun PinLockContent(
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = when {
                         locked -> "Qulf: ${((lockedUntilMs - now) / 1000L + 1).coerceAtLeast(1)} soniya"
@@ -232,18 +232,18 @@ private fun PinLockContent(
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(6.dp))
 
                 listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9")).forEach { row ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         row.forEach { d -> PinKey(label = d, modifier = Modifier.weight(1f), onClick = { press(d) }) }
                     }
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     PinKey(label = "⌫", modifier = Modifier.weight(1f), onClick = {
@@ -264,7 +264,7 @@ private fun PinLockContent(
                 }
 
                 if (onBiometric != null) {
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(10.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -272,7 +272,7 @@ private fun PinLockContent(
                             .background(Color.White.copy(alpha = 0.16f))
                             .border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(28.dp))
                             .clickable { onBiometric() }
-                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                            .padding(horizontal = 18.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("👆", fontSize = 40.sp)
@@ -306,7 +306,7 @@ private fun PinLockContent(
                     )
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
             Text("ITKODERS • 2026", color = Color(0xFFBFD4FF), fontSize = 14.sp)
         }
     }
@@ -321,8 +321,8 @@ private fun PinKey(
 ) {
     Box(
         modifier = modifier
-            .height(76.dp)
-            .clip(RoundedCornerShape(38.dp))
+            .height(58.dp)
+            .clip(RoundedCornerShape(29.dp))
             .background(
                 if (accent) Brush.verticalGradient(listOf(Color(0xFF60A5FA), Color(0xFF2563EB)))
                 else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.12f)))
@@ -330,7 +330,7 @@ private fun PinKey(
             .border(
                 1.dp,
                 if (accent) Color(0xFFBFDBFE) else Color.White.copy(alpha = 0.35f),
-                RoundedCornerShape(38.dp)
+                RoundedCornerShape(29.dp)
             )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
