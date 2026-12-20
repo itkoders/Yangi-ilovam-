@@ -81,10 +81,12 @@ class AppUpdateService : Service() {
                 }
             )
             result.onSuccess { apk ->
-                AppUpdateInstaller.reportFinished(null)
-                // Ilova ochiq bo'lsa darhol o'rnatiladi; aks holda bildirishnoma orqali
+                // Ruxsat bo'lsa darhol o'rnatiladi; aks holda ekran "o'rnatish" tugmasini ko'rsatadi
                 if (AppUpdateInstaller.canInstallPackages(applicationContext)) {
+                    AppUpdateInstaller.reportFinished(null)
                     runCatching { AppUpdateInstaller.installApk(applicationContext, apk) }
+                } else {
+                    AppUpdateInstaller.reportNeedsPermission()
                 }
                 notifyQuietly(readyNotification(apk))
             }.onFailure { e ->
