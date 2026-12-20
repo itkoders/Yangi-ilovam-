@@ -11,10 +11,12 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import com.example.BuildConfig
 import com.example.MainActivity
 import com.example.R
 import com.example.data.local.PreferencesStore
 import com.example.data.remote.CenterRepository
+import com.example.domain.update.AppUpdateChecker
 import com.example.domain.model.NotificationType
 import com.example.notifications.AppNotificationHelper
 import com.example.notifications.NotificationFormatter
@@ -38,6 +40,7 @@ class BackgroundSyncService : Service() {
     private lateinit var preferencesStore: PreferencesStore
     private lateinit var repository: CenterRepository
     private val dispatchedNotificationIds = mutableSetOf<String>()
+    private var lastUpdateCheckAt = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -121,6 +124,10 @@ class BackgroundSyncService : Service() {
                 }
 
                 if (MainViewModel.isDeviceOnline(applicationContext)) {
+                    if (System.currentTimeMillis() - lastUpdateCheckAt >= UPDATE_CHECK_INTERVAL_MS) {
+                        lastUpdateCheckAt = System.currentTimeMillis()
+                        checkForNewRelease()
+                    }
                     val portalSession = preferencesStore.activePortalSession.first()
                     val authSession = preferencesStore.activeAuthSession.first()
 
@@ -186,6 +193,20 @@ class BackgroundSyncService : Service() {
         }
     }
 
+    /** Yangi reliz bo'lsa, shu versiya uchun bir marta bildirishnoma chiqaradi. */
+    private suspend fun checkForNewRelease() {
+        val info = AppUpdateChecker.checkGithubLatestRelease(
+            AppUpdateChecker.DEFAULT_UPDATE_REPO,
+            BuildConfig.VERSION_CODE,
+            BuildConfig.VERSION_NAME
+        ).getOrNull() ?: return
+        if (!info.hasUpdate) return
+        val prefs = applicationContext.getSharedPreferences("update_notify", Context.MODE_PRIVATE)
+        if (prefs.getString("last_version", "") == info.latestVersionName) return
+        AppNotificationHelper.showUpdateAvailable(applicationContext, info.latestVersionName)
+        prefs.edit().putString("last_version", info.latestVersionName).apply()
+    }
+
     override fun onDestroy() {
         pollJob?.cancel()
         serviceScope.cancel()
@@ -196,6 +217,7 @@ class BackgroundSyncService : Service() {
         private const val TAG = "BackgroundSyncService"
         private const val SERVICE_NOTIF_ID = 900901
         private const val POLL_INTERVAL_MS = 25_000L
+        private const val UPDATE_CHECK_INTERVAL_MS = 30 * 60_000L
 
         fun startIfPermitted(context: Context) {
             if (!AppNotificationHelper.hasNotificationPermission(context)) return

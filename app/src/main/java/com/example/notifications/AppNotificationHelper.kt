@@ -207,6 +207,7 @@ object AppNotificationHelper {
     const val CHANNEL_PORTAL_SUMMARY = "talim_kabinet_xulosa_v2"
     const val CHANNEL_CHAT = "talim_chat_v1"
     const val CHANNEL_BACKGROUND_SERVICE = "talim_orqa_fon_sinxron_v1"
+    const val CHANNEL_UPDATE = "talim_yangilanish_v1"
 
     private val LEGACY_CHANNEL_IDS = listOf(
         "talim_tolov",
@@ -307,6 +308,18 @@ object AppNotificationHelper {
                 description = "Kunlik markaz xulosasi, elonlar va ota-ona kabineti yangilanişlari"
                 setSound(richSoundUri, notifAudioAttrs)
                 enableVibration(true)
+                enableLights(true)
+                lightColor = COLOR_DEFAULT
+            },
+            NotificationChannel(
+                CHANNEL_UPDATE,
+                "Yangi versiya",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Yangi ilova versiyasi chiqqanda xabar beradi"
+                setSound(urgentSoundUri, notifAudioAttrs)
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 160, 80, 160)
                 enableLights(true)
                 lightColor = COLOR_DEFAULT
             },
@@ -489,6 +502,19 @@ object AppNotificationHelper {
             categoryLabel = "${NotificationFormatter.emojiForType(type, richTitle, record.message)} ${type.labelUz}",
             openTabRoute = TAB_MESSAGES,
             postSummary = true
+        )
+    }
+
+    /** Yangi versiya chiqqanda bir marta ogohlantiradi; bosilganda ilova ochiladi va yangilanish ekrani chiqadi. */
+    fun showUpdateAvailable(context: Context, versionName: String) {
+        showCustomNotification(
+            context = context,
+            notificationId = 7310,
+            channelId = CHANNEL_UPDATE,
+            title = "Yangi versiya chiqdi: v$versionName",
+            body = "Yangilanish uchun ilovani oching. Yuklash avtomatik boshlanadi.",
+            categoryLabel = "🆕 Yangilanish",
+            postSummary = false
         )
     }
 
