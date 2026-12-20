@@ -584,7 +584,6 @@ object AppNotificationHelper {
             )
             // Eng yuqori ustuvorlik: ekranning tepasida darhol (heads-up) chiqadi
             .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setDefaults(Notification.DEFAULT_VIBRATE or Notification.DEFAULT_LIGHTS)
             .setSound(
                 Uri.parse(
@@ -598,6 +597,9 @@ object AppNotificationHelper {
             )
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
+            // Barcha ilova bildirishnomalari (to'lov, ball, davomat va b.) ekranga to'liq chiqadi
+            .setFullScreenIntent(pendingIntent, true)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setGroup(GROUP_KEY_TALIM)
             // Guruhdagi har bir bildirishnoma alohida signal bilan chiqadi (jim o'tib ketmaydi)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_ALL)
