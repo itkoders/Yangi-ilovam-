@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -295,6 +296,13 @@ fun ForcedUpdateScreen(info: AppUpdateInfo, progress: UpdateProgress, onUpdate: 
             Button(
                 onClick = onUpdate,
                 enabled = !busy,
+                // O'chiq holatda ham matn aniq ko'rinsin (yuklash paytida foiz shu tugmada)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF2B6CFF),
+                    contentColor = Color.White,
+                    disabledContainerColor = Color(0xFF1E4FBF),
+                    disabledContentColor = Color.White
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
