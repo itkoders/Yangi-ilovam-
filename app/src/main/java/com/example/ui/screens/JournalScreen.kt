@@ -880,7 +880,7 @@ fun JournalScreen(
                                         val s = attLookup["${st.id}|$d"]?.statusEnum()
                                         s == AttendanceStatus.KELDI || s == AttendanceStatus.KECHIKDI
                                     }
-                                    val avgTxt = if (dayScores.isNotEmpty()) "${dayScores.average().toInt()}$scoreUnit" else "—"
+                                    val avgTxt = if (dayScores.isNotEmpty()) "${dayScores.average().roundToInt()}$scoreUnit" else "—"
                                     Box(
                                         modifier = Modifier
                                             .width(DATE_COL_WIDTH)
