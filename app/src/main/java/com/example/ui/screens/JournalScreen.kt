@@ -762,7 +762,7 @@ fun JournalScreen(
                                         val att = attLookup["${stu.id}|$d"]
                                         val hw = hwLookup["${stu.id}|$d"]
                                         val style = when (journalView) {
-                                            JournalTableView.UMUMIY -> resolveJournalCellVisual(att, hw, testLookup["${stu.id}|$d"])
+                                            JournalTableView.UMUMIY, JournalTableView.BALL -> resolveJournalCellVisual(att, hw, testLookup["${stu.id}|$d"])
                                             JournalTableView.VAZIFA -> resolveJournalCellVisual(null, hw, null, showAttendance = false)
                                             JournalTableView.TEST -> resolveJournalCellVisual(null, null, testLookup["${stu.id}|$d"], showAttendance = false)
                                         }
