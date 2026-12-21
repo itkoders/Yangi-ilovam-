@@ -4,6 +4,7 @@ import com.example.domain.update.AppUpdateInfo
 import com.example.ui.components.IntroAdGate
 import com.example.ui.components.BatteryAccessGate
 import com.example.ui.components.WhatsNewGate
+import com.example.ui.components.BatteryOptimizationGate
 import com.example.ui.screens.ForcedUpdateScreen
 import kotlinx.coroutines.cancel
 import androidx.compose.foundation.background
@@ -752,6 +753,7 @@ private fun AuthenticatedAppShell(
     }
 
     WhatsNewGate()
+    BatteryOptimizationGate()
 
     val uiState by viewModel.sessionState.collectAsStateWithLifecycle()
     val vmIsOnline by viewModel.isOnline.collectAsStateWithLifecycle()
