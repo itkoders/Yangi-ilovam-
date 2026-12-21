@@ -84,6 +84,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.remote.GradeTable
+import com.example.data.remote.GradeTableRepository
 import com.example.domain.model.AttendanceRecord
 import com.example.domain.model.AttendanceStatus
 import com.example.domain.model.HomeworkRecord
@@ -173,6 +175,13 @@ fun JournalScreen(
     var onlyUnfilled by remember { mutableStateOf(false) }
     var journalView by remember { mutableStateOf(JournalTableView.UMUMIY) }
     var customAddedDates by remember { mutableStateOf(setOf<String>()) }
+    // Ball jadvali (faqat ko'rish uchun): ball jadvali ustunlari sanaga bog'lanmagan, shuning uchun alohida ko'rinishda chiqadi
+    var gradeOverview by remember { mutableStateOf<GradeTable?>(null) }
+    LaunchedEffect(journalView, data.center.id) {
+        if (journalView == JournalTableView.BALL && data.center.id.isNotBlank()) {
+            gradeOverview = runCatching { GradeTableRepository.fetch(data.center.id) }.getOrNull()
+        }
+    }
 
     var editingCell by remember { mutableStateOf<Pair<StudentRecord, String>?>(null) }
     var showDatePickerDialog by remember { mutableStateOf(false) }
@@ -589,7 +598,9 @@ fun JournalScreen(
 
         // 2. Legend + Helpful Guide
         // 3. Excel Matrix Sheet
-        if (filteredStudents.isEmpty()) {
+        if (journalView == JournalTableView.BALL) {
+            item { GradeOverviewCard(table = gradeOverview, students = filteredStudents) }
+        } else if (filteredStudents.isEmpty()) {
             item {
                 EmptyStateCard(
                     title = "Jurnal uçun öquvçilar topilmadi",
@@ -751,7 +762,7 @@ fun JournalScreen(
                                         val att = attLookup["${stu.id}|$d"]
                                         val hw = hwLookup["${stu.id}|$d"]
                                         val style = when (journalView) {
-                                            JournalTableView.UMUMIY -> resolveJournalCellVisual(att, hw, testLookup["${stu.id}|$d"])
+                                            JournalTableView.UMUMIY, JournalTableView.BALL -> resolveJournalCellVisual(att, hw, testLookup["${stu.id}|$d"])
                                             JournalTableView.VAZIFA -> resolveJournalCellVisual(null, hw, null, showAttendance = false)
                                             JournalTableView.TEST -> resolveJournalCellVisual(null, null, testLookup["${stu.id}|$d"], showAttendance = false)
                                         }
@@ -880,7 +891,7 @@ fun JournalScreen(
                                         val s = attLookup["${st.id}|$d"]?.statusEnum()
                                         s == AttendanceStatus.KELDI || s == AttendanceStatus.KECHIKDI
                                     }
-                                    val avgTxt = if (dayScores.isNotEmpty()) "${dayScores.average().toInt()}$scoreUnit" else "—"
+                                    val avgTxt = if (dayScores.isNotEmpty()) "${dayScores.average().roundToInt()}$scoreUnit" else "—"
                                     Box(
                                         modifier = Modifier
                                             .width(DATE_COL_WIDTH)
@@ -1017,7 +1028,53 @@ fun JournalScreen(
 private enum class JournalTableView(val label: String) {
     UMUMIY("Umumiy"),
     VAZIFA("Vazifa jadvali"),
-    TEST("Test jadvali")
+    TEST("Test jadvali"),
+    BALL("Ball jadvali")
+}
+
+/** Ball jadvali baholari o'quvchi kesimida (faqat ko'rish). Tahrirlash ball jadvali oynasida qoladi. */
+@Composable
+private fun GradeOverviewCard(table: GradeTable?, students: List<StudentRecord>) {
+    CleanCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Ball jadvali (faqat ko'rish)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            when {
+                table == null -> Text("Yuklanmoqda yoki ma'lumot olinmadi.", style = MaterialTheme.typography.bodyMedium)
+                table.columns.isEmpty() -> Text(
+                    "Hali ball katakçaları yöq. Ball jadvali oynasida katakça qöşing.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                else -> Column(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Öquvçi", modifier = Modifier.width(FROZEN_COL_WIDTH), fontWeight = FontWeight.Bold, maxLines = 1)
+                        table.columns.forEach { col ->
+                            Text(col.name, modifier = Modifier.width(90.dp), fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                        Text("O'rt.", modifier = Modifier.width(70.dp), fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                    students.forEach { st ->
+                        val scores = table.columns.mapNotNull { col -> table.scoreOf(col.id, st.id) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(st.fullName, modifier = Modifier.width(FROZEN_COL_WIDTH), maxLines = 1)
+                            table.columns.forEach { col ->
+                                val v = table.scoreOf(col.id, st.id)
+                                Text(
+                                    text = v?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "—",
+                                    modifier = Modifier.width(90.dp)
+                                )
+                            }
+                            Text(
+                                text = if (scores.isEmpty()) "—" else scores.average().roundToInt().toString(),
+                                modifier = Modifier.width(70.dp),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 private data class JournalCellVisual(
