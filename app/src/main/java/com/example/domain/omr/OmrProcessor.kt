@@ -343,18 +343,28 @@ object OmrProcessor {
             normLayout.optionLabels.forEach { label ->
                 val u = rowGeom.centerXByOption[label] ?: 0.5f
                 val projected = homography.project(u, vCenter)
-                val score = sampleBubbleCoreFill(
+                // Markazni aniq bosilgan (qora) joyga tuzatamiz: doira ham shu joyda chiziladi
+                val refined = refineBubbleCenter(
                     gray = gray,
                     w = scaledWidth,
                     h = scaledHeight,
                     cx = projected.x,
                     cy = projected.y,
+                    radius = rPx * 0.9f,
+                    bgLuma = bgLuma
+                )
+                val score = sampleBubbleCoreFill(
+                    gray = gray,
+                    w = scaledWidth,
+                    h = scaledHeight,
+                    cx = refined.first,
+                    cy = refined.second,
                     coreRadius = rCore,
                     bgLuma = bgLuma
                 )
                 rawScores[label] = score
-                normXs[label] = (projected.x / scaledWidth.toFloat()).coerceIn(0f, 1f)
-                normYs[label] = (projected.y / scaledHeight.toFloat()).coerceIn(0f, 1f)
+                normXs[label] = (refined.first / scaledWidth.toFloat()).coerceIn(0f, 1f)
+                normYs[label] = (refined.second / scaledHeight.toFloat()).coerceIn(0f, 1f)
             }
 
             // Subtract row empty-bubble baseline (average of the 2 lightest bubbles in this row)
@@ -921,6 +931,52 @@ object OmrProcessor {
             if (acc > target) return i.toFloat()
         }
         return 255f
+    }
+
+    /**
+     * Bubble markazini qora (to'ldirilgan) piksellarning og'irlik markazi bilan tuzatadi.
+     * Qorong'i piksel kam yoki siljish katta bo'lsa, proyeksiya markazi o'zgarmay qaytadi.
+     */
+    private fun refineBubbleCenter(
+        gray: FloatArray,
+        w: Int,
+        h: Int,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        bgLuma: Float
+    ): Pair<Float, Float> {
+        val rSq = radius * radius
+        val minY = (cy - radius).toInt().coerceIn(0, h - 1)
+        val maxY = (cy + radius).toInt().coerceIn(0, h - 1)
+        val minX = (cx - radius).toInt().coerceIn(0, w - 1)
+        val maxX = (cx + radius).toInt().coerceIn(0, w - 1)
+        val cutoff = bgLuma * 0.8f
+        var wSum = 0f
+        var sx = 0f
+        var sy = 0f
+        var darkCount = 0
+        for (y in minY..maxY) {
+            val dy = y - cy
+            for (x in minX..maxX) {
+                val dx = x - cx
+                if (dx * dx + dy * dy > rSq) continue
+                val luma = gray[y * w + x]
+                if (luma >= cutoff) continue
+                val weight = cutoff - luma
+                wSum += weight
+                sx += weight * x
+                sy += weight * y
+                darkCount++
+            }
+        }
+        if (darkCount < 6 || wSum <= 0f) return cx to cy
+        val nx = sx / wSum
+        val ny = sy / wSum
+        val ddx = nx - cx
+        val ddy = ny - cy
+        if (kotlin.math.sqrt(ddx * ddx + ddy * ddy) > radius * 0.5f) return cx to cy
+        return nx to ny
     }
 
     private fun sampleBubbleCoreFill(
