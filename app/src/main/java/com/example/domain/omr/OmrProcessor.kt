@@ -26,6 +26,42 @@ import kotlin.math.min
  *   while detecting light blue ink, black pen, or 2B pencil under uneven lighting.
  * - Ultra-fast live CameraX ImageAnalysis fiducial lock tracker.
  */
+/** Bitta qatorning o'lchangan natijalari (qaror keyin, butun varaq bo'yicha qabul qilinadi). */
+private data class RowReading(
+    val questionIndex: Int,
+    val vCenter: Float,
+    val baseline: Float,
+    val netScores: Map<String, Float>,
+    val rawScores: Map<String, Float>,
+    val normXs: Map<String, Float>,
+    val normYs: Map<String, Float>,
+    val radiusNorm: Float
+)
+
+/**
+ * Varaqdagi barcha bubble qorong'iligi qiymatlaridan eng katta bo'shliqni topadi va
+ * shu bo'shliq o'rtasini "belgilangan" chegarasi sifatida qaytaradi. Bo'shliq topilmasa, 0.125.
+ */
+internal fun adaptiveFillThreshold(values: List<Float>): Float {
+    val fallback = 0.125f
+    val v = values.filter { it in 0f..1f }.sorted()
+    if (v.size < 8) return fallback
+    var bestGap = 0f
+    var bestMid = fallback
+    for (k in 0 until v.size - 1) {
+        val a = v[k]
+        val b = v[k + 1]
+        if (b < 0.05f || a > 0.6f) continue
+        val gap = b - a
+        if (gap > bestGap) {
+            bestGap = gap
+            bestMid = (a + b) / 2f
+        }
+    }
+    if (bestGap < 0.04f) return fallback
+    return bestMid.coerceIn(0.08f, 0.2f)
+}
+
 object OmrProcessor {
 
     private val ALL_OPTIONS = listOf("A", "B", "C", "D", "E")
@@ -302,6 +338,7 @@ object OmrProcessor {
         }
 
         val detections = ArrayList<OmrQuestionDetection>(normLayout.rows.size)
+        val rowPending = ArrayList<RowReading>(normLayout.rows.size)
 
         for (rowGeom in normLayout.rows) {
             val vCenter = rowGeom.centerY
@@ -378,18 +415,33 @@ object OmrProcessor {
                 netScores[k] = (raw - baseline).coerceIn(0f, 1f)
             }
 
-            val sorted = netScores.entries.sortedByDescending { it.value }
+            rowPending += RowReading(
+                questionIndex = rowGeom.questionIndex,
+                vCenter = vCenter,
+                baseline = baseline,
+                netScores = LinkedHashMap(netScores),
+                rawScores = LinkedHashMap(rawScores),
+                normXs = LinkedHashMap(normXs),
+                normYs = LinkedHashMap(normYs),
+                radiusNorm = (measuredRadii.sorted().let { if (it.isEmpty()) rPx * 0.85f else it[it.size / 2] } / scaledWidth.toFloat())
+                    .coerceIn(0.006f, 0.05f)
+            )
+        }
+
+        // Chegara shu varaq bo'yicha: barcha bubble'lardagi bo'shliqdan aniqlanadi (qalam/yorug'lik o'zgarsa ham ishlaydi)
+        val fillThreshold = adaptiveFillThreshold(rowPending.flatMap { it.netScores.values })
+        rowPending.forEach { p ->
+            val sorted = p.netScores.entries.sortedByDescending { it.value }
             val top1 = sorted[0]
             val top2 = sorted.getOrNull(1)
-            val top1Raw = rawScores[top1.key] ?: 0f
+            val top1Raw = p.rawScores[top1.key] ?: 0f
 
-            val fillNetThreshold = 0.125f
             val fillRawMinimum = 0.165f
             val ambiguityMargin = 0.08f
             val doubleMarkMinNet = 0.135f
 
             val (detected, uncertain, reason) = when {
-                top1.value < fillNetThreshold || top1Raw < fillRawMinimum -> Triple(
+                top1.value < fillThreshold || top1Raw < fillRawMinimum -> Triple(
                     null,
                     true,
                     "Belgi aniqlanmadi (bo'sh yoki xira)"
@@ -402,25 +454,23 @@ object OmrProcessor {
                 else -> Triple(
                     top1.key,
                     false,
-                    "Aniq belgilangan (${((baseline + top1.value).coerceAtMost(1f) * 100).toInt()}%)"
+                    "Aniq belgilangan (${((p.baseline + top1.value).coerceAtMost(1f) * 100).toInt()}%)"
                 )
             }
 
-            val midY = normYs.values.average().toFloat().takeIf { !it.isNaN() }
-                ?: (homography.project(0.5f, vCenter).y / scaledHeight.toFloat()).coerceIn(0f, 1f)
+            val midY = p.normYs.values.average().toFloat().takeIf { !it.isNaN() }
+                ?: (homography.project(0.5f, p.vCenter).y / scaledHeight.toFloat()).coerceIn(0f, 1f)
 
             detections += OmrQuestionDetection(
-                questionIndex = rowGeom.questionIndex,
+                questionIndex = p.questionIndex,
                 detectedOption = detected,
-                optionConfidences = netScores,
+                optionConfidences = p.netScores,
                 uncertain = uncertain,
                 reasonUz = reason,
                 rowNormalizedY = midY.coerceIn(0f, 1f),
-                optionNormalizedXs = normXs,
-                optionNormalizedYs = normYs,
-                radiusNormalized = (
-                    (measuredRadii.sorted().let { if (it.isEmpty()) rPx * 0.85f else it[it.size / 2] }) / scaledWidth.toFloat()
-                ).coerceIn(0.006f, 0.05f)
+                optionNormalizedXs = p.normXs,
+                optionNormalizedYs = p.normYs,
+                radiusNormalized = p.radiusNorm
             )
         }
 
