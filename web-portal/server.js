@@ -1768,19 +1768,28 @@ app.get('/api/center/grade-table', async (req, res) => {
   const centerId = String(req.query.centerId || '').trim();
   try {
     await ensureSchema();
-    const center = await requireGradeAccess(req, centerId);
-    if (!center) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
+    const access = await requireGradeAccess(req, centerId);
+    if (!access) return res.status(401).json({ error: "Kirish ruxsati yo'q." });
     const columns = (await pool.query(
       'SELECT id, name, sort_order FROM grade_columns WHERE center_id = $1 ORDER BY sort_order ASC, created_at_epoch ASC',
       [centerId]
     )).rows;
-    const scores = (await pool.query(
-      'SELECT column_id, student_id, score FROM grade_scores WHERE center_id = $1',
-      [centerId]
-    )).rows;
+    // Ustoz faqat o'z o'quvchilarining baholarini ko'radi (admin hammasini)
+    const scores = access.teacherUid === null
+      ? (await pool.query(
+          'SELECT column_id, student_id, score FROM grade_scores WHERE center_id = $1',
+          [centerId]
+        )).rows
+      : (await pool.query(
+          `SELECT column_id, student_id, score FROM grade_scores
+           WHERE center_id = $1
+             AND student_id IN (SELECT id FROM students WHERE center_id = $1 AND teacher_uid = $2)`,
+          [centerId, access.teacherUid]
+        )).rows;
     res.json({ columns, scores });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[grade-table]', err.message);
+    res.status(500).json({ error: 'Serverda xatolik yuz berdi.' });
   }
 });
 
@@ -1807,7 +1816,8 @@ app.post('/api/center/grade-columns/save', async (req, res) => {
     );
     res.json({ ok: true, id });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[grade]', err.message);
+    res.status(500).json({ error: 'Serverda xatolik yuz berdi.' });
   }
 });
 
@@ -1825,7 +1835,8 @@ app.post('/api/center/grade-columns/delete', async (req, res) => {
     await pool.query('DELETE FROM grade_columns WHERE id = $1 AND center_id = $2', [id, centerId]);
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[grade]', err.message);
+    res.status(500).json({ error: 'Serverda xatolik yuz berdi.' });
   }
 });
 
@@ -1854,7 +1865,7 @@ app.post('/api/center/grade-scores/save', async (req, res) => {
     if (!col) return res.status(404).json({ error: 'Katakcha topilmadi.' });
     const groups = await studentsInCenter(centerId, [studentId]);
     if (!groups.has(studentId)) return res.status(404).json({ error: 'Talaba topilmadi.' });
-    if (access.teacherUid) {
+    if (access.teacherUid !== null) {
       const st = (await pool.query('SELECT teacher_uid FROM students WHERE id = $1 AND center_id = $2 LIMIT 1', [studentId, centerId])).rows[0];
       if (!st || st.teacher_uid !== access.teacherUid) {
         return res.status(403).json({ error: "Faqat o'zingizning o'quvchilaringizga baho qo'ya olasiz." });
@@ -1872,7 +1883,8 @@ app.post('/api/center/grade-scores/save', async (req, res) => {
     }
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[grade]', err.message);
+    res.status(500).json({ error: 'Serverda xatolik yuz berdi.' });
   }
 });
 

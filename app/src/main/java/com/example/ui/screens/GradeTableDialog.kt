@@ -32,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -41,9 +42,9 @@ import com.example.data.remote.GradeTable
 import com.example.data.remote.GradeTableRepository
 import com.example.domain.model.StudentRecord
 import kotlinx.coroutines.launch
-import java.util.Locale
+import kotlin.math.abs
 
-/** Admin ball jadvali: katakçalarni qöşiş, nomlaş, öçiriş va har bir öquvçiga baho qöyiş. */
+/** Admin/ustoz ball jadvali: katakchalarni qo'shish, nomlash, o'chirish va har bir o'quvchiga baho qo'yish. */
 @Composable
 fun GradeTableDialog(
     centerId: String,
@@ -57,6 +58,7 @@ fun GradeTableDialog(
     var reloadTick by remember { mutableStateOf(0) }
     var editingColumn by remember { mutableStateOf<GradeColumn?>(null) }
     var creatingColumn by remember { mutableStateOf(false) }
+    // Kalit: "katakcha|o'quvchi". Har bir katakcha uchun saqlanmagan qiymatlar alohida turadi.
     val drafts = remember { mutableStateMapOf<String, String>() }
 
     LaunchedEffect(reloadTick) {
@@ -72,12 +74,57 @@ fun GradeTableDialog(
 
     val selected = table.columns.firstOrNull { it.id == selectedColumnId }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    // Kiritilgan, lekin saqlanmagan bahoni serverga yuboradi. Qiymat o'zgarmagan bo'lsa so'rov yuborilmaydi.
+    suspend fun saveDraft(columnId: String, studentId: String) {
+        val key = "$columnId|$studentId"
+        val draft = drafts[key] ?: return
+        val raw = draft.trim()
+        val value = if (raw.isBlank()) null else raw.toDoubleOrNull()
+        if (raw.isNotBlank() && (value == null || value < 0.0 || value > 100.0)) {
+            onMessage("Baho 0 dan 100 gaça bölişi kerak.")
+            return
+        }
+        val saved = table.scoreOf(columnId, studentId)
+        val unchanged = (value == null && saved == null) ||
+            (value != null && saved != null && abs(saved - value) < 1e-9)
+        if (unchanged) {
+            drafts.remove(key)
+            return
+        }
+        runCatching { GradeTableRepository.saveScore(centerId, columnId, studentId, value) }
+            .onSuccess {
+                drafts.remove(key)
+                reloadTick++
+            }
+            .onFailure { onMessage(it.message ?: "Saqlaşda xatolik") }
+    }
+
+    suspend fun flushColumn(columnId: String) {
+        drafts.keys.filter { it.startsWith("$columnId|") }.forEach { key ->
+            saveDraft(columnId, key.substringAfter('|'))
+        }
+    }
+
+    suspend fun flushAll() {
+        drafts.keys.toList().forEach { key ->
+            saveDraft(key.substringBefore('|'), key.substringAfter('|'))
+        }
+    }
+
+    // Oyna yopilishidan oldin barcha kiritilgan baholar saqlanadi
+    fun closeDialog() {
+        scope.launch {
+            flushAll()
+            onDismiss()
+        }
+    }
+
+    Dialog(onDismissRequest = { closeDialog() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Ball jadvali", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text("Yopiş") }
+                    TextButton(onClick = { closeDialog() }) { Text("Yopiş") }
                 }
                 Spacer(Modifier.height(8.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -85,10 +132,13 @@ fun GradeTableDialog(
                         FilterChip(
                             selected = column.id == selectedColumnId,
                             onClick = {
-                                if (column.id == selectedColumnId) editingColumn = column
-                                else {
+                                if (column.id == selectedColumnId) {
+                                    editingColumn = column
+                                } else {
+                                    val previous = selectedColumnId
                                     selectedColumnId = column.id
-                                    drafts.clear()
+                                    // Oldingi katakchadagi saqlanmagan baholar yo'qolmasligi uchun saqlanadi
+                                    if (previous != null) scope.launch { flushColumn(previous) }
                                 }
                             },
                             label = { Text(column.name) }
@@ -114,43 +164,29 @@ fun GradeTableDialog(
                     Spacer(Modifier.height(8.dp))
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(students, key = { it.id }) { student ->
+                            val key = "${selected.id}|${student.id}"
                             val saved = table.scoreOf(selected.id, student.id)
-                            val text = drafts[student.id]
-                                ?: saved?.let { String.format(Locale.US, "%.0f", it) }
-                                ?: ""
+                            val text = drafts[key] ?: saved?.let { formatScore(it) } ?: ""
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(student.fullName, modifier = Modifier.weight(1f), maxLines = 1)
                                 OutlinedTextField(
                                     value = text,
                                     onValueChange = { v ->
-                                        if (v.length <= 5 && v.all { it.isDigit() || it == '.' }) drafts[student.id] = v
+                                        if (v.length <= 5 && v.all { it.isDigit() || it == '.' }) drafts[key] = v
                                     },
                                     singleLine = true,
                                     placeholder = { Text("—") },
-                                    modifier = Modifier.width(110.dp),
+                                    modifier = Modifier
+                                        .width(110.dp)
+                                        .onFocusChanged { state ->
+                                            // Maydondan chiqilganda baho darhol saqlanadi
+                                            if (!state.isFocused) scope.launch { saveDraft(selected.id, student.id) }
+                                        },
                                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                                         imeAction = ImeAction.Done
                                     ),
                                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                                        onDone = {
-                                            val raw = drafts[student.id].orEmpty().trim()
-                                            val value = raw.toDoubleOrNull()
-                                            if (raw.isBlank()) {
-                                                scope.launch {
-                                                    runCatching { GradeTableRepository.saveScore(centerId, selected.id, student.id, null) }
-                                                        .onSuccess { drafts.remove(student.id); reloadTick++ }
-                                                        .onFailure { onMessage(it.message ?: "Saqlaşda xatolik") }
-                                                }
-                                            } else if (value == null || value < 0.0 || value > 100.0) {
-                                                onMessage("Baho 0 dan 100 gaça bölişi kerak.")
-                                            } else {
-                                                scope.launch {
-                                                    runCatching { GradeTableRepository.saveScore(centerId, selected.id, student.id, value) }
-                                                        .onSuccess { drafts.remove(student.id); reloadTick++ }
-                                                        .onFailure { onMessage(it.message ?: "Saqlaşda xatolik") }
-                                                }
-                                            }
-                                        }
+                                        onDone = { scope.launch { saveDraft(selected.id, student.id) } }
                                     )
                                 )
                             }
@@ -189,7 +225,6 @@ fun GradeTableDialog(
                                 // Yangi katakcha qo'shilsa, u darhol ochiladi
                                 if (target == null && newId.isNotBlank()) {
                                     selectedColumnId = newId
-                                    drafts.clear()
                                 }
                                 creatingColumn = false
                                 editingColumn = null
@@ -205,7 +240,11 @@ fun GradeTableDialog(
                         OutlinedButton(onClick = {
                             scope.launch {
                                 runCatching { GradeTableRepository.deleteColumn(centerId, target.id) }
-                                    .onSuccess { editingColumn = null; reloadTick++ }
+                                    .onSuccess {
+                                        drafts.keys.filter { it.startsWith("${target.id}|") }.forEach { drafts.remove(it) }
+                                        editingColumn = null
+                                        reloadTick++
+                                    }
                                     .onFailure { onMessage(it.message ?: "Öçirişda xatolik") }
                             }
                         }) { Text("Öçiriş") }
@@ -217,3 +256,7 @@ fun GradeTableDialog(
         )
     }
 }
+
+/** Butun son bo'lsa nuqtasiz, aks holda kasr qismi bilan (masalan 84.5 "85" emas). */
+private fun formatScore(value: Double): String =
+    if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
