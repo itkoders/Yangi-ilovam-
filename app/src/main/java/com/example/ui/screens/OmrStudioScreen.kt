@@ -823,7 +823,7 @@ fun OmrScannerScreen(
                                     val expected = effectiveClosedQuestions.getOrNull(d.questionIndex - 1)?.correctOption?.trim()?.uppercase().orEmpty()
                                     val chosen = editedClosedAnswers[d.questionIndex]?.trim()?.uppercase().orEmpty()
                                     val fallbackCy = d.rowNormalizedY * size.height
-                                    val r = (d.radiusNormalized * size.width).coerceAtLeast(6.dp.toPx())
+                                    val r = (d.radiusNormalized * size.width).coerceAtLeast(4.dp.toPx())
 
                                     val expectedX = d.optionNormalizedXs[expected]?.times(size.width)
                                     val expectedY = d.optionNormalizedYs[expected]?.times(size.height) ?: fallbackCy
@@ -831,19 +831,19 @@ fun OmrScannerScreen(
                                         if (chosen == expected) {
                                             drawCircle(
                                                 color = Color(0xFF16A34A).copy(alpha = 0.34f),
-                                                radius = r * 1.25f,
+                                                radius = r,
                                                 center = Offset(expectedX, expectedY)
                                             )
                                             drawCircle(
                                                 color = Color(0xFF16A34A),
-                                                radius = r * 1.25f,
+                                                radius = r,
                                                 center = Offset(expectedX, expectedY),
                                                 style = Stroke(width = 2.4.dp.toPx())
                                             )
                                         } else {
                                             drawCircle(
                                                 color = Color(0xFF2563EB),
-                                                radius = r * 1.2f,
+                                                radius = r,
                                                 center = Offset(expectedX, expectedY),
                                                 style = Stroke(width = 2.2.dp.toPx())
                                             )
@@ -856,12 +856,12 @@ fun OmrScannerScreen(
                                         val ringColor = if (d.uncertain) Color(0xFFD97706) else Color(0xFFDC2626)
                                         drawCircle(
                                             color = ringColor.copy(alpha = 0.30f),
-                                            radius = r * 1.25f,
+                                            radius = r,
                                             center = Offset(chosenX, chosenY)
                                         )
                                         drawCircle(
                                             color = ringColor,
-                                            radius = r * 1.25f,
+                                            radius = r,
                                             center = Offset(chosenX, chosenY),
                                             style = Stroke(width = 2.4.dp.toPx())
                                         )
