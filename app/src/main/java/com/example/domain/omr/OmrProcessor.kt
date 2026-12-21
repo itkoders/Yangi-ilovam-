@@ -340,6 +340,7 @@ object OmrProcessor {
 
             val rCore = max(2.2f, rPx * 0.58f)
 
+            val measuredRadii = mutableListOf<Float>()
             normLayout.optionLabels.forEach { label ->
                 val u = rowGeom.centerXByOption[label] ?: 0.5f
                 val projected = homography.project(u, vCenter)
@@ -353,6 +354,7 @@ object OmrProcessor {
                     radius = rPx * 0.9f,
                     bgLuma = bgLuma
                 )
+                if (refined.third > 0f) measuredRadii += refined.third
                 val score = sampleBubbleCoreFill(
                     gray = gray,
                     w = scaledWidth,
@@ -416,7 +418,9 @@ object OmrProcessor {
                 rowNormalizedY = midY.coerceIn(0f, 1f),
                 optionNormalizedXs = normXs,
                 optionNormalizedYs = normYs,
-                radiusNormalized = (rPx / scaledWidth.toFloat()).coerceIn(0.008f, 0.06f)
+                radiusNormalized = (
+                    (measuredRadii.sorted().let { if (it.isEmpty()) rPx * 0.85f else it[it.size / 2] }) / scaledWidth.toFloat()
+                ).coerceIn(0.006f, 0.05f)
             )
         }
 
@@ -945,7 +949,7 @@ object OmrProcessor {
         cy: Float,
         radius: Float,
         bgLuma: Float
-    ): Pair<Float, Float> {
+    ): Triple<Float, Float, Float> {
         val rSq = radius * radius
         val minY = (cy - radius).toInt().coerceIn(0, h - 1)
         val maxY = (cy + radius).toInt().coerceIn(0, h - 1)
@@ -970,13 +974,26 @@ object OmrProcessor {
                 darkCount++
             }
         }
-        if (darkCount < 6 || wSum <= 0f) return cx to cy
+        if (darkCount < 6 || wSum <= 0f) return Triple(cx, cy, -1f)
         val nx = sx / wSum
         val ny = sy / wSum
         val ddx = nx - cx
         val ddy = ny - cy
-        if (kotlin.math.sqrt(ddx * ddx + ddy * ddy) > radius * 0.5f) return cx to cy
-        return nx to ny
+        if (kotlin.math.sqrt(ddx * ddx + ddy * ddy) > radius * 0.5f) return Triple(cx, cy, -1f)
+        // Bosilgan doiraning haqiqiy radiusi: qorong'i piksellar markazdan o'rtacha masofasi
+        var msd = 0f
+        for (y in minY..maxY) {
+            val ey = y - ny
+            for (x in minX..maxX) {
+                val ex = x - nx
+                if (ex * ex + ey * ey > rSq) continue
+                val luma = gray[y * w + x]
+                if (luma >= cutoff) continue
+                msd += (cutoff - luma) * (ex * ex + ey * ey)
+            }
+        }
+        val measured = kotlin.math.sqrt(2f * msd / wSum)
+        return Triple(nx, ny, measured.coerceIn(radius * 0.3f, radius))
     }
 
     private fun sampleBubbleCoreFill(
