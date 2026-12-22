@@ -11,6 +11,7 @@ import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.example.R
+import com.example.domain.journal.JournalMath
 import com.example.domain.model.AssessmentTest
 import com.example.domain.model.AttendanceRecord
 import com.example.domain.model.AttendanceStatus
@@ -618,12 +619,12 @@ object DocumentImportExportEngine {
 
         val headers = buildList {
             add("#")
-            add("O'quvchi")
+            add("Öquvçi")
             add("Guruh")
             activeDates.forEach { d -> add(shortDate(d)) }
-            add("Dars bahosi o'rtachasi (0–100)")
+            add("Dars bahosi örtaçasi (0–100)")
             testColumns.forEach { (title, day) -> add("Test: $title (${shortDate(day)}), %") }
-            add("Test o'rtachasi, %")
+            add("Test örtaçasi, %")
             add("Davomat, %")
         }
 
@@ -647,12 +648,14 @@ object DocumentImportExportEngine {
                     else -> "—"
                 }
             }
-            val avgScore = if (stuScores.isNotEmpty()) String.format(Locale.US, "%.1f", stuScores.average()) else "—"
+            val avgScore = if (stuScores.isNotEmpty()) String.format(Locale.US, "%.0f", stuScores.average()) else "—"
             val testCells = testColumns.map { (title, day) ->
                 testLookup["${st.id}|$title|$day"]?.let { String.format(Locale.US, "%.0f", it) } ?: "—"
             }
-            val testsAvg = periodAttempts.filter { it.studentId == st.id }.map { it.percentage }
-                .takeIf { it.isNotEmpty() }?.average()?.let { String.format(Locale.US, "%.1f", it) } ?: "—"
+            // Ekrandagi bilan bir xil: avval kunlik, keyin kunlar o'rtachasi
+            val testsAvg = JournalMath.dailyAverage(
+                periodAttempts.filter { it.studentId == st.id }.map { dayOf(it.submittedAtEpoch) to it.percentage }
+            )?.let { String.format(Locale.US, "%.0f", it) } ?: "—"
             val attPct = analyticsById[st.id]?.attendancePercent?.let { String.format(Locale.US, "%.0f", it) } ?: "—"
             listOf("${idx + 1}", st.fullName, st.groupName) + dateCells + listOf(avgScore) + testCells + listOf(testsAvg, attPct)
         }
