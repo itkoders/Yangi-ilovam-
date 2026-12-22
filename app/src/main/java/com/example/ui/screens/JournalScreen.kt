@@ -86,6 +86,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.remote.GradeTable
 import com.example.data.remote.GradeTableRepository
+import com.example.domain.journal.JournalMath
 import com.example.domain.model.AttendanceRecord
 import com.example.domain.model.AttendanceStatus
 import com.example.domain.model.HomeworkRecord
@@ -204,7 +205,17 @@ fun JournalScreen(
     val filteredIds = remember(filteredStudents) { filteredStudents.map { it.id }.toSet() }
     val analyticsById = remember(data.studentAnalytics) { data.studentAnalytics.associateBy { it.student.id } }
 
-    val monthDates = remember(data.attendance, data.homework, customAddedDates, selectedMonth, activeDate, filteredIds) {
+    // Test natijalari (onlayn yoki qo'lda kiritilgan) sana bo'yicha: katakchada ham ko'rinsin
+    val testLookup = remember(data.attempts, selectedMonth) {
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        data.attempts
+            .filter { it.submittedAtEpoch > 0L }
+            .map { Triple(it.studentId, fmt.format(java.util.Date(it.submittedAtEpoch * 1000L)), it.percentage) }
+            .filter { it.second.startsWith(selectedMonth) }
+            .groupBy { "${it.first}|${it.second}" }
+            .mapValues { (_, list) -> list.map { it.third }.average() }
+    }
+    val monthDates = remember(data.attendance, data.homework, testLookup, customAddedDates, selectedMonth, activeDate, filteredIds) {
         val set = linkedSetOf<String>()
         data.attendance
             .filter { (filteredIds.isEmpty() || it.studentId in filteredIds) && it.date.startsWith(selectedMonth) }
@@ -212,6 +223,10 @@ fun JournalScreen(
         data.homework
             .filter { (filteredIds.isEmpty() || it.studentId in filteredIds) && it.assignedDate.startsWith(selectedMonth) }
             .forEach { set.add(it.assignedDate) }
+        // Faqat test topshirilgan kun ham jadvalda va o'rtachada ko'rinsin
+        testLookup.keys
+            .filter { filteredIds.isEmpty() || it.substringBefore('|') in filteredIds }
+            .forEach { set.add(it.substringAfter('|')) }
         customAddedDates.filter { it.startsWith(selectedMonth) }.forEach { set.add(it) }
         if (activeDate.startsWith(selectedMonth)) {
             set.add(activeDate)
@@ -245,16 +260,6 @@ fun JournalScreen(
             .groupBy { "${it.studentId}|${it.assignedDate}" }
             .mapValues { (_, list) -> list.maxByOrNull { it.updatedAtEpoch } }
     }
-    // Test natijalari (onlayn yoki qo'lda kiritilgan) sana bo'yicha: katakchada ham ko'rinsin
-    val testLookup = remember(data.attempts, selectedMonth) {
-        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        data.attempts
-            .filter { it.submittedAtEpoch > 0L }
-            .map { Triple(it.studentId, fmt.format(java.util.Date(it.submittedAtEpoch * 1000L)), it.percentage) }
-            .filter { it.second.startsWith(selectedMonth) }
-            .groupBy { "${it.first}|${it.second}" }
-            .mapValues { (_, list) -> list.map { it.third }.average() }
-    }
     // Tanlangan jadval turiga qarab katakdagi ball manbai: Test jadvali uchun test foizi, qolganlari uchun vazifa bahosi
     val scoreOf: (String, String) -> Double? = remember(journalView, hwLookup, testLookup) {
         { studentId: String, date: String ->
@@ -263,6 +268,25 @@ fun JournalScreen(
         }
     }
     val scoreUnit = if (journalView == JournalTableView.TEST) "%" else "b"
+    // O'tgan oy o'rtachasi (trend belgisi uchun), joriy jadval turi bilan bir xil manbadan
+    val previousAverages = remember(data.homework, data.attempts, selectedMonth, journalView) {
+        val prevMonth = MainViewModel.shiftMonthString(selectedMonth, -1)
+        val entries: List<Pair<String, Pair<String, Double>>> = if (journalView == JournalTableView.TEST) {
+            val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            data.attempts
+                .filter { it.submittedAtEpoch > 0L }
+                .map { it.studentId to (fmt.format(java.util.Date(it.submittedAtEpoch * 1000L)) to it.percentage) }
+                .filter { it.second.first.startsWith(prevMonth) }
+        } else {
+            data.homework
+                .filter { it.assignedDate.startsWith(prevMonth) }
+                .groupBy { it.studentId to it.assignedDate }
+                .mapNotNull { (key, list) ->
+                    list.maxByOrNull { it.updatedAtEpoch }?.let { key.first to (key.second to it.readinessScore.toDouble()) }
+                }
+        }
+        entries.groupBy({ it.first }, { it.second }).mapValues { (_, list) -> JournalMath.dailyAverage(list) }
+    }
     // Faqat baho qo'yilmagan kunlari bor o'quvchilar (filtr yoqilganda)
     val visibleStudents = remember(filteredStudents, onlyUnfilled, monthDates, scoreOf) {
         if (!onlyUnfilled) filteredStudents
@@ -611,6 +635,12 @@ fun JournalScreen(
             item {
                 CleanCard(modifier = Modifier.fillMaxWidth()) {
                     JournalLegend()
+                    Text(
+                        text = "K — keldi, Kch — keçikdi, Y — kelmadi, S — sababli, T — test. ↑ ↓ → — ötgan oyga nisbatan.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -718,6 +748,10 @@ fun JournalScreen(
                             val stuMonthAvg = if (monthScores.isNotEmpty()) {
                                 String.format(Locale.US, "%.0f", monthScores.average())
                             } else "—"
+                            val trend = JournalMath.trendArrow(
+                                monthScores.takeIf { it.isNotEmpty() }?.average(),
+                                previousAverages[stu.id]
+                            )
 
                             Row(
                                 modifier = Modifier
@@ -742,7 +776,7 @@ fun JournalScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "Ört: $stuMonthAvg • Dav: ${String.format(Locale.US, "%.0f%%", stuAnalytics?.attendancePercent ?: 100.0)}",
+                                        text = "Ört: $stuMonthAvg$trend • Dav: ${String.format(Locale.US, "%.0f%%", stuAnalytics?.attendancePercent ?: 100.0)}",
                                         style = MaterialTheme.typography.labelSmall.merge(TabularNumberStyle),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -1037,9 +1071,9 @@ private enum class JournalTableView(val label: String) {
 private fun GradeOverviewCard(table: GradeTable?, students: List<StudentRecord>) {
     CleanCard(modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Ball jadvali (faqat ko'rish)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Ball jadvali (faqat körish)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             when {
-                table == null -> Text("Yuklanmoqda yoki ma'lumot olinmadi.", style = MaterialTheme.typography.bodyMedium)
+                table == null -> Text("Yuklanmoqda yoki malumot olinmadi.", style = MaterialTheme.typography.bodyMedium)
                 table.columns.isEmpty() -> Text(
                     "Hali ball katakçaları yöq. Ball jadvali oynasida katakça qöşing.",
                     style = MaterialTheme.typography.bodyMedium
@@ -1050,7 +1084,7 @@ private fun GradeOverviewCard(table: GradeTable?, students: List<StudentRecord>)
                         table.columns.forEach { col ->
                             Text(col.name, modifier = Modifier.width(90.dp), fontWeight = FontWeight.Bold, maxLines = 1)
                         }
-                        Text("O'rt.", modifier = Modifier.width(70.dp), fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("Ört.", modifier = Modifier.width(70.dp), fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
                     students.forEach { st ->
